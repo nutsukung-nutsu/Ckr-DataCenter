@@ -18,16 +18,10 @@ function donut(items, total, size = 150, stroke = 22) {
   return `<svg class="dv-donut" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true"><g transform="rotate(-90 ${size / 2} ${size / 2})"><circle r="${r}" cx="${size / 2}" cy="${size / 2}" fill="none" stroke="#e4eef0" stroke-width="${stroke}" />${arcs}</g></svg>`;
 }
 
-function barList(items, esc, emptyText = 'ยังไม่มีข้อมูลสำหรับสรุป') {
-  if (!items.length) return `<div class="dv-empty">${emptyText}</div>`;
-  const max = Math.max(1, ...items.map(i => i.count));
-  return items.map(item => `<div class="dv-bar"><div class="dv-bar-label"><span>${esc(item.name)}</span><strong>${item.count}</strong></div><div class="dv-bar-track"><i style="width:${Math.max(item.count ? 3 : 0, item.count / max * 100)}%;background:${item.color || 'linear-gradient(90deg,#1595a2,#2ec2c6)'}"></i></div></div>`).join('');
-}
-
 function yearColumns(years, emptyText = 'ยังไม่มีวันที่จัดซื้อสำหรับสรุป') {
   if (!years.length) return `<div class="dv-empty">${emptyText}</div>`;
   const max = Math.max(1, ...years.map(y => y.count));
-  return `<div class="dv-years">${years.map(y => `<div class="dv-year"><span class="dv-year-count">${y.count}</span><div class="dv-year-track"><i style="height:${Math.max(y.count ? 6 : 0, y.count / max * 100)}%"></i></div><span class="dv-year-label">${y.year}</span></div>`).join('')}</div>`;
+  return `<div class="dv-years">${years.map(y => `<div class="dv-year ${y.active ? 'active' : ''}"><span class="dv-year-count">${y.count}</span><div class="dv-year-track"><i style="height:${Math.max(y.count ? 6 : 0, y.count / max * 100)}%${y.color ? `;background:${y.color}` : ''}"></i></div><span class="dv-year-label">${y.label ?? y.year}</span></div>`).join('')}</div>`;
 }
 
 function stackedStatus(statuses, total) {
@@ -48,13 +42,45 @@ export function renderDashboard(ctx) {
   const inUse = statusOf('กำลังใช้งาน');
   const ready = statusOf('พร้อมใช้งาน');
   const aging = statusOf('ใกล้ครบอายุ') + statusOf('รอแทงจำหน่าย');
-  const legend = categories.map(c => `<div class="dv-legend-row"><i style="background:${c.color}"></i><span>${esc(c.name)}</span><strong>${c.count}</strong><small>${pct(c.count, total)}%</small></div>`).join('');
-  const categoryDonut = `<div class="dv-donut-wrap"><div class="dv-donut-box">${donut(categories, total)}<div class="dv-donut-center"><strong>${total}</strong><span>รายการ</span></div></div><div class="dv-legend">${legend}</div></div>`;
+  const yearNote = ctx.year === 'ทั้งหมด' ? 'ทุกปีงบประมาณ' : `ปีงบประมาณ ${ctx.year}`;
+  const donutBlock = (items, rows) => `<div class="dv-donut-wrap"><div class="dv-donut-box">${donut(items, total)}<div class="dv-donut-center"><strong>${total}</strong><span>รายการ</span></div></div><div class="dv-legend">${rows.map(r => `<div class="dv-legend-row"><i style="background:${r.color}"></i><span>${esc(r.name)}</span><strong>${r.count}</strong><small>${pct(r.count, total)}%</small></div>`).join('')}</div></div>`;
 
   const kpi = (label, value, sub, ic, color) => `<div class="dva-kpi" style="--c:${color}"><div class="dva-kpi-icon">${icon(ic, 18)}</div><div><span>${label}</span><strong>${value}</strong><small>${sub}</small></div></div>`;
-  const strip = `<section class="dva-strip">${kpi('ครุภัณฑ์ทั้งหมด', total, 'ทุกประเภท', 'boxes', '#11808f')}${kpi('กำลังใช้งาน', inUse, `${pct(inUse, total)}% ของทั้งหมด`, 'monitor-check', TONE_COLORS.blue)}${kpi('พร้อมใช้งาน', ready, 'ไม่รวมแทงจำหน่าย', 'badge-check', TONE_COLORS.mint)}${kpi('ซ่อมบำรุง', repair, 'ต้องติดตาม', 'wrench', TONE_COLORS.amber)}${kpi('ใกล้หมดอายุ / รอจำหน่าย', aging, 'วางแผนทดแทน', 'clock-3', TONE_COLORS.orange)}</section>`;
-  const statusPanel = `${stackedStatus(statuses, total)}<div class="dva-status-list">${statuses.map(s => `<div class="dva-status-row"><i style="background:${s.color}"></i><span>${esc(s.name)}</span><strong>${s.count}</strong><small>${pct(s.count, total)}%</small></div>`).join('')}</div>`;
-  const grid = `<section class="dva-grid">${panel('สัดส่วนตามหมวดหมู่', categoryDonut)}${panel('สถานะการใช้งาน', statusPanel)}${panel('สรุปตามปีงบประมาณ', yearColumns(ctx.fiscalYears))}${panel('ข้อมูลแต่ละอาคาร', barList(ctx.buildings, esc), 'dva-wide')}</section>`;
+  const strip = `<section class="dva-strip">${kpi('ครุภัณฑ์ทั้งหมด', total, yearNote, 'boxes', '#11808f')}${kpi('กำลังใช้งาน', inUse, `${pct(inUse, total)}% ของทั้งหมด`, 'monitor-check', TONE_COLORS.blue)}${kpi('พร้อมใช้งาน', ready, 'ไม่รวมแทงจำหน่าย', 'badge-check', TONE_COLORS.mint)}${kpi('ซ่อมบำรุง', repair, 'ต้องติดตาม', 'wrench', TONE_COLORS.amber)}${kpi('ใกล้หมดอายุ / รอจำหน่าย', aging, 'วางแผนทดแทน', 'clock-3', TONE_COLORS.orange)}</section>`;
+  const usage = [
+    { name: 'กำลังใช้งาน', count: inUse, color: TONE_COLORS.blue },
+    { name: 'พร้อมใช้งาน / สำรอง', count: ready + statusOf('เครื่องสำรอง'), color: TONE_COLORS.mint },
+    { name: 'ซ่อมบำรุง', count: repair, color: TONE_COLORS.amber },
+    { name: 'ใกล้หมดอายุ / รอจำหน่าย', count: aging, color: TONE_COLORS.orange },
+    { name: 'แทงจำหน่ายแล้ว', count: statusOf('แทงจำหน่าย'), color: TONE_COLORS.slate },
+  ];
+  const statusColumns = statuses.map(s => ({ label: esc(s.name), count: s.count, color: s.color }));
+  const grid = `<section class="dva-grid dva-grid-2">${panel('สัดส่วนตามหมวดหมู่', donutBlock(categories, categories))}${panel('สถานะการใช้งาน', donutBlock(usage, usage))}${panel('ครุภัณฑ์ทั้งหมดจำแนกตามสถานะ', yearColumns(statusColumns, 'ยังไม่มีข้อมูลสำหรับสรุป'), 'dva-status-cols')}${panel('จำนวนครุภัณฑ์แยกรายปีงบประมาณ (5 ปีย้อนหลัง)', yearColumns(ctx.fiscalYears))}</section>`;
   return `<div class="dv dv-a">${strip}${grid}${ctx.assetPanel}</div>`;
 }
 
+export function yearPicker(years, current, esc) {
+  return `<div class="year-picker" id="year-picker"><span class="year-picker-label">ปีงบประมาณ</span><button type="button" class="year-picker-button" aria-haspopup="listbox" aria-expanded="false"><span>${esc(current)}</span><i aria-hidden="true"></i></button><div class="year-picker-pop" hidden><input type="text" inputmode="numeric" placeholder="ค้นหาปี" aria-label="ค้นหาปีงบประมาณ" /><ul role="listbox">${['ทั้งหมด', ...years].map(y => `<li role="option" data-year="${esc(y)}" aria-selected="${String(y) === String(current)}">${esc(y)}</li>`).join('')}</ul></div></div>`;
+}
+
+export function bindYearPicker(onChange) {
+  const root = document.querySelector('#year-picker');
+  if (!root) return;
+  const button = root.querySelector('.year-picker-button');
+  const pop = root.querySelector('.year-picker-pop');
+  const input = pop.querySelector('input');
+  const close = () => { pop.hidden = true; button.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', outside, true); };
+  const outside = event => { if (!root.contains(event.target)) close(); };
+  button.addEventListener('click', () => {
+    if (!pop.hidden) return close();
+    pop.hidden = false; button.setAttribute('aria-expanded', 'true'); input.value = '';
+    pop.querySelectorAll('li').forEach(li => { li.hidden = false; });
+    input.focus(); document.addEventListener('click', outside, true);
+  });
+  input.addEventListener('input', () => { const q = input.value.trim(); pop.querySelectorAll('li').forEach(li => { li.hidden = Boolean(q) && !li.dataset.year.includes(q); }); });
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Escape') close();
+    if (event.key === 'Enter') { const first = [...pop.querySelectorAll('li')].find(li => !li.hidden); if (first) { close(); onChange(first.dataset.year); } }
+  });
+  pop.querySelector('ul').addEventListener('click', event => { const li = event.target.closest('li'); if (li) { close(); onChange(li.dataset.year); } });
+}
