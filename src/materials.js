@@ -1,3 +1,4 @@
+import { can } from './roles.js';
 const DEMO_KEY = 'bcn-ckr-demo-materials';
 const MOVEMENT_KEY = 'bcn-ckr-demo-material-movements';
 const sampleMaterials = [
@@ -35,7 +36,7 @@ function saveLocal() {
 }
 const amount = value => new Intl.NumberFormat('th-TH', { maximumFractionDigits: 3 }).format(Number(value) || 0);
 const stamp = value => value ? new Date(value).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
-const canManage = ({ supabase, userRole }) => !supabase || ['super_admin', 'asset_manager'].includes(userRole);
+const canManage = ({ supabase, userRole }) => can('manageMaterials', userRole, Boolean(supabase));
 const lowStock = item => Number(item.quantity) <= Number(item.minimum_quantity);
 const categoryNames = () => [...new Set([...materials.map(item => item.category).filter(Boolean), ...(activeContext?.catalogs?.material_categories || [])])].sort((a, b) => a.localeCompare(b, 'th'));
 
