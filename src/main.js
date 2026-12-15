@@ -8,6 +8,7 @@ import { renderDashboard, yearPicker, bindYearPicker } from './dashboard.js';
 import './style.css';
 import './theme-topnav.css';
 import './login.css';
+import './asset-form.css';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -558,28 +559,34 @@ function openAssetModal() {
   const assetTypes = selectOptions(assetTypeOptions(), 'เลือกประเภทอุปกรณ์');
   const optionTypeByField = { category: 'asset_categories', asset_type: 'asset_types', status: 'asset_statuses', location: 'locations', department: 'departments', floor: 'floors', building: 'buildings' };
   const searchableSelect = (name, options, placeholder, disabled = false) => '<div class="searchable-select" data-searchable-select="' + name + '" data-option-type="' + (optionTypeByField[name] || '') + '"><select name="' + name + '"' + (disabled ? ' disabled' : '') + '>' + options + '</select><button type="button" class="searchable-select-trigger" aria-haspopup="listbox" aria-expanded="false"' + (disabled ? ' disabled' : '') + '><span>' + placeholder + '</span><span aria-hidden="true">⌄</span></button><div class="searchable-select-menu" hidden><input type="search" class="searchable-select-search" placeholder="ค้นหา..." aria-label="ค้นหา' + placeholder + '" autocomplete="off"><div class="searchable-select-options" role="listbox"></div></div></div>';
-  modal.innerHTML = '<section class="asset-modal"><div class="modal-head"><div><span class="section-kicker">ASSET REGISTRY</span><h2>เพิ่มครุภัณฑ์ใหม่</h2></div><button class="icon-button" id="close-modal" aria-label="ปิด">×</button></div>' +
-    '<form id="asset-form"><div class="form-grid">' +
+  modal.innerHTML = '<section class="asset-modal af" role="dialog" aria-modal="true" aria-labelledby="af-title"><header class="af-head"><div class="af-head-icon">' + icon('package-plus', 22) + '</div><div class="af-head-text"><span class="section-kicker">ASSET REGISTRY</span><h2 id="af-title">เพิ่มครุภัณฑ์ใหม่</h2><p>กรอกข้อมูลให้ครบเพื่อบันทึกเข้าทะเบียนครุภัณฑ์</p></div><button type="button" class="icon-button af-close" id="close-modal" aria-label="ปิด">×</button></header>' +
+    '<form id="asset-form" class="af-form"><div class="af-body">' +
+    '<section class="af-section"><div class="af-section-title"><span class="af-step">1</span><div><h3>ข้อมูลครุภัณฑ์</h3><p>เลขทะเบียน ชื่อ หมวดหมู่ และหมายเลขเครื่อง</p></div></div><div class="form-grid af-grid">' +
     '<div class="field">' + fieldLabel('barcode', 'เลขครุภัณฑ์', 'blue') + '<input name="asset_code" placeholder="เช่น 7440-001-001/1" /></div>' +
     '<div class="field">' + fieldLabel('package', 'ชื่อผลิตภัณฑ์', 'violet') + '<input name="name" placeholder="ชื่อผลิตภัณฑ์" /></div>' +
     '<div class="field">' + fieldLabel('tags', 'หมวดหมู่ครุภัณฑ์', 'amber') + searchableSelect('category', categories, 'เลือกหมวดหมู่ครุภัณฑ์') + '</div>' +
     '<div class="field">' + fieldLabel('cpu', 'ประเภทอุปกรณ์', 'violet') + searchableSelect('asset_type', assetTypes, 'เลือกประเภทอุปกรณ์') + '</div>' +
+    '<div class="field">' + fieldLabel('hard-drive', 'หมายเลขเครื่อง (S/N)') + '<input name="serial_number" placeholder="เช่น SN-1234567890" autocomplete="off" /></div>' +
+    '<div class="field">' + fieldLabel('shield-check', 'สถานะ', 'mint') + searchableSelect('status', statuses, 'เลือกสถานะ') + '</div>' +
     '<div class="field">' + fieldLabel('calendar-days', 'วันที่ได้รับ', 'blue') + '<input name="received_date" type="date" /></div>' +
     '<div class="field">' + fieldLabel('calendar-range', 'ปีงบประมาณ', 'violet') + '<input name="fiscal_year" type="number" min="2500" max="3000" placeholder="เช่น 2569" /></div>' +
-    '<div class="field">' + fieldLabel('map-pin', 'สถานที่', 'mint') + searchableSelect('location', locations, 'เลือกสถานที่') + '</div>' +
-    '<div class="field">' + fieldLabel('landmark', 'หน่วยงาน', 'teal') + searchableSelect('department', departments, 'เลือกหน่วยงาน') + '</div>' +
-    '<div class="field">' + fieldLabel('layers', 'ชั้น', 'blue') + searchableSelect('floor', floors, 'เลือกชั้น') + '</div>' +
-    '<div class="field">' + fieldLabel('building', 'อาคาร', 'amber') + searchableSelect('building', buildings, 'เลือกอาคาร') + '</div>' +
-    '<div class="field assignee-picker-field">' + fieldLabel('user-round', 'ผู้รับผิดชอบ (อยู่ภายใต้หน่วยงาน)', 'violet') + searchableSelect('assignee', assignees, 'เลือกหน่วยงานก่อน', true) + '<small class="assignee-picker-hint">ตั้งชื่อและประเภทได้ที่ ตั้งค่าระบบ → สถานที่และหน่วยงาน → ขยายหน่วยงานที่ต้องการ</small></div>' +
-    '<div class="field">' + fieldLabel('shield-check', 'สถานะ', 'mint') + searchableSelect('status', statuses, 'เลือกสถานะ') + '</div>' +
-    '<div class="field image-field">' + fieldLabel('image', 'ภาพอุปกรณ์ (สูงสุด 2 ภาพ)') + '<div class="image-actions"><button type="button" class="image-action image-action-camera" id="take-asset-photo">ถ่ายรูปใหม่</button><button type="button" class="image-action" id="choose-asset-image">เลือกจากเครื่อง</button></div><input id="asset-image" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden /><input id="asset-camera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden /><div id="asset-image-preview" class="asset-image-preview" tabindex="0"><span>วางรูปภาพด้วย Ctrl+V หรือเลือกรูป JPG, PNG, WebP ไม่เกิน 10 MB</span></div><small>เลือกรูปได้ 1–2 ภาพ · จัดเก็บแยกตามหมวดหมู่และเลขครุภัณฑ์</small></div>' +
-    '</div><fieldset class="printer-supplies" id="printer-supplies" hidden disabled><legend>ข้อมูลวัสดุสิ้นเปลืองเครื่องพิมพ์ <span>จำเป็นสำหรับเครื่องพิมพ์</span></legend><div class="form-grid">' +
+    '</div>' +
+    '<fieldset class="printer-supplies" id="printer-supplies" hidden disabled><legend>ข้อมูลวัสดุสิ้นเปลืองเครื่องพิมพ์ <span>จำเป็นสำหรับเครื่องพิมพ์</span></legend><div class="form-grid">' +
     '<div class="field">' + fieldLabel('droplet', 'หมึก (รุ่น/รหัสตลับหมึก) *') + '<input name="ink_model" maxlength="200" placeholder="เช่น HP 107A (W1107A), Brother TN-2460" /><small class="field-hint">ถ้าใช้หลายสี ใส่ทั้งหมดคั่นด้วยจุลภาค</small></div>' +
     '<div class="field">' + fieldLabel('circle-dot', 'ดรัม/ชุดสร้างภาพ (รุ่น/รหัส) *') + '<input name="drum_model" maxlength="200" placeholder="เช่น HP 107R (W1107R), Brother DR-2455" /><label class="check-inline"><input type="checkbox" name="no_drum" /> ไม่มีดรัมแยก (เช่น อิงค์เจ็ท หรือดรัมรวมในตลับหมึก)</label></div>' +
-    '</div></fieldset><details class="optional-asset-details"><summary>ข้อมูลเพิ่มเติม</summary><div class="form-grid">' +
-    '<div class="field">' + fieldLabel('tag', 'ยี่ห้อ / รุ่น', 'blue') + '<input name="brand" placeholder="ระบุยี่ห้อและรุ่น" /></div>' +
-    '<div class="field">' + fieldLabel('hard-drive', 'หมายเลขเครื่อง (S/N)', 'teal') + '<input name="serial_number" placeholder="Serial number" /></div>' +
-    '</div></details><div class="modal-actions"><button type="button" class="button secondary" id="cancel-modal">ยกเลิก</button><button type="submit" class="button primary" id="save-asset">บันทึกครุภัณฑ์</button></div></form></section>';
+    '</div></fieldset>' +
+    '</section>' +
+    '<section class="af-section"><div class="af-section-title"><span class="af-step">2</span><div><h3>ที่ตั้งและผู้รับผิดชอบ</h3><p>หน่วยงานเจ้าของ ผู้ดูแล และสถานที่ใช้งาน</p></div></div><div class="form-grid af-grid">' +
+    '<div class="field">' + fieldLabel('landmark', 'หน่วยงาน', 'teal') + searchableSelect('department', departments, 'เลือกหน่วยงาน') + '</div>' +
+    '<div class="field assignee-picker-field">' + fieldLabel('user-round', 'ผู้รับผิดชอบ (อยู่ภายใต้หน่วยงาน)', 'violet') + searchableSelect('assignee', assignees, 'เลือกหน่วยงานก่อน', true) + '<small class="assignee-picker-hint">ตั้งชื่อและประเภทได้ที่ ตั้งค่าระบบ → สถานที่และหน่วยงาน → ขยายหน่วยงานที่ต้องการ</small></div>' +
+    '<div class="field">' + fieldLabel('building', 'อาคาร', 'amber') + searchableSelect('building', buildings, 'เลือกอาคาร') + '</div>' +
+    '<div class="field">' + fieldLabel('layers', 'ชั้น', 'blue') + searchableSelect('floor', floors, 'เลือกชั้น') + '</div>' +
+    '<div class="field af-span-2">' + fieldLabel('map-pin', 'สถานที่', 'mint') + searchableSelect('location', locations, 'เลือกสถานที่') + '</div>' +
+    '</div></section>' +
+    '<section class="af-section"><div class="af-section-title"><span class="af-step">3</span><div><h3>ภาพอุปกรณ์</h3><p>แนบได้สูงสุด 2 ภาพ (ไม่บังคับ)</p></div></div><div class="form-grid af-grid">' +
+    '<div class="field image-field af-span-2">' + '<div class="image-actions"><button type="button" class="image-action image-action-camera" id="take-asset-photo">ถ่ายรูปใหม่</button><button type="button" class="image-action" id="choose-asset-image">เลือกจากเครื่อง</button></div><input id="asset-image" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden /><input id="asset-camera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden /><div id="asset-image-preview" class="asset-image-preview" tabindex="0"><span>วางรูปภาพด้วย Ctrl+V หรือเลือกรูป JPG, PNG, WebP ไม่เกิน 10 MB</span></div><small>เลือกรูปได้ 1–2 ภาพ · จัดเก็บแยกตามหมวดหมู่และเลขครุภัณฑ์</small></div>' +
+    '</div></section>' +
+    '</div><div class="modal-actions af-foot"><button type="button" class="button secondary" id="cancel-modal">ยกเลิก</button><button type="submit" class="button primary" id="save-asset">บันทึกครุภัณฑ์</button></div></form></section>';
   document.body.append(modal); renderIcons();
   const form = modal.querySelector('#asset-form'), imageInput = modal.querySelector('#asset-image'), cameraInput = modal.querySelector('#asset-camera');
   const drawSearchResults = wrapper => {
