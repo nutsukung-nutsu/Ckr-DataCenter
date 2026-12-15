@@ -91,3 +91,17 @@
 @media (max-width:700px){.page-heading:has(.year-picker){flex-direction:column;align-items:stretch;gap:12px}}
 .page-heading:has(.year-picker){position:relative;z-index:20}
 @media (max-width:1100px){.dva-grid.dva-grid-2{grid-template-columns:1fr}}
+
+/* Fiscal-year line chart */
+.lc{display:block;width:100%;height:auto;overflow:visible}
+.lc-grid{stroke:#e3eef0;stroke-width:1}
+.lc-ytick{font:12px 'Sarabun',sans-serif;fill:#6b8c94;text-anchor:end}
+.lc-xtick{font:12.5px 'Sarabun',sans-serif;fill:#55797f;text-anchor:middle}
+.lc-xtick.active{fill:#0b5d6b;font-weight:800}
+.lc-area{fill:rgba(21,149,162,.14)}
+.lc-line{fill:none;stroke:#1595a2;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.lc-dot{fill:#fff;stroke:#1595a2;stroke-width:2}
+.lc-dot.active{fill:#1595a2}
+.lc-legend{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:#55797f;margin:-4px 0 6px}
+.lc-legend i{width:34px;height:12px;border:2.5px solid #1595a2;background:rgba(21,149,162,.14);border-radius:2px}
+@media (max-width:700px){.lc-ytick,.lc-xtick{font-size:21px}.lc-line{stroke-width:4}}
