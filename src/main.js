@@ -7,6 +7,7 @@ import { can, roleInfo, roleLabel } from './roles.js';
 import { renderDashboard } from './dashboard.js';
 import './style.css';
 import './theme-topnav.css';
+import './login.css';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -359,15 +360,22 @@ async function renderSettings(content) {
   renderIcons();
 }
 
+function loginFormMarkup() {
+  return `<form id="login-form"><label for="email">อีเมล</label><div class="input-wrap">${icon('mail', 17)}<input id="email" type="email" placeholder="name@ckr.ac.th" autocomplete="username" required /></div><label for="password">รหัสผ่าน</label><div class="input-wrap">${icon('lock-keyhole', 17)}<input id="password" type="password" placeholder="กรอกรหัสผ่าน" autocomplete="current-password" required /><button class="show-password" type="button" aria-label="แสดงรหัสผ่าน">${icon('eye', 17)}</button></div><div class="form-options"><label class="check-label"><input type="checkbox"/><span>จดจำฉัน</span></label><a href="#" id="forgot-link">ลืมรหัสผ่าน?</a></div><button class="button primary login-submit" type="submit">เข้าสู่ระบบ ${icon('arrow-right', 17)}</button><div id="login-notice" class="notice hidden"></div></form>`;
+}
+
+const LOGIN_LOGO = '<img src="/ckr-logo.jpg" alt="ตราวิทยาลัยพยาบาลบรมราชชนนี จักรีรัช" />';
+const LOGIN_LEGAL = '© 2026 วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช · คณะพยาบาลศาสตร์ สถาบันพระบรมราชชนก';
+
 function renderLogin() {
   document.querySelector('#app').innerHTML = `
-    <main class="login-shell login-centered">
-      <section class="login-art">
-        <div class="art-glow"></div><div class="brand-lockup light"><div class="brand-mark">${icon('boxes', 23)}</div><div><strong>BCN CKR<span> / IT ASSETS</span></strong><small>ASSET MANAGEMENT SYSTEM</small></div></div>
-        <div class="art-copy"><div class="eyebrow"><span class="pulse-dot"></span> DIGITAL CAMPUS · 2025</div><h1>จัดการครุภัณฑ์<br/><em>อย่างเป็นระบบ</em></h1><p>ติดตาม ดูแล และวางแผนสินทรัพย์ด้านเทคโนโลยี<br/>ของวิทยาลัยได้ในที่เดียว</p><div class="art-stats"><div><strong>360°</strong><span>มองเห็นภาพรวม</span></div><i></i><div><strong>Real-time</strong><span>ข้อมูลเป็นปัจจุบัน</span></div></div></div>
-        <div class="art-bottom"><span>วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช</span><span>EST. 1995</span></div>
-      </section>
-      <section class="login-panel"><div class="login-card"><div class="login-emblem-ring"><img src="/ckr-logo.jpg" alt="ตราวิทยาลัยพยาบาลบรมราชชนนี จักรีรัช" /></div><div class="login-school-name">คลังข้อมูลครุภัณฑ์งานเทคโนโลยีสารสนเทศ<br/>วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช</div><p class="login-subtitle">กรุณาเข้าสู่ระบบด้วยบัญชีของวิทยาลัย</p><form id="login-form"><label for="email">อีเมล</label><div class="input-wrap">${icon('mail', 17)}<input id="email" type="email" placeholder="name@ckr.ac.th" autocomplete="username" required /></div><label for="password">รหัสผ่าน</label><div class="input-wrap">${icon('lock-keyhole', 17)}<input id="password" type="password" placeholder="กรอกรหัสผ่าน" autocomplete="current-password" required /><button class="show-password" type="button" aria-label="แสดงรหัสผ่าน">${icon('eye', 17)}</button></div><div class="form-options"><label class="check-label"><input type="checkbox"/><span>จดจำฉัน</span></label><a href="#" id="forgot-link">ลืมรหัสผ่าน?</a></div><button class="button primary login-submit" type="submit">เข้าสู่ระบบ ${icon('arrow-right', 17)}</button><div id="login-notice" class="notice hidden"></div></form><div class="login-footer"><span class="login-legal">© 2026 วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช<br/>คณะพยาบาลศาสตร์ สถาบันพระบรมราชชนก</span></div></div></section>
+    <main class="lx lx-b">
+      <div class="lx-b-card">
+        <div class="lx-b-brand"><span class="lx-logo">${LOGIN_LOGO}</span><div><strong>คลังข้อมูลครุภัณฑ์งานเทคโนโลยีสารสนเทศ</strong><small>วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช</small></div></div>
+        <h1>เข้าสู่ระบบ</h1><p class="lx-sub">ใช้บัญชีอีเมลของวิทยาลัยเพื่อเข้าใช้งาน</p>
+        ${loginFormMarkup()}
+      </div>
+      <p class="lx-legal">${LOGIN_LEGAL}</p>
     </main>`;
   document.querySelector('#login-form').addEventListener('submit', handleLogin);
   document.querySelector('.show-password').addEventListener('click', () => { const input = document.querySelector('#password'); input.type = input.type === 'password' ? 'text' : 'password'; });
