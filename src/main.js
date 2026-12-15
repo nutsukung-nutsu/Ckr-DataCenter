@@ -3,7 +3,7 @@ import { createIcons, icons } from 'lucide';
 import { renderMaterialsPage } from './materials.js';
 import { renderUserAccess } from './users.js';
 import { can, roleInfo, roleLabel } from './roles.js';
-import { renderDashboardVariant, layoutSwitcher, DASHBOARD_LAYOUTS } from './dashboard-variants.js';
+import { renderDashboard } from './dashboard.js';
 import './style.css';
 import './theme-topnav.css';
 
@@ -35,8 +35,6 @@ let searchTerm = '';
 let categoryFilter = 'ทั้งหมด';
 let statusFilter = 'ทั้งหมด';
 let view = 'dashboard';
-const layoutParam = new URLSearchParams(location.search).get('layout');
-let dashboardLayout = [layoutParam, localStorage.getItem('bcn-ckr-dashboard-layout')].find(id => DASHBOARD_LAYOUTS.some(l => l.id === id)) || 'a';
 let animateMenuChange = false;
 let openDropdown = '';
 let mobileMenuOpen = false;
@@ -456,22 +454,6 @@ function buildingSummary() {
   assets.forEach(asset => { const name = asset.building?.trim() || buildingName(asset.location); counts.set(name, (counts.get(name) || 0) + 1); });
   return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count).slice(0, 6);
 }
-function renderDashboardCharts() {
-  const colors = ['#1596b2', '#35b77d', '#83c9b4', '#edb452'];
-  const categories = categorySummary();
-  const categoryTotal = categories.reduce((sum, item) => sum + item.count, 0);
-  let angle = 0;
-  const pieStops = categories.map((item, index) => {
-    const start = angle;
-    angle += categoryTotal ? item.count / categoryTotal * 360 : 0;
-    return `${colors[index % colors.length]} ${start}deg ${angle}deg`;
-  });
-  const fiscalYears = fiscalYearSummary();
-  const buildings = buildingSummary();
-  const barRows = (items, max) => items.length ? items.map((item, index) => `<div class="chart-bar-row"><div class="chart-bar-label"><span>${escapeHtml(item.name || item.label)}</span><strong>${item.count}</strong></div><div class="chart-bar-track"><i class="chart-color-${index % 4}" style="width:${max ? Math.max(item.count ? 3 : 0, item.count / max * 100) : 0}%"></i></div></div>`).join('') : '<div class="chart-empty">ยังไม่มีข้อมูลสำหรับสรุป</div>';
-  return `<section class="analytics-grid premium-dashboard-charts" aria-label="กราฟสรุปข้อมูล"><article class="panel chart-panel"><div class="panel-heading"><div><h3>สัดส่วนตามหมวดหมู่</h3></div></div><div class="pie-layout"><div class="pie-chart" style="background:${categoryTotal ? `conic-gradient(${pieStops.join(',')})` : '#e4eef0'}"><span>${categoryTotal}</span></div><div class="pie-legend">${categories.map((item, index) => `<div class="pie-legend-row"><i class="chart-color-${index % 4}"></i><span>${escapeHtml(item.name)}</span><strong>${item.count}</strong></div>`).join('')}</div></div></article><article class="panel chart-panel"><div class="panel-heading"><div><h3>สถานะการใช้งาน</h3></div></div><div class="horizontal-bars">${barRows(statusMetrics.map(metric => ({ name: metric.name, count: statusCount(metric) })), Math.max(1, ...statusMetrics.map(statusCount)))}</div></article><article class="panel chart-panel"><div class="panel-heading"><div><h3>สรุปตามปีงบประมาณ</h3></div></div><div class="fiscal-chart">${fiscalYears.length ? fiscalYears.map((item, index) => `<div class="fiscal-column"><span class="fiscal-count">${item.count}</span><div class="fiscal-track"><i class="chart-color-${index % 4}" style="height:${Math.max(item.count ? 6 : 0, item.count / Math.max(1, ...fiscalYears.map(year => year.count)) * 100)}%"></i></div><span class="fiscal-label">${item.label.replace('ปีงบประมาณ ', '')}</span></div>`).join('') : '<div class="chart-empty">ยังไม่มีวันที่จัดซื้อสำหรับสรุป</div>'}</div></article><article class="panel chart-panel"><div class="panel-heading"><div><h3>ข้อมูลแต่ละอาคาร</h3></div></div><div class="horizontal-bars">${barRows(buildings, Math.max(1, ...buildings.map(item => item.count)))}</div></article></section>`;
-}
-
 function renderContent() {
   const content = document.querySelector('#content');
   const moduleDescriptions = { 'qr-labels': 'สร้าง QR Code และจัดรูปแบบสติ๊กเกอร์สำหรับครุภัณฑ์', 'borrow-return': 'ติดตามรายการยืม คืน ผู้ยืม และกำหนดคืนครุภัณฑ์', 'annual-inventory': 'บันทึกและตรวจสอบผลตรวจนับครุภัณฑ์ประจำปี', reports: 'รวมรายงานครุภัณฑ์และเอกสารที่ใช้ดำเนินงาน' };
@@ -491,16 +473,13 @@ function renderContent() {
   if (view === 'dashboard') {
     const totalValue = assets.reduce((sum, asset) => sum + (Number(asset.price) || 0), 0);
     const ctx = { total, totalValue, icon, esc: escapeHtml, money, assetPanel, fiscalYears: fiscalYearSummary(), buildings: buildingSummary(), categories: assetCategories.map(name => ({ name: normalizeAssetCategory(name), count: categoryCount(name), icon: categoryIcon(name) })), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: statusCount(metric) })) };
-    content.innerHTML = `${headingHtml}${layoutSwitcher(dashboardLayout)}${renderDashboardVariant(dashboardLayout, ctx)}${footerHtml}`;
+    content.innerHTML = `${headingHtml}${renderDashboard(ctx)}${footerHtml}`;
   } else {
     content.innerHTML = `${headingHtml}
   <section class="metric-grid category-metrics ${view === 'dashboard' ? 'dashboard-premium-category' : ''} ${categoryFilter === 'ทั้งหมด' ? '' : 'category-summary-single'}" aria-label="สถิติตามประเภทครุภัณฑ์"><article class="metric-card ${categoryFilter === 'ทั้งหมด' ? '' : 'premium-total-card'}"><div class="metric-top"><span>${categoryFilter === 'ทั้งหมด' ? 'ครุภัณฑ์ทั้งหมด' : `ครุภัณฑ์${escapeHtml(normalizeAssetCategory(categoryFilter))}`}</span><div class="metric-icon violet">${icon('boxes', 19)}</div></div><div class="metric-value">${total}<small>รายการ</small></div><div class="metric-foot"><span>${categoryFilter === 'ทั้งหมด' ? 'ทุกประเภท' : 'จำนวนครุภัณฑ์ในหมวดนี้'}</span></div></article>${categoryFilter === 'ทั้งหมด' ? assetCategories.map((category, index) => `<article class="metric-card"><div class="metric-top"><span>ครุภัณฑ์${escapeHtml(normalizeAssetCategory(category))}</span><div class="metric-icon ${['blue', 'amber', 'mint', 'violet'][index % 4]}">${icon(categoryIcon(category), 19)}</div></div><div class="metric-value">${scopedCategoryCount(category)}<small>รายการ</small></div><div class="metric-foot"><span>${total ? Math.round(scopedCategoryCount(category) / total * 100) : 0}% ของครุภัณฑ์ทั้งหมด</span></div></article>`).join('') : statusCards}</section>
   ${categoryFilter === 'ทั้งหมด' ? `<section class="metric-grid status-metrics ${view === 'dashboard' ? 'dashboard-premium-status' : ''}" aria-label="สถิติตามสถานะครุภัณฑ์">${statusCards}</section>` : ''}
     ${assetPanel}${footerHtml}`;
   }
-  document.querySelectorAll('[data-dash-layout]').forEach(button => button.addEventListener('click', () => { dashboardLayout = button.dataset.dashLayout; localStorage.setItem('bcn-ckr-dashboard-layout', dashboardLayout); renderContent(); }));
-  document.querySelectorAll('[data-dash-category]').forEach(button => button.addEventListener('click', () => { categoryFilter = button.dataset.dashCategory; statusFilter = 'ทั้งหมด'; renderContent(); }));
-  document.querySelectorAll('[data-dash-status]').forEach(button => button.addEventListener('click', () => { const metric = statusMetrics.find(m => m.name === button.dataset.dashStatus); statusFilter = metric ? metric.matches.find(match => assets.some(a => a.status === match)) || metric.matches[0] : button.dataset.dashStatus; renderContent(); }));
   document.querySelector('#add-asset')?.addEventListener('click', openAssetModal);
   document.querySelector('#export-button')?.addEventListener('click', exportCsv);
   document.querySelector('#asset-csv-template')?.addEventListener('click', downloadAssetCsvTemplate);
@@ -529,7 +508,7 @@ async function loadAssetThumbnails() {
 }
 
 function primaryAssetImage(asset) { return Array.isArray(asset.image_paths) && asset.image_paths.length ? asset.image_paths[0] : asset.image_path; }
-function tableRows() { const rows = filteredAssets().slice(0, view === 'dashboard' ? (dashboardLayout === 'c' ? 10 : 5) : 100); if (!rows.length) return `<tr><td colspan="7"><div class="table-empty">${icon('search-x', 21)}<span>ไม่พบรายการที่ตรงกับการค้นหา</span></div></td></tr>`; return rows.map(a => { const imagePath = primaryAssetImage(a); return `<tr><td><div class="asset-name-cell"><div class="asset-type-icon ${categoryIcon(a.category) === 'monitor' ? 'icon-purple' : categoryIcon(a.category) === 'router' ? 'icon-blue' : 'icon-orange'}">${imagePath ? `<img class="asset-thumb" data-image-path="${escapeHtml(imagePath)}" alt="${escapeHtml(a.name)}" />` : icon(categoryIcon(a.category), 17)}</div><div><strong>${escapeHtml(a.name)}</strong><span>${escapeHtml(a.asset_code)} <i>·</i> ${escapeHtml(a.brand || 'ไม่ระบุยี่ห้อ')}</span></div></div></td><td><span class="category-chip">ครุภัณฑ์${escapeHtml(normalizeAssetCategory(a.category))}</span></td><td><span class="location-cell">${icon('map-pin', 13)} ${escapeHtml([a.building, a.floor, a.location].filter(Boolean).join(' · ') || '—')}</span></td><td><span class="owner-cell"><span class="owner-avatar">${escapeHtml((a.assignee || a.department || 'IT')[0])}</span>${escapeHtml(a.assignee || a.department || 'งาน IT')}</span></td><td><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status)}</span></td><td class="price-cell">${money(a.price)}</td><td>${canDeleteAssets() ? `<button class="row-more" data-delete="${escapeHtml(a.id)}" title="ลบรายการ">${icon('ellipsis', 17)}</button>` : ''}</td></tr>`; }).join(''); }
+function tableRows() { const rows = filteredAssets().slice(0, view === 'dashboard' ? 5 : 100); if (!rows.length) return `<tr><td colspan="7"><div class="table-empty">${icon('search-x', 21)}<span>ไม่พบรายการที่ตรงกับการค้นหา</span></div></td></tr>`; return rows.map(a => { const imagePath = primaryAssetImage(a); return `<tr><td><div class="asset-name-cell"><div class="asset-type-icon ${categoryIcon(a.category) === 'monitor' ? 'icon-purple' : categoryIcon(a.category) === 'router' ? 'icon-blue' : 'icon-orange'}">${imagePath ? `<img class="asset-thumb" data-image-path="${escapeHtml(imagePath)}" alt="${escapeHtml(a.name)}" />` : icon(categoryIcon(a.category), 17)}</div><div><strong>${escapeHtml(a.name)}</strong><span>${escapeHtml(a.asset_code)} <i>·</i> ${escapeHtml(a.brand || 'ไม่ระบุยี่ห้อ')}</span></div></div></td><td><span class="category-chip">ครุภัณฑ์${escapeHtml(normalizeAssetCategory(a.category))}</span></td><td><span class="location-cell">${icon('map-pin', 13)} ${escapeHtml([a.building, a.floor, a.location].filter(Boolean).join(' · ') || '—')}</span></td><td><span class="owner-cell"><span class="owner-avatar">${escapeHtml((a.assignee || a.department || 'IT')[0])}</span>${escapeHtml(a.assignee || a.department || 'งาน IT')}</span></td><td><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status)}</span></td><td class="price-cell">${money(a.price)}</td><td>${canDeleteAssets() ? `<button class="row-more" data-delete="${escapeHtml(a.id)}" title="ลบรายการ">${icon('ellipsis', 17)}</button>` : ''}</td></tr>`; }).join(''); }
 function updateRows() { document.querySelector('#asset-rows').innerHTML = tableRows(); document.querySelector('#row-count').textContent = filteredAssets().length; renderIcons(); loadAssetThumbnails(); }
 
 function cleanPathPart(value) { return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').trim().replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70) || 'item'; }
