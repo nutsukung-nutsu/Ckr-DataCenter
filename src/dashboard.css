@@ -55,6 +55,7 @@
 
 @media (max-width:1200px){
   .dva-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .dva-grid.dva-grid-2{grid-template-columns:1fr}
   .dva-kpi:nth-child(3){border-right:0}.dva-kpi:nth-child(-n+3){border-bottom:1px solid #e8f2f3}
   .dva-grid{grid-template-columns:1fr 1fr}.dva-grid .dva-wide{grid-column:span 2}
 }
@@ -63,6 +64,30 @@
   .dva-kpi{border-right:1px solid #e8f2f3!important;border-bottom:1px solid #e8f2f3}
   .dva-kpi:nth-child(2n){border-right:0!important}
   .dva-kpi strong{font-size:22px}
-  .dva-grid{grid-template-columns:1fr}
+  .dva-grid,.dva-grid.dva-grid-2{grid-template-columns:1fr}
   .dva-grid .dva-wide{grid-column:auto}
 }
+
+/* Two-column chart grid and status columns */
+.dva-grid.dva-grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dva-status-cols .dv-year{max-width:84px}
+.dva-status-cols .dv-year-label{font-size:11.5px;text-align:center;line-height:1.25;min-height:30px}
+.dv-year.active .dv-year-label{color:#0b5d6b;font-weight:800}
+.dv-year.active .dv-year-track{box-shadow:0 0 0 2px #1fabb4}
+
+/* Fiscal-year picker (top right of the dashboard heading) */
+.year-picker{position:relative;display:grid;gap:4px;min-width:170px}
+.year-picker-label{font-size:13px;font-weight:700;color:#0b5d6b}
+.year-picker-button{display:flex;align-items:center;justify-content:space-between;gap:12px;height:40px;padding:0 14px;border:1px solid #9fd4d8;border-radius:10px;background:#fff;color:#123f47;font:600 14px 'Sarabun',sans-serif;cursor:pointer}
+.year-picker-button:hover,.year-picker-button[aria-expanded="true"]{border-color:#1595a2;box-shadow:0 0 0 3px #dff4f5}
+.year-picker-button i{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid #123f47}
+.year-picker-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:8;width:100%;min-width:170px;padding:8px;border-radius:12px;background:#fff;border:1px solid #cfe6e8;box-shadow:0 12px 30px rgba(11,93,107,.16)}
+.year-picker-pop input{width:100%;height:36px;padding:0 10px;border:1px solid #9fd4d8;border-radius:8px;font:14px 'Sarabun',sans-serif;outline:none}
+.year-picker-pop input:focus{border-color:#1595a2;box-shadow:0 0 0 3px #dff4f5}
+.year-picker-pop ul{list-style:none;margin:6px 0 0;padding:0;max-height:300px;overflow:auto}
+.year-picker-pop li{padding:7px 10px;border-radius:7px;font-size:14px;color:#36585f;cursor:pointer}
+.year-picker-pop li:hover{background:#eef8f9}
+.year-picker-pop li[aria-selected="true"]{background:#dff4f5;color:#0b5d6b;font-weight:700}
+@media (max-width:700px){.page-heading:has(.year-picker){flex-direction:column;align-items:stretch;gap:12px}}
+.page-heading:has(.year-picker){position:relative;z-index:20}
+@media (max-width:1100px){.dva-grid.dva-grid-2{grid-template-columns:1fr}}

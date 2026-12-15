@@ -4,7 +4,7 @@ import { renderMaterialsPage } from './materials.js';
 import { renderUserAccess } from './users.js';
 import { renderProfile } from './profile.js';
 import { can, roleInfo, roleLabel } from './roles.js';
-import { renderDashboard } from './dashboard.js';
+import { renderDashboard, yearPicker, bindYearPicker } from './dashboard.js';
 import './style.css';
 import './theme-topnav.css';
 import './login.css';
@@ -37,6 +37,7 @@ let searchTerm = '';
 let categoryFilter = 'ทั้งหมด';
 let statusFilter = 'ทั้งหมด';
 let view = 'dashboard';
+let dashboardYear = localStorage.getItem('bcn-ckr-dashboard-year') || 'ทั้งหมด';
 let animateMenuChange = false;
 let openDropdown = '';
 let mobileMenuOpen = false;
@@ -445,13 +446,15 @@ function fiscalYear(asset) {
   if (Number.isNaN(date.getTime())) return null;
   return date.getFullYear() + 543 + (date.getMonth() >= 9 ? 1 : 0);
 }
-function fiscalYearSummary() {
+function fiscalYearSummary(endYear = null) {
   const counts = new Map();
   assets.forEach(asset => { const year = fiscalYear(asset); if (year) counts.set(year, (counts.get(year) || 0) + 1); });
-  if (!counts.size) return [];
-  const last = Math.max(...counts.keys());
-  return Array.from({ length: 5 }, (_, index) => last - 4 + index).map(year => ({ year, label: `ปีงบประมาณ ${year}`, count: counts.get(year) || 0 }));
+  if (!counts.size && !endYear) return [];
+  const last = endYear || Math.max(...counts.keys());
+  return Array.from({ length: 5 }, (_, index) => last - 4 + index).map(year => ({ year, count: counts.get(year) || 0, active: year === endYear }));
 }
+function dashboardYears() { return [...new Set(assets.map(fiscalYear).filter(Boolean))].sort((a, b) => b - a); }
+function inDashboardYear(asset) { return dashboardYear === 'ทั้งหมด' || fiscalYear(asset) === Number(dashboardYear); }
 function buildingName(location) {
   const value = String(location || '').trim();
   if (!value) return 'ไม่ระบุอาคาร';
@@ -478,11 +481,15 @@ function renderContent() {
   const statusCards = statusMetrics.map(metric => `<article class="metric-card premium-status-card status-${metric.tone}"><div class="metric-top"><span>${metric.name}</span><div class="metric-icon ${metric.tone}">${icon(metric.icon, 19)}</div></div><div class="metric-value">${scopedStatusCount(metric)}<small>รายการ</small></div><div class="metric-foot"><span>${metric.name === 'พร้อมใช้งาน' ? 'ไม่นับรวมแทงจำหน่ายแล้ว' : metric.name === 'แทงจำหน่าย' ? 'จำหน่ายออกแล้ว' : 'สถานะปัจจุบัน'}</span></div></article>`).join('');
   const pageTitle = view === 'dashboard' ? 'ภาพรวมครุภัณฑ์' : categoryFilter === 'ทั้งหมด' ? 'ทะเบียนครุภัณฑ์' : `ทะเบียนครุภัณฑ์ · ครุภัณฑ์${escapeHtml(normalizeAssetCategory(categoryFilter))}`;
   const headingHtml = `<div class="page-heading"><div><h1>${pageTitle}</h1><p>ติดตามสถานะครุภัณฑ์ของวิทยาลัยพยาบาลบรมราชชนนี จักรีรัชได้ในภาพเดียว</p></div>${view === 'assets' ? `<div class="heading-actions">${canManageAssets() ? `<button id="import-assets" class="button secondary">${icon('file-up', 16)} นำเข้า CSV</button><button id="asset-csv-template" class="button secondary">${icon('file-down', 16)} แบบฟอร์ม CSV</button>` : ''}<button id="export-button" class="button secondary">${icon('download', 16)} ส่งออกรายงาน</button>${canManageAssets() ? `<button id="add-asset" class="button primary">${icon('plus', 17)} เพิ่มครุภัณฑ์</button><input id="asset-import-file" type="file" accept=".csv,text/csv" hidden />` : ''}</div>` : ''}</div>`;
-  const assetPanel = `<section class="panel asset-panel"><div class="asset-panel-head"><div><h3>${view === 'dashboard' ? 'รายการครุภัณฑ์ทั้งหมด' : categoryFilter === 'ทั้งหมด' ? 'รายการครุภัณฑ์' : `รายการครุภัณฑ์${escapeHtml(normalizeAssetCategory(categoryFilter))}`}</h3><p>ทะเบียนครุภัณฑ์งานเทคโนโลยีสารสนเทศ</p></div><button class="view-all" id="view-all-assets">ดูทั้งหมด ${icon('arrow-right', 14)}</button></div><div class="table-toolbar"><div class="search-box">${icon('search', 16)}<input id="asset-search" placeholder="ค้นหาชื่อ, รหัสครุภัณฑ์..." value="${escapeHtml(searchTerm)}"/><kbd>⌘ K</kbd></div><div class="filters"><select id="category-filter"><option value="ทั้งหมด">ทั้งหมด</option>${[...new Set([...assetCategories, ...assets.map(a => normalizeAssetCategory(a.category))])].map(c => `<option value="${escapeHtml(c)}" ${normalizeAssetCategory(categoryFilter) === c ? 'selected' : ''}>ครุภัณฑ์${escapeHtml(c)}</option>`).join('')}</select><select id="status-filter"><option>ทั้งหมด</option>${[...new Set(assets.map(a => a.status))].map(s => `<option ${statusFilter === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}</select><button class="filter-button" id="refresh-button">${icon('rotate-cw', 15)} รีเฟรช</button></div></div><div class="table-scroll"><table><thead><tr><th>รหัส / รายการ</th><th>หมวดหมู่</th><th>สถานที่จัดเก็บ</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th><th></th></tr></thead><tbody id="asset-rows">${tableRows()}</tbody></table></div><div class="table-bottom"><span>แสดง <strong id="row-count">${filteredAssets().length}</strong> จาก ${total} รายการ</span><div class="pagination"><button disabled>${icon('chevron-left', 15)}</button><button class="current-page">1</button><button disabled>2</button><button disabled>3</button><span>…</span><button disabled>12</button><button disabled>${icon('chevron-right', 15)}</button></div></div></section>`;
+  const assetPanel = `<section class="panel asset-panel"><div class="asset-panel-head"><div><h3>${view === 'dashboard' ? 'รายการครุภัณฑ์ทั้งหมด' : categoryFilter === 'ทั้งหมด' ? 'รายการครุภัณฑ์' : `รายการครุภัณฑ์${escapeHtml(normalizeAssetCategory(categoryFilter))}`}</h3><p>ทะเบียนครุภัณฑ์งานเทคโนโลยีสารสนเทศ</p></div><button class="view-all" id="view-all-assets">ดูทั้งหมด ${icon('arrow-right', 14)}</button></div><div class="table-toolbar"><div class="search-box">${icon('search', 16)}<input id="asset-search" placeholder="ค้นหาชื่อ, รหัสครุภัณฑ์..." value="${escapeHtml(searchTerm)}"/><kbd>⌘ K</kbd></div><div class="filters"><select id="category-filter"><option value="ทั้งหมด">ทั้งหมด</option>${[...new Set([...assetCategories, ...assets.map(a => normalizeAssetCategory(a.category))])].map(c => `<option value="${escapeHtml(c)}" ${normalizeAssetCategory(categoryFilter) === c ? 'selected' : ''}>ครุภัณฑ์${escapeHtml(c)}</option>`).join('')}</select><select id="status-filter"><option>ทั้งหมด</option>${[...new Set(assets.map(a => a.status))].map(s => `<option ${statusFilter === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}</select><button class="filter-button" id="refresh-button">${icon('rotate-cw', 15)} รีเฟรช</button></div></div><div class="table-scroll"><table><thead><tr><th>รหัส / รายการ</th><th>หมวดหมู่</th><th>สถานที่จัดเก็บ</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th><th></th></tr></thead><tbody id="asset-rows">${tableRows()}</tbody></table></div><div class="table-bottom"><span>แสดง <strong id="row-count">${filteredAssets().length}</strong> จาก ${view === 'dashboard' ? assets.filter(inDashboardYear).length : total} รายการ</span><div class="pagination"><button disabled>${icon('chevron-left', 15)}</button><button class="current-page">1</button><button disabled>2</button><button disabled>3</button><span>…</span><button disabled>12</button><button disabled>${icon('chevron-right', 15)}</button></div></div></section>`;
   const footerHtml = `<footer class="app-footer"><span class="app-legal">© 2026 วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช · คณะพยาบาลศาสตร์ สถาบันพระบรมราชชนก</span><span>BCN CKR IT ASSET SYSTEM <i class="footer-dot"></i> v0.1.0</span></footer>`;
   if (view === 'dashboard') {
-    const ctx = { total, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(), buildings: buildingSummary(), categories: assetCategories.map(name => ({ name: normalizeAssetCategory(name), count: categoryCount(name), icon: categoryIcon(name) })), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: statusCount(metric) })) };
-    content.innerHTML = `${headingHtml}${renderDashboard(ctx)}${footerHtml}`;
+    if (dashboardYear !== 'ทั้งหมด' && !dashboardYears().includes(Number(dashboardYear))) dashboardYear = 'ทั้งหมด';
+    const yearAssets = assets.filter(inDashboardYear);
+    const countWhere = test => yearAssets.filter(test).length;
+    const ctx = { total: yearAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: assetCategories.map(name => ({ name: normalizeAssetCategory(name), count: countWhere(asset => normalizeAssetCategory(asset.category) === normalizeAssetCategory(name)), icon: categoryIcon(name) })), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countWhere(asset => metric.matches.includes(asset.status)) })) };
+    content.innerHTML = `${headingHtml.replace(/<\/div>$/, `${yearPicker(dashboardYears(), dashboardYear, escapeHtml)}</div>`)}${renderDashboard(ctx)}${footerHtml}`;
+    bindYearPicker(year => { dashboardYear = year; localStorage.setItem('bcn-ckr-dashboard-year', year); renderContent(); });
   } else {
     content.innerHTML = `${headingHtml}
   <section class="metric-grid category-metrics ${view === 'dashboard' ? 'dashboard-premium-category' : ''} ${categoryFilter === 'ทั้งหมด' ? '' : 'category-summary-single'}" aria-label="สถิติตามประเภทครุภัณฑ์"><article class="metric-card ${categoryFilter === 'ทั้งหมด' ? '' : 'premium-total-card'}"><div class="metric-top"><span>${categoryFilter === 'ทั้งหมด' ? 'ครุภัณฑ์ทั้งหมด' : `ครุภัณฑ์${escapeHtml(normalizeAssetCategory(categoryFilter))}`}</span><div class="metric-icon violet">${icon('boxes', 19)}</div></div><div class="metric-value">${total}<small>รายการ</small></div><div class="metric-foot"><span>${categoryFilter === 'ทั้งหมด' ? 'ทุกประเภท' : 'จำนวนครุภัณฑ์ในหมวดนี้'}</span></div></article>${categoryFilter === 'ทั้งหมด' ? assetCategories.map((category, index) => `<article class="metric-card"><div class="metric-top"><span>ครุภัณฑ์${escapeHtml(normalizeAssetCategory(category))}</span><div class="metric-icon ${['blue', 'amber', 'mint', 'violet'][index % 4]}">${icon(categoryIcon(category), 19)}</div></div><div class="metric-value">${scopedCategoryCount(category)}<small>รายการ</small></div><div class="metric-foot"><span>${total ? Math.round(scopedCategoryCount(category) / total * 100) : 0}% ของครุภัณฑ์ทั้งหมด</span></div></article>`).join('') : statusCards}</section>
@@ -505,7 +512,7 @@ function renderContent() {
 }
 
 function categorySummary() { return assetCategories.map(name => ({ name, count: categoryCount(name) })); }
-function filteredAssets() { return assets.filter(a => (!searchTerm || `${a.asset_code} ${a.name} ${a.brand} ${a.serial_number}`.toLowerCase().includes(searchTerm.toLowerCase())) && (categoryFilter === 'ทั้งหมด' || normalizeAssetCategory(a.category) === normalizeAssetCategory(categoryFilter)) && (statusFilter === 'ทั้งหมด' || a.status === statusFilter)); }
+function filteredAssets() { return assets.filter(a => (!searchTerm || `${a.asset_code} ${a.name} ${a.brand} ${a.serial_number}`.toLowerCase().includes(searchTerm.toLowerCase())) && (categoryFilter === 'ทั้งหมด' || normalizeAssetCategory(a.category) === normalizeAssetCategory(categoryFilter)) && (statusFilter === 'ทั้งหมด' || a.status === statusFilter) && (view !== 'dashboard' || inDashboardYear(a))); }
 
 async function loadAssetThumbnails() {
   if (!supabase) return;
