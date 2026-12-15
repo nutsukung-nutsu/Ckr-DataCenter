@@ -5,7 +5,9 @@
 /* ---------- Shell ---------- */
 .app-shell.topnav-shell{min-height:100vh;display:flex;flex-direction:column;background:#fff}
 body:has(.topnav-shell){background:#fff}
-.topnav-shell .main-panel{margin-left:0!important;min-width:0;flex:1;background:#fff!important}
+.topnav-shell .main-panel{position:relative;z-index:0;isolation:isolate;margin-left:0!important;min-width:0;flex:1;background:#fff!important}
+/* Header (and its dropdown panels) must always sit above page content; content z-indexes stay inside main-panel. */
+.app-header{z-index:9}
 .topnav-shell .content{max-width:1500px;margin:0 auto;padding-top:10px}
 .page-crumbs{max-width:1500px;margin:0 auto;padding:16px 35px 0;display:flex;align-items:center;gap:7px;font-size:12.5px;color:#6b8c94}
 .page-crumbs svg{color:#9bb7bd}.page-crumbs strong{color:var(--teal-800);font-weight:600}
