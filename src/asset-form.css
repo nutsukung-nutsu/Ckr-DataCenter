@@ -1,0 +1,148 @@
+/* Add-asset dialog (เพิ่มครุภัณฑ์ใหม่). Scoped under .af so the materials dialogs keep their own look.
+   style.css has many stacked layers for .asset-modal; these selectors are deliberately more specific. */
+.modal-backdrop > .asset-modal.af {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 760px);
+  max-width: 760px;
+  max-height: calc(100dvh - 40px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #d6e9ea;
+  border-radius: 18px;
+  background: #f5fafa;
+  box-shadow: 0 28px 80px rgba(16, 68, 82, .24);
+}
+
+/* Header */
+.af .af-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 22px;
+  background: linear-gradient(135deg, #0f7f7b 0%, #16a39a 100%);
+  color: #fff;
+}
+.af .af-head-icon {
+  flex: 0 0 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .16);
+  border: 1px solid rgba(255, 255, 255, .28);
+}
+.af .af-head-text { flex: 1; min-width: 0; }
+.af .af-head .section-kicker { color: rgba(255, 255, 255, .78); font-size: 10px; letter-spacing: .14em; }
+.af .af-head h2 { margin: 2px 0 0; font: 700 21px/1.25 'Sarabun', sans-serif; color: #fff; }
+.af .af-head p { margin: 2px 0 0; font-size: 13px; color: rgba(255, 255, 255, .82); }
+.af .af-close {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, .35);
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+}
+.af .af-close:hover { background: rgba(255, 255, 255, .24); }
+
+/* Scrollable body */
+.af .af-form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.af .af-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px 6px; display: grid; gap: 14px; }
+.af .af-section {
+  padding: 16px 18px 18px;
+  border: 1px solid #e0eeee;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(20, 80, 90, .04);
+}
+.af .af-section-title { display: flex; align-items: center; gap: 11px; padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px dashed #e3eff0; }
+.af .af-step {
+  flex: 0 0 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #e3f6f3;
+  color: #0f8a84;
+  font-weight: 700;
+  font-size: 14px;
+}
+.af .af-section-title h3 { margin: 0; font: 700 15.5px/1.3 'Sarabun', sans-serif; color: #1f3f4c; }
+.af .af-section-title p { margin: 1px 0 0; font-size: 12.5px; color: #7d939b; }
+
+/* Fields */
+.af .form-grid.af-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  max-height: none;
+  overflow: visible;
+  padding-top: 8px;
+}
+.af .af-span-2 { grid-column: 1 / -1; }
+.af .field { margin: 0; min-width: 0; }
+.af .field-label { display: block; min-height: 0; margin: 0 0 6px; font-size: 13px; font-weight: 600; color: #2a4a57; }
+.af .field input:not([type=checkbox]):not([type=file]):not([type=search]),
+.af .field select,
+.af .searchable-select-trigger {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 13px;
+  border: 1px solid #d7e6e8;
+  border-radius: 10px;
+  background: #fbfdfd;
+  font: 400 14px 'Sarabun', sans-serif;
+  color: #21404c;
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+.af .field input:not([type=checkbox]):not([type=file]):not([type=search]):focus,
+.af .searchable-select-trigger:focus-visible,
+.af .searchable-select-trigger[aria-expanded=true] {
+  outline: 0;
+  border-color: #1fa497;
+  background: #fff;
+  box-shadow: 0 0 0 3px #dff4f1;
+}
+.af .field input::placeholder { color: #a3b4ba; }
+.af .searchable-select-trigger:disabled { background: #f2f6f6; color: #9aaab0; }
+.af .assignee-picker-hint, .af .field small { display: block; margin-top: 5px; font-size: 12px; line-height: 1.45; color: #7d939b; }
+
+/* Printer supplies block (inside section 1) */
+.af .printer-supplies { margin: 16px 0 0; padding: 12px 14px 14px; border: 1px solid #f3d9bf; border-radius: 12px; background: #fff9f2; }
+.af .printer-supplies legend { padding: 0 6px; color: #a85a19; }
+.af .printer-supplies legend span { background: #ffe9d4; color: #a64d0f; }
+.af .printer-supplies .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; max-height: none; overflow: visible; }
+
+/* Images */
+.af .image-field .image-actions { display: flex; gap: 10px; }
+.af .image-field .image-action { flex: 1; height: 42px; border-radius: 10px; font-size: 14px; }
+.af .asset-image-preview { min-height: 84px; margin-top: 10px; border-radius: 12px; }
+
+/* Sticky footer */
+.af .modal-actions.af-foot {
+  position: static;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 18px;
+  border-top: 1px solid #e0eeee;
+  background: #fff;
+}
+.af .af-foot .button { flex: 0 0 auto; min-width: 120px; height: 44px; font-size: 14px; border-radius: 11px; }
+
+@media (max-width: 640px) {
+  .modal-backdrop:has(> .asset-modal.af) { padding: 0; align-items: stretch; }
+  .modal-backdrop > .asset-modal.af { width: 100%; max-height: 100dvh; height: 100dvh; border-radius: 0; border: 0; }
+  .af .af-head { padding: 14px 16px; }
+  .af .af-head-icon { display: none; }
+  .af .af-body { padding: 12px 10px 4px; gap: 10px; }
+  .af .af-section { padding: 14px 14px 16px; }
+  .af .form-grid.af-grid, .af .printer-supplies .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .af .af-foot .button { flex: 1 1 0; min-width: 0; }
+}
