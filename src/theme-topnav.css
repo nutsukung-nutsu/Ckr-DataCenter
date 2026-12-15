@@ -3,8 +3,9 @@
 :root{--teal-900:#0b5d6b;--teal-800:#0e6f7e;--teal-700:#11808f;--teal-600:#1595a2;--teal-500:#1fabb4;--teal-400:#2ec2c6;--teal-100:#dff4f5;--teal-50:#f0fafa;--accent-amber:#f2b33d}
 
 /* ---------- Shell ---------- */
-.app-shell.topnav-shell{min-height:100vh;display:flex;flex-direction:column;background:#eef8f9}
-.topnav-shell .main-panel{margin-left:0!important;min-width:0;flex:1;background-color:#eef8f9;background-image:radial-gradient(circle at 1px 1px,rgba(17,128,143,.08) 1px,transparent 1.5px),radial-gradient(ellipse at 85% 0%,rgba(46,194,198,.10),transparent 40%);background-size:24px 24px,auto}
+.app-shell.topnav-shell{min-height:100vh;display:flex;flex-direction:column;background:#fff}
+body:has(.topnav-shell){background:#fff}
+.topnav-shell .main-panel{margin-left:0!important;min-width:0;flex:1;background:#fff!important}
 .topnav-shell .content{max-width:1500px;margin:0 auto;padding-top:10px}
 .page-crumbs{max-width:1500px;margin:0 auto;padding:16px 35px 0;display:flex;align-items:center;gap:7px;font-size:12.5px;color:#6b8c94}
 .page-crumbs svg{color:#9bb7bd}.page-crumbs strong{color:var(--teal-800);font-weight:600}
