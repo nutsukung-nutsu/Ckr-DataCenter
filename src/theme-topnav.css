@@ -62,9 +62,6 @@
 /* ---------- Teal recolour of content ---------- */
 .page-heading h1,.page-title h1{color:#0d4f5c}
 .section-kicker{color:var(--teal-600)}
-.welcome-banner{background:linear-gradient(105deg,#0b5d6b 0%,#11808f 48%,#2ec2c6 100%)!important;border-color:rgba(255,255,255,.25);box-shadow:0 14px 28px rgba(11,93,107,.2)}
-.welcome-banner:before{background-image:radial-gradient(circle,rgba(255,255,255,.22) 1px,transparent 1.7px),radial-gradient(ellipse at 78% 130%,rgba(255,255,255,.22),transparent 40%),linear-gradient(120deg,transparent 45%,rgba(255,255,255,.08) 45.1%,transparent 45.4%)}
-.welcome-text h2 span{color:#ffe08a}.welcome-tag{color:#d6f6f5}
 .dashboard-premium-category .metric-card:nth-child(1),.materials-stats .material-stat.total{background:linear-gradient(135deg,#25b9c0,#0e7f8f)!important}
 .metric-grid.category-metrics:not(.dashboard-premium-category) .metric-card:nth-child(1):before{background:linear-gradient(90deg,#25b9c0,#0e7f8f)}
 .panel-heading,.chart-panel .panel-heading,.asset-panel-head,.premium-dashboard-charts .chart-panel .panel-heading{background:linear-gradient(105deg,#0e6f7e 0%,#1595a2 60%,#26b5bb 100%)!important}
