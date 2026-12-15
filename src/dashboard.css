@@ -36,7 +36,7 @@
 .dv-stack i{display:block;min-width:4px}
 
 /* ---------- A: KPI strip + chart grid ---------- */
-.dva-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#fff;border:1px solid #dcecee;border-radius:18px;box-shadow:0 6px 20px rgba(11,93,107,.06);overflow:hidden}
+.dva-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#fff;border:1px solid #dcecee;border-radius:18px;box-shadow:0 6px 20px rgba(11,93,107,.06);overflow:hidden}
 .dva-kpi{display:flex;gap:12px;align-items:flex-start;padding:16px 16px 14px;border-right:1px solid #e8f2f3;position:relative}
 .dva-kpi:last-child{border-right:0}
 .dva-kpi:before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:var(--c)}
