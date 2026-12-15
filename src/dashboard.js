@@ -24,6 +24,50 @@ function yearColumns(years, emptyText = 'ยังไม่มีวันที
   return `<div class="dv-years">${years.map(y => `<div class="dv-year ${y.active ? 'active' : ''}"><span class="dv-year-count">${y.count}</span><div class="dv-year-track"><i style="height:${Math.max(y.count ? 6 : 0, y.count / max * 100)}%${y.color ? `;background:${y.color}` : ''}"></i></div><span class="dv-year-label">${y.label ?? y.year}</span></div>`).join('')}</div>`;
 }
 
+function niceStep(max) {
+  const raw = Math.max(1, max) / 5;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const n = raw / pow;
+  return Math.max(1, (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * pow);
+}
+
+// Monotone cubic path (Fritsch–Carlson) so the curve never dips below zero between points.
+function smoothPath(pts) {
+  if (pts.length < 2) return pts.length ? `M${pts[0].x},${pts[0].y}` : '';
+  const n = pts.length;
+  const d = pts.slice(0, -1).map((p, i) => (pts[i + 1].y - p.y) / (pts[i + 1].x - p.x));
+  const m = pts.map((_, i) => (i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2));
+  for (let i = 0; i < n - 1; i += 1) {
+    if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+    const a = m[i] / d[i]; const b = m[i + 1] / d[i];
+    const h = a * a + b * b;
+    if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+  }
+  let path = `M${pts[0].x},${pts[0].y}`;
+  for (let i = 0; i < n - 1; i += 1) {
+    const dx = (pts[i + 1].x - pts[i].x) / 3;
+    path += ` C${pts[i].x + dx},${pts[i].y + m[i] * dx} ${pts[i + 1].x - dx},${pts[i + 1].y - m[i + 1] * dx} ${pts[i + 1].x},${pts[i + 1].y}`;
+  }
+  return path;
+}
+
+function yearLineChart(years, emptyText = 'ยังไม่มีวันที่จัดซื้อสำหรับสรุป') {
+  if (!years.length) return `<div class="dv-empty">${emptyText}</div>`;
+  const W = 640, H = 280, L = 44, R = 20, T = 16, B = 34;
+  const step = niceStep(Math.max(...years.map(y => y.count)));
+  const top = Math.max(step, Math.ceil(Math.max(...years.map(y => y.count)) / step) * step);
+  const x = i => L + (years.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (years.length - 1));
+  const y = v => T + (H - T - B) * (1 - v / top);
+  const pts = years.map((item, i) => ({ x: +x(i).toFixed(1), y: +y(item.count).toFixed(1), item }));
+  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
+  const grid = ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="lc-grid"/><text x="${L - 8}" y="${y(v) + 4}" class="lc-ytick">${v}</text>`).join('')
+    + pts.map(p => `<line x1="${p.x}" x2="${p.x}" y1="${T}" y2="${H - B}" class="lc-grid"/><text x="${p.x}" y="${H - B + 20}" class="lc-xtick ${p.item.active ? 'active' : ''}">${p.item.year}</text>`).join('');
+  const curve = smoothPath(pts);
+  const area = `${curve} L${pts[pts.length - 1].x},${H - B} L${pts[0].x},${H - B} Z`;
+  const dots = pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="${p.item.active ? 6 : 4.5}" class="lc-dot ${p.item.active ? 'active' : ''}"><title>ปีงบประมาณ ${p.item.year}: ${p.item.count} รายการ</title></circle>`).join('');
+  return `<div class="lc-legend"><i></i>จำนวนครุภัณฑ์</div><svg class="lc" viewBox="0 0 ${W} ${H}" role="img" aria-label="จำนวนครุภัณฑ์แยกรายปีงบประมาณ">${grid}<path d="${area}" class="lc-area"/><path d="${curve}" class="lc-line"/>${dots}</svg>`;
+}
+
 function stackedStatus(statuses, total) {
   if (!total) return '<div class="dv-stack"><i style="flex:1;background:#e4eef0"></i></div>';
   return `<div class="dv-stack">${statuses.filter(s => s.count).map(s => `<i title="${s.name} ${s.count}" style="flex:${s.count};background:${TONE_COLORS[s.tone]}"></i>`).join('')}</div>`;
@@ -56,7 +100,7 @@ export function renderDashboard(ctx) {
     { name: 'แทงจำหน่ายแล้ว', count: statusOf('แทงจำหน่าย'), color: TONE_COLORS.slate },
   ];
   const statusColumns = statuses.map(s => ({ label: esc(s.name), count: s.count, color: s.color }));
-  const grid = `<section class="dva-grid dva-grid-2">${panel('สัดส่วนตามหมวดหมู่', donutBlock(categories, categories))}${panel('สถานะการใช้งาน', donutBlock(usage, usage))}${panel('ครุภัณฑ์ทั้งหมดจำแนกตามสถานะ', yearColumns(statusColumns, 'ยังไม่มีข้อมูลสำหรับสรุป'), 'dva-status-cols')}${panel('จำนวนครุภัณฑ์แยกรายปีงบประมาณ (5 ปีย้อนหลัง)', yearColumns(ctx.fiscalYears))}</section>`;
+  const grid = `<section class="dva-grid dva-grid-2">${panel('สัดส่วนตามหมวดหมู่', donutBlock(categories, categories))}${panel('สถานะการใช้งาน', donutBlock(usage, usage))}${panel('ครุภัณฑ์ทั้งหมดจำแนกตามสถานะ', yearColumns(statusColumns, 'ยังไม่มีข้อมูลสำหรับสรุป'), 'dva-status-cols')}${panel('จำนวนครุภัณฑ์แยกรายปีงบประมาณ (5 ปีย้อนหลัง)', yearLineChart(ctx.fiscalYears))}</section>`;
   return `<div class="dv dv-a">${strip}${grid}${ctx.assetPanel}</div>`;
 }
 
