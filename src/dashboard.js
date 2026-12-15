@@ -40,7 +40,7 @@ function panel(title, body, extraClass = '') {
 }
 
 export function renderDashboard(ctx) {
-  const { total, totalValue, icon, esc, money } = ctx;
+  const { total, icon, esc } = ctx;
   const categories = ctx.categories.map((c, i) => ({ ...c, color: CAT_COLORS[i % CAT_COLORS.length] }));
   const statuses = ctx.statuses.map(s => ({ ...s, color: TONE_COLORS[s.tone] }));
   const statusOf = name => statuses.find(s => s.name === name)?.count || 0;
@@ -52,7 +52,7 @@ export function renderDashboard(ctx) {
   const categoryDonut = `<div class="dv-donut-wrap"><div class="dv-donut-box">${donut(categories, total)}<div class="dv-donut-center"><strong>${total}</strong><span>รายการ</span></div></div><div class="dv-legend">${legend}</div></div>`;
 
   const kpi = (label, value, sub, ic, color) => `<div class="dva-kpi" style="--c:${color}"><div class="dva-kpi-icon">${icon(ic, 18)}</div><div><span>${label}</span><strong>${value}</strong><small>${sub}</small></div></div>`;
-  const strip = `<section class="dva-strip">${kpi('ครุภัณฑ์ทั้งหมด', total, 'ทุกประเภท', 'boxes', '#11808f')}${kpi('มูลค่ารวม', money(totalValue), 'ราคาจัดซื้อ', 'wallet', '#7c6ee6')}${kpi('กำลังใช้งาน', inUse, `${pct(inUse, total)}% ของทั้งหมด`, 'monitor-check', TONE_COLORS.blue)}${kpi('พร้อมใช้งาน', ready, 'ไม่รวมแทงจำหน่าย', 'badge-check', TONE_COLORS.mint)}${kpi('ซ่อมบำรุง', repair, 'ต้องติดตาม', 'wrench', TONE_COLORS.amber)}${kpi('ใกล้หมดอายุ / รอจำหน่าย', aging, 'วางแผนทดแทน', 'clock-3', TONE_COLORS.orange)}</section>`;
+  const strip = `<section class="dva-strip">${kpi('ครุภัณฑ์ทั้งหมด', total, 'ทุกประเภท', 'boxes', '#11808f')}${kpi('กำลังใช้งาน', inUse, `${pct(inUse, total)}% ของทั้งหมด`, 'monitor-check', TONE_COLORS.blue)}${kpi('พร้อมใช้งาน', ready, 'ไม่รวมแทงจำหน่าย', 'badge-check', TONE_COLORS.mint)}${kpi('ซ่อมบำรุง', repair, 'ต้องติดตาม', 'wrench', TONE_COLORS.amber)}${kpi('ใกล้หมดอายุ / รอจำหน่าย', aging, 'วางแผนทดแทน', 'clock-3', TONE_COLORS.orange)}</section>`;
   const statusPanel = `${stackedStatus(statuses, total)}<div class="dva-status-list">${statuses.map(s => `<div class="dva-status-row"><i style="background:${s.color}"></i><span>${esc(s.name)}</span><strong>${s.count}</strong><small>${pct(s.count, total)}%</small></div>`).join('')}</div>`;
   const grid = `<section class="dva-grid">${panel('สัดส่วนตามหมวดหมู่', categoryDonut)}${panel('สถานะการใช้งาน', statusPanel)}${panel('สรุปตามปีงบประมาณ', yearColumns(ctx.fiscalYears))}${panel('ข้อมูลแต่ละอาคาร', barList(ctx.buildings, esc), 'dva-wide')}</section>`;
   return `<div class="dv dv-a">${strip}${grid}${ctx.assetPanel}</div>`;
