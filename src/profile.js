@@ -20,8 +20,8 @@ export async function renderProfile(context) {
       <div class="profile-forms">
         <section class="panel"><div class="asset-panel-head"><div><h3>ชื่อ-นามสกุล</h3><p>ชื่อนี้จะแสดงในรายชื่อผู้ใช้งาน</p></div></div>
           <form id="profile-name-form" class="profile-form"><label><span>ชื่อ</span><input name="firstName" maxlength="60" value="${escapeHtml(firstName || '')}" required /></label><label><span>นามสกุล</span><input name="lastName" maxlength="60" value="${escapeHtml(lastName)}" /></label><button type="submit" class="button primary">${icon('save', 16)} บันทึกชื่อ</button></form></section>
-        <section class="panel"><div class="asset-panel-head"><div><h3>เปลี่ยนรหัสผ่าน</h3><p>รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร</p></div></div>
-          <form id="profile-password-form" class="profile-form"><label class="full"><span>รหัสผ่านปัจจุบัน</span><input name="current" type="password" autocomplete="current-password" required /></label><label><span>รหัสผ่านใหม่</span><input name="password" type="password" minlength="8" autocomplete="new-password" required /></label><label><span>ยืนยันรหัสผ่านใหม่</span><input name="confirm" type="password" minlength="8" autocomplete="new-password" required /></label><button type="submit" class="button primary">${icon('key-round', 16)} เปลี่ยนรหัสผ่าน</button></form></section>
+        <section class="panel"><div class="asset-panel-head"><div><h3>เปลี่ยนรหัสผ่าน</h3><p>รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร</p></div></div>
+          <form id="profile-password-form" class="profile-form"><label class="full"><span>รหัสผ่านปัจจุบัน</span><input name="current" type="password" autocomplete="current-password" required /></label><label><span>รหัสผ่านใหม่</span><input name="password" type="password" minlength="6" autocomplete="new-password" required /></label><label><span>ยืนยันรหัสผ่านใหม่</span><input name="confirm" type="password" minlength="6" autocomplete="new-password" required /></label><button type="submit" class="button primary">${icon('key-round', 16)} เปลี่ยนรหัสผ่าน</button></form></section>
       </div>
     </div>`;
   renderIcons();
@@ -46,7 +46,7 @@ export async function renderProfile(context) {
     event.preventDefault();
     const form = event.currentTarget;
     const password = form.elements.password.value;
-    if (password.length < 8) return toast('รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร', true);
+    if (password.length < 6) return toast('รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร', true);
     if (password !== form.elements.confirm.value) return toast('รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน', true);
     const submit = form.querySelector('button[type="submit"]');
     submit.disabled = true;

@@ -42,7 +42,7 @@ export async function renderUserAccess(context) {
     document.querySelector('.user-password-dialog')?.remove();
     const overlay = document.createElement('div');
     overlay.className = 'user-password-dialog';
-    overlay.innerHTML = `<form class="panel" role="dialog" aria-modal="true" aria-label="ตั้งรหัสผ่านใหม่"><h3>${icon('key-round', 18)} ตั้งรหัสผ่านใหม่</h3><p>${escapeHtml(email)}</p><label><span>รหัสผ่านใหม่</span><input name="password" type="password" minlength="8" required autocomplete="new-password" placeholder="อย่างน้อย 8 ตัวอักษร" /></label><label><span>ยืนยันรหัสผ่าน</span><input name="confirm" type="password" minlength="8" required autocomplete="new-password" /></label><div class="user-dialog-actions"><button type="button" class="button secondary" data-close>ยกเลิก</button><button type="submit" class="button primary">บันทึกรหัสผ่าน</button></div></form>`;
+    overlay.innerHTML = `<form class="panel" role="dialog" aria-modal="true" aria-label="ตั้งรหัสผ่านใหม่"><h3>${icon('key-round', 18)} ตั้งรหัสผ่านใหม่</h3><p>${escapeHtml(email)}</p><label><span>รหัสผ่านใหม่</span><input name="password" type="password" minlength="6" required autocomplete="new-password" placeholder="อย่างน้อย 6 ตัวอักษร" /></label><label><span>ยืนยันรหัสผ่าน</span><input name="confirm" type="password" minlength="6" required autocomplete="new-password" /></label><div class="user-dialog-actions"><button type="button" class="button secondary" data-close>ยกเลิก</button><button type="submit" class="button primary">บันทึกรหัสผ่าน</button></div></form>`;
     document.body.append(overlay);
     renderIcons();
     const form = overlay.querySelector('form');
@@ -119,7 +119,7 @@ export async function renderUserAccess(context) {
       ${loadError ? `<div class="settings-readonly user-migration-warning">${icon('triangle-alert', 16)} ฐานข้อมูลยังไม่รองรับการจัดการผู้ใช้แบบใหม่ ให้รันไฟล์ <code>${MIGRATION_FILE}</code> ใน Supabase SQL Editor ก่อน (${escapeHtml(loadError)})</div>` : ''}
       <section class="role-summary">${ROLES.map(role => `<button type="button" class="role-card role-${role.tone} ${roleFilter === role.key ? 'active' : ''}" data-role-filter="${role.key}"><span class="role-card-icon">${icon(role.icon, 20)}</span><span class="role-card-text"><strong>${role.label}</strong><small>${role.description}</small></span><b>${counts[role.key]}</b></button>`).join('')}</section>
       <section class="panel user-add"><div class="asset-panel-head"><div><h3>เพิ่มผู้ใช้ / กำหนดสิทธิ์</h3><p>ใส่รหัสผ่านเพื่อสร้างบัญชีให้ใช้งานได้ทันที · ถ้ามีบัญชีอยู่แล้ว ระบบจะเปลี่ยนสิทธิ์ (และรหัสผ่านถ้าใส่)</p></div></div>
-        <form id="add-user-form" class="user-add-form"><label><span>อีเมล</span><input name="email" type="email" required placeholder="name@ckr.ac.th" autocomplete="off" /></label><label><span>ชื่อ</span><input name="firstName" maxlength="60" placeholder="ชื่อ" /></label><label><span>นามสกุล</span><input name="lastName" maxlength="60" placeholder="นามสกุล" /></label><label><span>รหัสผ่าน</span><input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="อย่างน้อย 8 ตัวอักษร" /></label><label><span>สิทธิ์</span><select name="role">${roleOptions('viewer')}</select></label><button type="submit" class="button primary">${icon('user-plus', 16)} บันทึกสิทธิ์</button></form>
+        <form id="add-user-form" class="user-add-form"><label><span>อีเมล</span><input name="email" type="email" required placeholder="name@ckr.ac.th" autocomplete="off" /></label><label><span>ชื่อ</span><input name="firstName" maxlength="60" placeholder="ชื่อ" /></label><label><span>นามสกุล</span><input name="lastName" maxlength="60" placeholder="นามสกุล" /></label><label><span>รหัสผ่าน</span><input name="password" type="password" minlength="6" autocomplete="new-password" placeholder="อย่างน้อย 6 ตัวอักษร" /></label><label><span>สิทธิ์</span><select name="role">${roleOptions('viewer')}</select></label><button type="submit" class="button primary">${icon('user-plus', 16)} บันทึกสิทธิ์</button></form>
         <p class="user-add-note">${icon('info', 14)} ถ้าไม่ใส่รหัสผ่าน ระบบจะจำสิทธิ์ไว้ แล้วสร้างบัญชีภายหลังที่ <a href="${authUsersUrl}" target="_blank" rel="noopener noreferrer">Supabase → Authentication → Users</a> · ผู้ใช้เปลี่ยนชื่อและรหัสผ่านเองได้ที่เมนู “ข้อมูลของฉัน” (คลิกชื่อมุมขวาบน)</p>
       </section>
       ${inviteRows()}
@@ -190,7 +190,7 @@ export async function renderUserAccess(context) {
       const password = form.elements.password.value;
       const role = form.elements.role.value;
       const submit = form.querySelector('button[type="submit"]');
-      if (password && password.length < 8) return toast('รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร', true);
+      if (password && password.length < 6) return toast('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร', true);
       submit.disabled = true;
       let result = 'invited';
       if (supabase && password) {
