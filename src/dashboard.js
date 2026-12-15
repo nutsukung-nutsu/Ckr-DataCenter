@@ -41,17 +41,18 @@ export function renderDashboard(ctx) {
   const repair = statusOf('ซ่อมบำรุง');
   const inUse = statusOf('กำลังใช้งาน');
   const ready = statusOf('พร้อมใช้งาน');
-  const aging = statusOf('ใกล้ครบอายุ') + statusOf('รอแทงจำหน่าย');
+  const pendingDisposal = statusOf('รอแทงจำหน่าย');
   const yearNote = ctx.year === 'ทั้งหมด' ? 'ทุกปีงบประมาณ' : `ปีงบประมาณ ${ctx.year}`;
   const donutBlock = (items, rows) => `<div class="dv-donut-wrap"><div class="dv-donut-box">${donut(items, total)}<div class="dv-donut-center"><strong>${total}</strong><span>รายการ</span></div></div><div class="dv-legend">${rows.map(r => `<div class="dv-legend-row"><i style="background:${r.color}"></i><span>${esc(r.name)}</span><strong>${r.count}</strong><small>${pct(r.count, total)}%</small></div>`).join('')}</div></div>`;
 
   const kpi = (label, value, sub, ic, color) => `<div class="dva-kpi" style="--c:${color}"><div class="dva-kpi-icon">${icon(ic, 18)}</div><div><span>${label}</span><strong>${value}</strong><small>${sub}</small></div></div>`;
-  const strip = `<section class="dva-strip">${kpi('ครุภัณฑ์ทั้งหมด', total, yearNote, 'boxes', '#11808f')}${kpi('กำลังใช้งาน', inUse, `${pct(inUse, total)}% ของทั้งหมด`, 'monitor-check', TONE_COLORS.blue)}${kpi('พร้อมใช้งาน', ready, 'ไม่รวมแทงจำหน่าย', 'badge-check', TONE_COLORS.mint)}${kpi('ซ่อมบำรุง', repair, 'ต้องติดตาม', 'wrench', TONE_COLORS.amber)}${kpi('ใกล้หมดอายุ / รอจำหน่าย', aging, 'วางแผนทดแทน', 'clock-3', TONE_COLORS.orange)}</section>`;
+  const strip = `<section class="dva-strip">${kpi('ครุภัณฑ์ทั้งหมด', total, yearNote, 'boxes', '#11808f')}${kpi('กำลังใช้งาน', inUse, `${pct(inUse, total)}% ของทั้งหมด`, 'monitor-check', TONE_COLORS.blue)}${kpi('พร้อมใช้งาน', ready, 'ไม่รวมแทงจำหน่าย', 'badge-check', TONE_COLORS.mint)}${kpi('ซ่อมบำรุง', repair, 'ต้องติดตาม', 'wrench', TONE_COLORS.amber)}${kpi('รอแทงจำหน่าย', pendingDisposal, 'รอดำเนินการจำหน่าย', 'clock-3', TONE_COLORS.orange)}</section>`;
   const usage = [
     { name: 'กำลังใช้งาน', count: inUse, color: TONE_COLORS.blue },
     { name: 'พร้อมใช้งาน / สำรอง', count: ready + statusOf('เครื่องสำรอง'), color: TONE_COLORS.mint },
     { name: 'ซ่อมบำรุง', count: repair, color: TONE_COLORS.amber },
-    { name: 'ใกล้หมดอายุ / รอจำหน่าย', count: aging, color: TONE_COLORS.orange },
+    { name: 'ใกล้ครบอายุ', count: statusOf('ใกล้ครบอายุ'), color: TONE_COLORS.violet },
+    { name: 'รอแทงจำหน่าย', count: pendingDisposal, color: TONE_COLORS.orange },
     { name: 'แทงจำหน่ายแล้ว', count: statusOf('แทงจำหน่าย'), color: TONE_COLORS.slate },
   ];
   const statusColumns = statuses.map(s => ({ label: esc(s.name), count: s.count, color: s.color }));
