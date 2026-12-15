@@ -28,6 +28,43 @@ export async function renderUserAccess(context) {
   const roleOptions = selected => ROLES.map(role => `<option value="${role.key}" ${roleInfo(selected)?.key === role.key ? 'selected' : ''}>${role.label}</option>`).join('');
   const roleBadge = role => { const info = roleInfo(role); return `<span class="role-badge role-${info?.tone || 'none'}">${icon(info?.icon || 'circle-help', 13)} ${escapeHtml(roleLabel(role))}</span>`; };
 
+  // Account creation and password reset run in the admin-create-user Edge Function (service key stays in Supabase).
+  async function callAdminFunction(body) {
+    const { data, error } = await supabase.functions.invoke('admin-create-user', { body });
+    if (!error) return { data };
+    let message = error.message;
+    try { const detail = await error.context?.json?.(); if (detail?.error) message = detail.error; } catch { /* keep generic message */ }
+    if (/Failed to send|not found|404/i.test(message)) message = 'ยังไม่ได้ติดตั้ง Edge Function “admin-create-user” ใน Supabase (ดูขั้นตอนใน supabase/ROLES.md)';
+    return { error: `ไม่สำเร็จ: ${message}` };
+  }
+
+  function openPasswordDialog(userId, email) {
+    document.querySelector('.user-password-dialog')?.remove();
+    const overlay = document.createElement('div');
+    overlay.className = 'user-password-dialog';
+    overlay.innerHTML = `<form class="panel" role="dialog" aria-modal="true" aria-label="ตั้งรหัสผ่านใหม่"><h3>${icon('key-round', 18)} ตั้งรหัสผ่านใหม่</h3><p>${escapeHtml(email)}</p><label><span>รหัสผ่านใหม่</span><input name="password" type="password" minlength="8" required autocomplete="new-password" placeholder="อย่างน้อย 8 ตัวอักษร" /></label><label><span>ยืนยันรหัสผ่าน</span><input name="confirm" type="password" minlength="8" required autocomplete="new-password" /></label><div class="user-dialog-actions"><button type="button" class="button secondary" data-close>ยกเลิก</button><button type="submit" class="button primary">บันทึกรหัสผ่าน</button></div></form>`;
+    document.body.append(overlay);
+    renderIcons();
+    const form = overlay.querySelector('form');
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', event => { if (event.target === overlay || event.target.closest('[data-close]')) close(); });
+    form.elements.password.focus();
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const password = form.elements.password.value;
+      if (password !== form.elements.confirm.value) return toast('รหัสผ่านทั้งสองช่องไม่ตรงกัน', true);
+      const submit = form.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      if (supabase) {
+        const { error } = await callAdminFunction({ action: 'set_password', user_id: userId, password });
+        submit.disabled = false;
+        if (error) return toast(error, true);
+      }
+      close();
+      toast(`ตั้งรหัสผ่านใหม่ให้ ${email} แล้ว`);
+    });
+  }
+
   async function load() {
     loadError = '';
     if (!supabase) { users = demoUsers; invites = demoInvites; return; }
@@ -60,7 +97,7 @@ export async function renderUserAccess(context) {
         <td><select class="role-select" data-user-id="${escapeHtml(user.user_id)}" ${lock}>${roleOptions(user.role)}</select></td>
         <td><button type="button" class="user-status-toggle ${user.is_active === false ? 'off' : 'on'}" data-user-id="${escapeHtml(user.user_id)}" ${lock}>${icon(user.is_active === false ? 'user-x' : 'user-check', 15)} ${user.is_active === false ? 'ปิดใช้งาน' : 'ใช้งานได้'}</button></td>
         <td><span class="user-last-seen">${escapeHtml(when(user.last_sign_in_at))}</span></td>
-        <td>${roleBadge(user.role)}</td>
+        <td><button type="button" class="user-password-button" data-password-user="${escapeHtml(user.user_id)}" data-password-email="${escapeHtml(user.email)}">${icon('key-round', 14)} ตั้งรหัสผ่าน</button></td>
       </tr>`;
     }).join('');
   }
@@ -81,14 +118,14 @@ export async function renderUserAccess(context) {
       ${!supabase ? '<div class="settings-readonly">โหมดตัวอย่าง · ข้อมูลในหน้านี้เป็นตัวอย่างและจะไม่ถูกบันทึก</div>' : ''}
       ${loadError ? `<div class="settings-readonly user-migration-warning">${icon('triangle-alert', 16)} ฐานข้อมูลยังไม่รองรับการจัดการผู้ใช้แบบใหม่ ให้รันไฟล์ <code>${MIGRATION_FILE}</code> ใน Supabase SQL Editor ก่อน (${escapeHtml(loadError)})</div>` : ''}
       <section class="role-summary">${ROLES.map(role => `<button type="button" class="role-card role-${role.tone} ${roleFilter === role.key ? 'active' : ''}" data-role-filter="${role.key}"><span class="role-card-icon">${icon(role.icon, 20)}</span><span class="role-card-text"><strong>${role.label}</strong><small>${role.description}</small></span><b>${counts[role.key]}</b></button>`).join('')}</section>
-      <section class="panel user-add"><div class="asset-panel-head"><div><h3>เพิ่มผู้ใช้ / กำหนดสิทธิ์</h3><p>ถ้ามีบัญชีอยู่แล้ว ระบบจะเปลี่ยนสิทธิ์ทันที · ถ้ายังไม่มี ระบบจะจำสิทธิ์ไว้จนกว่าจะสร้างบัญชีใน Supabase</p></div></div>
-        <form id="add-user-form" class="user-add-form"><label><span>อีเมล</span><input name="email" type="email" required placeholder="name@ckr.ac.th" autocomplete="off" /></label><label><span>ชื่อ-นามสกุล</span><input name="fullName" maxlength="120" placeholder="ไม่บังคับ" /></label><label><span>สิทธิ์</span><select name="role">${roleOptions('viewer')}</select></label><button type="submit" class="button primary">${icon('user-plus', 16)} บันทึกสิทธิ์</button></form>
-        <p class="user-add-note">${icon('info', 14)} การสร้างบัญชีและตั้งรหัสผ่านทำที่ <a href="${authUsersUrl}" target="_blank" rel="noopener noreferrer">Supabase → Authentication → Users</a> (ปุ่ม Add user / Invite user) เพื่อไม่ต้องเก็บกุญแจผู้ดูแลฐานข้อมูลไว้ในหน้าเว็บ</p>
+      <section class="panel user-add"><div class="asset-panel-head"><div><h3>เพิ่มผู้ใช้ / กำหนดสิทธิ์</h3><p>ใส่รหัสผ่านเพื่อสร้างบัญชีให้ใช้งานได้ทันที · ถ้ามีบัญชีอยู่แล้ว ระบบจะเปลี่ยนสิทธิ์ (และรหัสผ่านถ้าใส่)</p></div></div>
+        <form id="add-user-form" class="user-add-form"><label><span>อีเมล</span><input name="email" type="email" required placeholder="name@ckr.ac.th" autocomplete="off" /></label><label><span>ชื่อ</span><input name="firstName" maxlength="60" placeholder="ชื่อ" /></label><label><span>นามสกุล</span><input name="lastName" maxlength="60" placeholder="นามสกุล" /></label><label><span>รหัสผ่าน</span><input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="อย่างน้อย 8 ตัวอักษร" /></label><label><span>สิทธิ์</span><select name="role">${roleOptions('viewer')}</select></label><button type="submit" class="button primary">${icon('user-plus', 16)} บันทึกสิทธิ์</button></form>
+        <p class="user-add-note">${icon('info', 14)} ถ้าไม่ใส่รหัสผ่าน ระบบจะจำสิทธิ์ไว้ แล้วสร้างบัญชีภายหลังที่ <a href="${authUsersUrl}" target="_blank" rel="noopener noreferrer">Supabase → Authentication → Users</a> · ผู้ใช้เปลี่ยนชื่อและรหัสผ่านเองได้ที่เมนู “ข้อมูลของฉัน” (คลิกชื่อมุมขวาบน)</p>
       </section>
       ${inviteRows()}
       <section class="panel asset-panel user-list"><div class="asset-panel-head"><div><h3>บัญชีผู้ใช้งาน (${users.length})</h3><p>${disabled ? `ปิดใช้งานอยู่ ${disabled} บัญชี · ` : ''}บัญชีที่ปิดใช้งานจะเข้าสู่ระบบไม่ได้และมองไม่เห็นข้อมูล</p></div></div>
         <div class="table-toolbar"><label class="search-box">${icon('search', 16)}<input id="user-search" placeholder="ค้นหาชื่อหรืออีเมล…" value="${escapeHtml(search)}" /></label><div class="filters"><select id="user-role-filter"><option value="all">ทุกสิทธิ์</option>${ROLES.map(role => `<option value="${role.key}" ${roleFilter === role.key ? 'selected' : ''}>${role.label}</option>`).join('')}</select></div></div>
-        <div class="table-scroll"><table class="user-table"><thead><tr><th>ผู้ใช้งาน</th><th>สิทธิ์</th><th>สถานะ</th><th>เข้าใช้ล่าสุด</th><th>บทบาท</th></tr></thead><tbody id="user-rows">${userRows()}</tbody></table></div>
+        <div class="table-scroll"><table class="user-table"><thead><tr><th>ผู้ใช้งาน</th><th>สิทธิ์</th><th>สถานะ</th><th>เข้าใช้ล่าสุด</th><th>รหัสผ่าน</th></tr></thead><tbody id="user-rows">${userRows()}</tbody></table></div>
       </section>
       ${matrix()}`;
     bind();
@@ -125,6 +162,7 @@ export async function renderUserAccess(context) {
       if (!next && !confirm(`ปิดการใช้งานบัญชี ${user.email}?\nบัญชีนี้จะเข้าสู่ระบบไม่ได้จนกว่าจะเปิดใช้งานอีกครั้ง`)) return;
       if (await updateUser(user.user_id, { is_active: next }, next ? 'เปิดใช้งานบัญชีแล้ว' : 'ปิดใช้งานบัญชีแล้ว')) draw();
     }));
+    content.querySelectorAll('[data-password-user]').forEach(button => button.addEventListener('click', () => openPasswordDialog(button.dataset.passwordUser, button.dataset.passwordEmail)));
     content.querySelectorAll('.user-name-input').forEach(input => input.addEventListener('change', async () => {
       await updateUser(input.dataset.userId, { full_name: input.value.trim() || null }, 'บันทึกชื่อแล้ว');
     }));
@@ -148,12 +186,20 @@ export async function renderUserAccess(context) {
       event.preventDefault();
       const form = event.currentTarget;
       const email = form.elements.email.value.trim().toLowerCase();
-      const fullName = form.elements.fullName.value.trim();
+      const fullName = [form.elements.firstName.value.trim(), form.elements.lastName.value.trim()].filter(Boolean).join(' ');
+      const password = form.elements.password.value;
       const role = form.elements.role.value;
       const submit = form.querySelector('button[type="submit"]');
+      if (password && password.length < 8) return toast('รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร', true);
       submit.disabled = true;
       let result = 'invited';
-      if (supabase) {
+      if (supabase && password) {
+        const { data, error } = await callAdminFunction({ action: 'create', email, password, role, full_name: fullName || null });
+        submit.disabled = false;
+        if (error) return toast(error, true);
+        result = data.status;
+        await load();
+      } else if (supabase) {
         const { data, error } = await supabase.rpc('admin_set_user_access', { p_email: email, p_role: role, p_full_name: fullName || null });
         submit.disabled = false;
         if (error) return toast(`บันทึกไม่สำเร็จ: ${error.message}`, true);
@@ -163,10 +209,11 @@ export async function renderUserAccess(context) {
         submit.disabled = false;
         const existing = users.find(user => user.email === email);
         if (existing) { Object.assign(existing, { role, is_active: true, ...(fullName ? { full_name: fullName } : {}) }); result = 'updated'; }
+        else if (password) { users = [...users, { user_id: `demo-${Date.now()}`, email, full_name: fullName, role, is_active: true, last_sign_in_at: null }]; result = 'created'; }
         else invites = [{ email, full_name: fullName, role, created_at: new Date().toISOString() }, ...invites.filter(invite => invite.email !== email)];
       }
       draw();
-      toast(result === 'updated' ? `กำหนดสิทธิ์ ${email} เป็น “${roleLabel(role)}” แล้ว` : `บันทึกสิทธิ์ล่วงหน้าแล้ว · สร้างบัญชี ${email} ใน Supabase เพื่อเริ่มใช้งาน`);
+      toast(result === 'created' ? `สร้างบัญชี ${email} แล้ว · เข้าสู่ระบบด้วยรหัสผ่านที่ตั้งไว้ได้ทันที` : result === 'updated' ? `กำหนดสิทธิ์ ${email} เป็น “${roleLabel(role)}” แล้ว${password ? ' และเปลี่ยนรหัสผ่านแล้ว' : ''}` : `บันทึกสิทธิ์ล่วงหน้าแล้ว · สร้างบัญชี ${email} ใน Supabase เพื่อเริ่มใช้งาน`);
     });
     bindRows();
   }
