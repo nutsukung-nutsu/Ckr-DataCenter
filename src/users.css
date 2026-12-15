@@ -16,7 +16,7 @@
 .role-badge.role-admin{background:#fdecc8;color:#8f5a05}.role-badge.role-it{background:var(--teal-100);color:var(--teal-900)}
 .role-badge.role-supply{background:#e3f4e6;color:#236f39}.role-badge.role-viewer,.role-badge.role-none{background:#eef1f5;color:#4f6272}
 .user-add{margin-bottom:16px;overflow:hidden}
-.user-add-form{display:grid;grid-template-columns:1.4fr 1.2fr 1fr auto;gap:12px;align-items:end;padding:18px 20px 6px}
+.user-add-form{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1fr auto;gap:12px;align-items:end;padding:18px 20px 6px}
 .user-add-form label{display:grid;gap:5px;font-size:13px;font-weight:600;color:#3b5d66}
 .user-add-form input,.user-add-form select{height:42px;padding:0 12px;border:1px solid #d3e6e8;border-radius:10px;background:#fff;font:inherit;font-size:14px;color:#203f47}
 .user-add-form input:focus,.user-add-form select:focus{outline:2px solid rgba(21,149,162,.35);border-color:var(--teal-600)}
@@ -46,6 +46,32 @@
 .matrix-yes{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--teal-100);color:var(--teal-800)}
 .matrix-no{color:#b5c5c9}
 .header-user .header-role{margin-left:2px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.95);color:var(--teal-800);font-size:11px;font-weight:700}
-@media(max-width:1100px){.role-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.user-add-form{grid-template-columns:1fr 1fr}}
+@media(max-width:1100px){.role-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.user-add-form{grid-template-columns:1fr 1fr}.user-add-form .button{grid-column:1/-1}}
 @media(max-width:560px){.role-summary,.user-add-form{grid-template-columns:1fr}.user-add-form .button{width:100%}}
 .user-invites .asset-panel-head .button{text-decoration:none;white-space:nowrap}
+
+.user-password-button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:9px;border:1px solid #d3e6e8;background:#fff;color:var(--teal-800);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.user-password-button:hover{background:var(--teal-50);border-color:var(--teal-500)}
+.user-password-dialog{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(8,50,58,.42)}
+.user-password-dialog form{width:min(420px,100%);display:grid;gap:12px;padding:22px}
+.user-password-dialog h3{display:flex;align-items:center;gap:8px;margin:0;color:var(--teal-900)}
+.user-password-dialog p{margin:-6px 0 0;color:#6b8c94;font-size:13px}
+.user-password-dialog label,.profile-form label{display:grid;gap:5px;font-size:13px;font-weight:600;color:#3b5d66}
+.user-password-dialog input,.profile-form input{height:42px;padding:0 12px;border:1px solid #d3e6e8;border-radius:10px;font:inherit;font-size:14px;color:#203f47}
+.user-password-dialog input:focus,.profile-form input:focus{outline:2px solid rgba(21,149,162,.35);border-color:var(--teal-600)}
+.user-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+/* My profile */
+button.header-user{font:inherit;color:inherit;cursor:pointer}
+button.header-user:hover{background:rgba(255,255,255,.26)}
+.profile-grid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:16px;align-items:start}
+.profile-card{padding:24px;display:grid;justify-items:center;gap:8px;text-align:center}
+.profile-card .user-avatar{width:76px;height:76px;flex-basis:76px;font-size:30px}
+.profile-card strong{font-size:18px;color:#24474f}.profile-card small{color:#6b8c94}
+.profile-forms{display:grid;gap:16px}
+.profile-forms .panel{overflow:hidden}
+.profile-form{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:18px 20px 20px;align-items:end}
+.profile-form .button{height:42px;justify-self:start}
+.profile-form .full{grid-column:1/-1}
+@media(max-width:860px){.profile-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.profile-form{grid-template-columns:1fr}}
+@media(max-width:1100px){button.header-user{display:flex!important;padding:0 5px}button.header-user span{display:none}}
