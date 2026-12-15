@@ -7,6 +7,7 @@ import { can, roleInfo, roleLabel } from './roles.js';
 import { renderDashboard } from './dashboard.js';
 import './style.css';
 import './theme-topnav.css';
+import './login.css';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -359,16 +360,54 @@ async function renderSettings(content) {
   renderIcons();
 }
 
-function renderLogin() {
-  document.querySelector('#app').innerHTML = `
-    <main class="login-shell login-centered">
-      <section class="login-art">
-        <div class="art-glow"></div><div class="brand-lockup light"><div class="brand-mark">${icon('boxes', 23)}</div><div><strong>BCN CKR<span> / IT ASSETS</span></strong><small>ASSET MANAGEMENT SYSTEM</small></div></div>
-        <div class="art-copy"><div class="eyebrow"><span class="pulse-dot"></span> DIGITAL CAMPUS · 2025</div><h1>จัดการครุภัณฑ์<br/><em>อย่างเป็นระบบ</em></h1><p>ติดตาม ดูแล และวางแผนสินทรัพย์ด้านเทคโนโลยี<br/>ของวิทยาลัยได้ในที่เดียว</p><div class="art-stats"><div><strong>360°</strong><span>มองเห็นภาพรวม</span></div><i></i><div><strong>Real-time</strong><span>ข้อมูลเป็นปัจจุบัน</span></div></div></div>
-        <div class="art-bottom"><span>วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช</span><span>EST. 1995</span></div>
-      </section>
-      <section class="login-panel"><div class="login-card"><div class="login-emblem-ring"><img src="/ckr-logo.jpg" alt="ตราวิทยาลัยพยาบาลบรมราชชนนี จักรีรัช" /></div><div class="login-school-name">คลังข้อมูลครุภัณฑ์งานเทคโนโลยีสารสนเทศ<br/>วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช</div><p class="login-subtitle">กรุณาเข้าสู่ระบบด้วยบัญชีของวิทยาลัย</p><form id="login-form"><label for="email">อีเมล</label><div class="input-wrap">${icon('mail', 17)}<input id="email" type="email" placeholder="name@ckr.ac.th" autocomplete="username" required /></div><label for="password">รหัสผ่าน</label><div class="input-wrap">${icon('lock-keyhole', 17)}<input id="password" type="password" placeholder="กรอกรหัสผ่าน" autocomplete="current-password" required /><button class="show-password" type="button" aria-label="แสดงรหัสผ่าน">${icon('eye', 17)}</button></div><div class="form-options"><label class="check-label"><input type="checkbox"/><span>จดจำฉัน</span></label><a href="#" id="forgot-link">ลืมรหัสผ่าน?</a></div><button class="button primary login-submit" type="submit">เข้าสู่ระบบ ${icon('arrow-right', 17)}</button><div id="login-notice" class="notice hidden"></div></form><div class="login-footer"><span class="login-legal">© 2026 วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช<br/>คณะพยาบาลศาสตร์ สถาบันพระบรมราชชนก</span></div></div></section>
+const LOGIN_VARIANTS = [['a', 'แบบ A', 'แบ่งครึ่งจอ'], ['b', 'แบบ B', 'การ์ดขาวเรียบ'], ['c', 'แบบ C', 'แถบหัวเว็บวิทยาลัย']];
+function currentLoginVariant() {
+  const fromUrl = new URLSearchParams(location.search).get('login');
+  const v = fromUrl || localStorage.getItem('ckr-login-variant') || 'a';
+  return LOGIN_VARIANTS.some(([key]) => key === v) ? v : 'a';
+}
+
+function loginFormMarkup() {
+  return `<form id="login-form"><label for="email">อีเมล</label><div class="input-wrap">${icon('mail', 17)}<input id="email" type="email" placeholder="name@ckr.ac.th" autocomplete="username" required /></div><label for="password">รหัสผ่าน</label><div class="input-wrap">${icon('lock-keyhole', 17)}<input id="password" type="password" placeholder="กรอกรหัสผ่าน" autocomplete="current-password" required /><button class="show-password" type="button" aria-label="แสดงรหัสผ่าน">${icon('eye', 17)}</button></div><div class="form-options"><label class="check-label"><input type="checkbox"/><span>จดจำฉัน</span></label><a href="#" id="forgot-link">ลืมรหัสผ่าน?</a></div><button class="button primary login-submit" type="submit">เข้าสู่ระบบ ${icon('arrow-right', 17)}</button><div id="login-notice" class="notice hidden"></div></form>`;
+}
+
+const LOGIN_LOGO = '<img src="/ckr-logo.jpg" alt="ตราวิทยาลัยพยาบาลบรมราชชนนี จักรีรัช" />';
+const LOGIN_LEGAL = '© 2026 วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช · คณะพยาบาลศาสตร์ สถาบันพระบรมราชชนก';
+
+function loginVariantMarkup(v) {
+  if (v === 'b') return `
+    <main class="lx lx-b">
+      <div class="lx-b-card">
+        <div class="lx-b-brand"><span class="lx-logo">${LOGIN_LOGO}</span><div><strong>คลังข้อมูลครุภัณฑ์งานเทคโนโลยีสารสนเทศ</strong><small>วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช</small></div></div>
+        <h1>เข้าสู่ระบบ</h1><p class="lx-sub">ใช้บัญชีอีเมลของวิทยาลัยเพื่อเข้าใช้งาน</p>
+        ${loginFormMarkup()}
+      </div>
+      <p class="lx-legal">${LOGIN_LEGAL}</p>
     </main>`;
+  if (v === 'c') return `
+    <main class="lx lx-c">
+      <header class="lx-c-band"><div class="lx-c-band-inner"><span class="lx-logo">${LOGIN_LOGO}</span><div><strong>วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช</strong><small>คณะพยาบาลศาสตร์ สถาบันพระบรมราชชนก</small></div></div></header>
+      <section class="lx-c-hero"><h1>คลังข้อมูลครุภัณฑ์งานเทคโนโลยีสารสนเทศ</h1><p>ระบบทะเบียนครุภัณฑ์และวัสดุงานไอที สำหรับบุคลากรของวิทยาลัย</p></section>
+      <section class="lx-c-card"><h2>${icon('log-in', 19)} เข้าสู่ระบบ</h2>${loginFormMarkup()}</section>
+      <footer class="lx-legal">${LOGIN_LEGAL}</footer>
+    </main>`;
+  return `
+    <main class="lx lx-a">
+      <section class="lx-a-art">
+        <div class="lx-a-top"><span class="lx-logo">${LOGIN_LOGO}</span><div><strong>วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช</strong><small>คณะพยาบาลศาสตร์ สถาบันพระบรมราชชนก</small></div></div>
+        <div class="lx-a-copy"><span class="lx-kicker">IT ASSET REGISTRY</span><h1>คลังข้อมูลครุภัณฑ์<br/>งานเทคโนโลยีสารสนเทศ</h1><p>ทะเบียนครุภัณฑ์ วัสดุ และการซ่อมบำรุง รวมไว้ในที่เดียว</p>
+          <ul><li>${icon('monitor', 17)} ทะเบียนครุภัณฑ์คอมพิวเตอร์และอุปกรณ์</li><li>${icon('package', 17)} รับ-จ่ายวัสดุสิ้นเปลือง</li><li>${icon('wrench', 17)} ติดตามสถานะและการซ่อม</li></ul></div>
+        <div class="lx-a-foot">${LOGIN_LEGAL}</div>
+      </section>
+      <section class="lx-a-form"><div class="lx-a-inner"><span class="lx-logo lx-a-mobile-logo">${LOGIN_LOGO}</span><p class="lx-a-mobile-title">คลังข้อมูลครุภัณฑ์งานเทคโนโลยีสารสนเทศ<br/>วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช</p><h2>ยินดีต้อนรับ</h2><p class="lx-sub">กรุณาเข้าสู่ระบบด้วยบัญชีของวิทยาลัย</p>${loginFormMarkup()}<p class="lx-legal lx-a-mobile-legal">${LOGIN_LEGAL}</p></div></section>
+    </main>`;
+}
+
+function renderLogin() {
+  const v = currentLoginVariant();
+  const switcher = `<div class="lx-switcher" role="group" aria-label="เลือกแบบหน้าเข้าสู่ระบบ"><span>ตัวอย่างดีไซน์:</span>${LOGIN_VARIANTS.map(([key, label, hint]) => `<button type="button" data-login-variant="${key}" class="${key === v ? 'active' : ''}">${label}<em> · ${hint}</em></button>`).join('')}</div>`;
+  document.querySelector('#app').innerHTML = loginVariantMarkup(v) + switcher;
+  document.querySelectorAll('[data-login-variant]').forEach(btn => btn.addEventListener('click', () => { localStorage.setItem('ckr-login-variant', btn.dataset.loginVariant); const url = new URL(location.href); url.searchParams.set('login', btn.dataset.loginVariant); history.replaceState(null, '', url); renderLogin(); }));
   document.querySelector('#login-form').addEventListener('submit', handleLogin);
   document.querySelector('.show-password').addEventListener('click', () => { const input = document.querySelector('#password'); input.type = input.type === 'password' ? 'text' : 'password'; });
   document.querySelector('#forgot-link').addEventListener('click', async e => { e.preventDefault(); const email = document.querySelector('#email').value; if (!email || !supabase) return notifyLogin('กรอกอีเมลที่ลงทะเบียนไว้ และตรวจสอบการตั้งค่า Supabase', true); const { error } = await supabase.auth.resetPasswordForEmail(email); notifyLogin(error ? error.message : 'ส่งลิงก์ตั้งรหัสผ่านใหม่ไปยังอีเมลแล้ว', Boolean(error)); });
