@@ -146,3 +146,10 @@
   .af .form-grid.af-grid, .af .printer-supplies .form-grid { grid-template-columns: minmax(0, 1fr); }
   .af .af-foot .button { flex: 1 1 0; min-width: 0; }
 }
+
+/* Shared by the materials dialog (เพิ่มวัสดุเข้าคลัง) */
+.af .field-label b, .af .af-head p b { color: #e5484d; font-weight: 700; }
+.af .af-head p b { color: #ffd2d2; }
+.af .field input[list]::-webkit-calendar-picker-indicator { opacity: .5; }
+.af .material-image-preview { min-height: 110px; }
+.af .af-foot .button svg { width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; }
