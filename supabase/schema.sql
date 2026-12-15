@@ -8,6 +8,9 @@ create table if not exists public.it_assets (
   category text not null default 'อื่น ๆ',
   brand text,
   serial_number text,
+  asset_type text,
+  ink_model text,
+  drum_model text,
   location text,
   building text,
   floor text,
@@ -34,6 +37,9 @@ alter table public.it_assets add column if not exists received_date date;
 alter table public.it_assets add column if not exists fiscal_year integer;
 alter table public.it_assets add column if not exists image_path text;
 alter table public.it_assets add column if not exists image_paths text[] not null default '{}';
+alter table public.it_assets add column if not exists asset_type text;
+alter table public.it_assets add column if not exists ink_model text;
+alter table public.it_assets add column if not exists drum_model text;
 alter table public.it_assets alter column status drop default;
 alter table public.it_assets drop constraint if exists it_assets_status_check;
 alter table public.it_assets add column if not exists status_option_type text not null default 'asset_statuses';
@@ -98,7 +104,7 @@ for delete to authenticated using (bucket_id = 'it-asset-images' and public.has_
 -- Managed selectable values for asset registration and materials.
 create table if not exists public.system_options (
   id uuid primary key default gen_random_uuid(),
-  option_type text not null check (option_type in ('asset_categories','asset_statuses','locations','departments','buildings','floors','assignees','material_categories','ink_types','material_units')),
+  option_type text not null check (option_type in ('asset_categories','asset_types','asset_statuses','locations','departments','buildings','floors','assignees','material_categories','ink_types','material_units')),
   value text not null check (length(trim(value)) between 1 and 100),
   is_active boolean not null default true,
   sort_order integer not null default 0,
@@ -125,6 +131,7 @@ grant select, insert, update, delete on public.system_options to authenticated;
 
 insert into public.system_options(option_type, value, sort_order) values
 ('asset_categories','คอมพิวเตอร์',0),('asset_categories','ไฟฟ้าและวิทยุ',1),('asset_categories','โฆษณาและเผยแพร่',2),('asset_categories','อื่น ๆ',3),
+('asset_types','เครื่องคอมพิวเตอร์',0),('asset_types','โน้ตบุ๊ก',1),('asset_types','จอภาพ',2),('asset_types','เครื่องพิมพ์',3),('asset_types','สแกนเนอร์',4),('asset_types','เครื่องสำรองไฟ (UPS)',5),('asset_types','อุปกรณ์เครือข่าย',6),('asset_types','อื่น ๆ',7),
 ('asset_statuses','พร้อมใช้งาน',0),('asset_statuses','กำลังใช้งาน',1),('asset_statuses','เครื่องสำรอง',2),('asset_statuses','ซ่อมบำรุง',3),('asset_statuses','รอแทงจำหน่าย',4),('asset_statuses','แทงจำหน่าย',5),('asset_statuses','ใกล้ครบอายุ',6),
 ('material_categories','วัสดุสำนักงาน',0),('material_categories','วัสดุคอมพิวเตอร์',1),('material_categories','อุปกรณ์โสตทัศนูปกรณ์',2),('material_categories','วัสดุทำความสะอาด',3),
 ('ink_types','หมึกอิงค์เจ็ท',0),('ink_types','หมึกเลเซอร์ (Toner)',1),('ink_types','ดรัม/ชุดสร้างภาพ',2),('ink_types','ตลับหมึก',3),
@@ -135,7 +142,7 @@ alter table public.inventory_materials add column if not exists ink_type text;
 
 alter table public.system_options drop constraint if exists system_options_option_type_check;
 alter table public.system_options add constraint system_options_option_type_check
-  check (option_type in ('asset_categories','asset_statuses','locations','departments','buildings','floors','assignees','material_categories','ink_types','material_units'));
+  check (option_type in ('asset_categories','asset_types','asset_statuses','locations','departments','buildings','floors','assignees','material_categories','ink_types','material_units'));
 alter table public.it_assets drop constraint if exists it_assets_status_check;
 alter table public.it_assets alter column status drop default;
 update public.it_assets set status = case status
