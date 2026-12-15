@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const body = await req.json();
     const password = typeof body.password === 'string' ? body.password : '';
-    if (password.length < 8) return json({ error: 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร' }, 400);
+    if (password.length < 6) return json({ error: 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร' }, 400);
 
     if (body.action === 'set_password') {
       if (typeof body.user_id !== 'string') return json({ error: 'ไม่พบผู้ใช้' }, 400);
