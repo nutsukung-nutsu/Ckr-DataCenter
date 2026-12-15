@@ -1,0 +1,32 @@
+// Four access levels. Keep these keys in sync with supabase/migrations/202612150001_four_level_user_roles.sql
+export const ROLES = [
+  { key: 'super_admin', label: 'ผู้ดูแลระบบสูงสุด', short: 'Admin', icon: 'shield-check', tone: 'admin', description: 'จัดการได้ทุกส่วน รวมถึงผู้ใช้งาน สิทธิ์ และตั้งค่าระบบ' },
+  { key: 'it_staff', label: 'เจ้าหน้าที่ไอที', short: 'IT', icon: 'monitor-cog', tone: 'it', description: 'เพิ่ม แก้ไข นำเข้าครุภัณฑ์ IT และรายชื่อผู้รับผิดชอบ' },
+  { key: 'supply_staff', label: 'เจ้าหน้าที่พัสดุ', short: 'พัสดุ', icon: 'warehouse', tone: 'supply', description: 'จัดการคลังวัสดุ รับเข้า และเบิกจ่ายวัสดุ' },
+  { key: 'viewer', label: 'ผู้ใช้งานทั่วไป', short: 'ทั่วไป', icon: 'user-round', tone: 'viewer', description: 'ดูแดชบอร์ด ทะเบียนครุภัณฑ์ และคลังวัสดุได้อย่างเดียว' },
+];
+
+const roleMap = Object.fromEntries(ROLES.map(role => [role.key, role]));
+// Older databases may still hold asset_manager until the migration runs; treat it as IT staff.
+const normalize = role => (role === 'asset_manager' ? 'it_staff' : role);
+
+export const roleInfo = role => roleMap[normalize(role)] || null;
+export const roleLabel = role => roleInfo(role)?.label || 'ยังไม่กำหนดสิทธิ์';
+
+// What each role can do. The database enforces the same rules with RLS.
+export const PERMISSIONS = [
+  { key: 'view', label: 'ดูแดชบอร์ด ทะเบียนครุภัณฑ์ และคลังวัสดุ', roles: ['super_admin', 'it_staff', 'supply_staff', 'viewer'] },
+  { key: 'manageAssets', label: 'เพิ่ม / แก้ไข / นำเข้า CSV ครุภัณฑ์ และอัปโหลดภาพ', roles: ['super_admin', 'it_staff'] },
+  { key: 'deleteAssets', label: 'ลบครุภัณฑ์', roles: ['super_admin'] },
+  { key: 'manageMaterials', label: 'เพิ่มวัสดุ รับเข้า เบิกจ่าย และนำเข้า CSV วัสดุ', roles: ['super_admin', 'supply_staff'] },
+  { key: 'importAssignees', label: 'เพิ่ม / นำเข้ารายชื่อผู้รับผิดชอบครุภัณฑ์', roles: ['super_admin', 'it_staff'] },
+  { key: 'manageSettings', label: 'ตั้งค่าระบบ (หมวดหมู่ สถานะ สถานที่ หน่วยงาน ฯลฯ)', roles: ['super_admin'] },
+  { key: 'manageUsers', label: 'จัดการผู้ใช้งาน กำหนดสิทธิ์ และปิดการใช้งานบัญชี', roles: ['super_admin'] },
+];
+const permissionMap = Object.fromEntries(PERMISSIONS.map(permission => [permission.key, permission.roles]));
+
+// hasSupabase=false is the local demo mode, where everything is allowed.
+export function can(permission, role, hasSupabase = true) {
+  if (!hasSupabase) return true;
+  return (permissionMap[permission] || []).includes(normalize(role));
+}
