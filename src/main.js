@@ -618,7 +618,7 @@ function bindDashboardFx() {
     const more = event.target.closest('[data-tip-more]');
     if (more) { dashPick = { type: 'cat', key: more.dataset.tipMore, label: `ครุภัณฑ์${more.dataset.tipMore}` }; hideDonutTip(); refreshDashboard(); document.querySelector('#content .asset-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (fxStyle !== 'c') return;
-    const el = event.target.closest('.cc-pastel [data-pick], .dn-legend [data-pick], .hb [data-pick], .dv-years [data-pick]');
+    const el = event.target.closest('.cc-pastel [data-pick], .dn-slice[data-pick], .hb [data-pick], .dv-years [data-pick]');
     if (!el) return;
     const { pick: type, key } = el.dataset;
     const same = dashPick && dashPick.type === type && dashPick.key === key;
