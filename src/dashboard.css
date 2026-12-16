@@ -191,44 +191,30 @@
 .cc-switch>span{display:inline-flex;align-items:center;gap:6px;font-weight:600}
 .cc-switch button{border:1px solid #cfe4e6;background:#fff;color:#2f5d63;border-radius:999px;padding:6px 12px;font-size:13px}
 .cc-switch button.on{background:#1595a2;border-color:#1595a2;color:#fff}
-/* Spider chart (Chart.js radar look) */
+/* Spider chart (reference look: circular grid, straight filled polygons, dark dots) */
 .rd-wrap{margin:0 0 16px}
-.rd{display:flex;flex-direction:column;align-items:center;gap:6px}
-.rd-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;font-size:13px;color:#555}
-.rd-key{display:inline-flex;align-items:center;gap:7px;cursor:default}
-.rd-key i{width:36px;height:12px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 22%,transparent)}
-.rd-key b{font-weight:600;color:#777}
-.rd-svg{width:100%;max-width:620px;height:auto;overflow:visible}
-.rd-ring{fill:none;stroke:rgba(0,0,0,.1);stroke-width:1}
-.rd-spoke{stroke:rgba(0,0,0,.1);stroke-width:1}
-.rd-tick{font:11px 'Sarabun',sans-serif;fill:#666}
-.rd-tick-bg{fill:rgba(255,255,255,.8)}
-.rd-label{font:12.5px 'Sarabun',sans-serif;fill:#666}
-.rd-poly{fill:var(--c);fill-opacity:.2;stroke:var(--c);stroke-width:2;stroke-linejoin:round;transition:fill-opacity .2s,stroke-width .2s}
-.rd-dot{fill:var(--c);stroke:#fff;stroke-width:1.5}
-.rd-series:hover .rd-poly{fill-opacity:.4;stroke-width:3}
-.rd:has(.rd-key:hover) .rd-series .rd-poly{fill-opacity:.05;stroke-opacity:.3}
-.rd:has(.rd-key[data-series="0"]:hover) .rd-series[data-series="0"] .rd-poly{fill-opacity:.4;stroke-opacity:1;stroke-width:3}
-.rd:has(.rd-key[data-series="1"]:hover) .rd-series[data-series="1"] .rd-poly{fill-opacity:.4;stroke-opacity:1;stroke-width:3}
-.rd:has(.rd-key[data-series="2"]:hover) .rd-series[data-series="2"] .rd-poly{fill-opacity:.4;stroke-opacity:1;stroke-width:3}
-.rd:has(.rd-key[data-series="3"]:hover) .rd-series[data-series="3"] .rd-poly{fill-opacity:.4;stroke-opacity:1;stroke-width:3}
-.rd:has(.rd-key[data-series="4"]:hover) .rd-series[data-series="4"] .rd-poly{fill-opacity:.4;stroke-opacity:1;stroke-width:3}
+.rd{position:relative;display:flex;justify-content:center}
+.rd-legend{position:absolute;left:8px;top:4px;display:flex;flex-direction:column;gap:8px;font-size:14px;color:#222;z-index:1}
+.rd-key{display:inline-flex;align-items:center;gap:9px;cursor:default}
+.rd-key i{width:16px;height:16px;background:var(--c)}
+.rd-key b{font-weight:500;color:#666;font-size:12.5px}
+.rd-svg{width:100%;max-width:720px;height:auto;overflow:visible}
+.rd-ring{fill:none;stroke:#bdbdbd;stroke-width:.8}
+.rd-ring-outer{stroke:#777;stroke-width:1.4}
+.rd-spoke{stroke:#777;stroke-width:1.2}
+.rd-tick{font:600 14px 'Sarabun',sans-serif;fill:#111}
+.rd-label{font:500 15px 'Sarabun',sans-serif;fill:#111}
+.rd-poly{fill:var(--c);fill-opacity:.3;stroke:var(--c);stroke-width:2.6;stroke-linejoin:round;transition:fill-opacity .2s,stroke-width .2s}
+.rd-dot{fill:#333;stroke:#111;stroke-width:1;pointer-events:all}
+.rd-series:hover .rd-poly{fill-opacity:.5;stroke-width:3.4}
+.rd:has(.rd-key:hover) .rd-series .rd-poly{fill-opacity:.06;stroke-opacity:.3}
+.rd:has(.rd-key[data-series="0"]:hover) .rd-series[data-series="0"] .rd-poly{fill-opacity:.5;stroke-opacity:1;stroke-width:3.4}
+.rd:has(.rd-key[data-series="1"]:hover) .rd-series[data-series="1"] .rd-poly{fill-opacity:.5;stroke-opacity:1;stroke-width:3.4}
+.rd:has(.rd-key[data-series="2"]:hover) .rd-series[data-series="2"] .rd-poly{fill-opacity:.5;stroke-opacity:1;stroke-width:3.4}
+.rd:has(.rd-key[data-series="3"]:hover) .rd-series[data-series="3"] .rd-poly{fill-opacity:.5;stroke-opacity:1;stroke-width:3.4}
+.rd:has(.rd-key[data-series="4"]:hover) .rd-series[data-series="4"] .rd-poly{fill-opacity:.5;stroke-opacity:1;stroke-width:3.4}
 .rd-years{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:0 0 10px;font-size:13px;color:#47636a}
 .rd-years>span{font-weight:600;margin-right:4px}
 .rd-year{border:1.5px solid #cfe4e6;background:#fff;color:#2f5d63;border-radius:999px;padding:5px 14px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
 .rd-year:hover{border-color:#1595a2}
 .rd-year.on{background:#1595a2;border-color:#1595a2;color:#fff}
-/* Spider line styles (preview toggle) */
-.rd-lines{display:flex;gap:6px;justify-content:center;margin:0 0 6px;font-size:12px}
-.rd-line-btn{border:1px dashed #9fcfd4;background:#f3fbfb;color:#2f5d63;border-radius:8px;padding:4px 10px;font-size:12.5px;cursor:pointer}
-.rd-line-btn.on{background:#2f5d63;color:#fff;border-style:solid}
-.rd-band0{fill:#f6fafb}.rd-band1{fill:#fff}
-.rd-l-smooth .rd-ring{stroke:rgba(0,0,0,.08)}
-.rd-l-smooth .rd-spoke{stroke-dasharray:2 4}
-.rd-l-dashed .rd-band0,.rd-l-dashed .rd-band1{fill:none}
-.rd-l-dashed .rd-ring,.rd-l-dashed .rd-spoke{stroke-dasharray:3 4}
-.rd-l-dashed .rd-poly{stroke-dasharray:7 5;stroke-width:2.4;fill-opacity:.12}
-.rd-l-dashed .rd-dot{r:4.5;fill:#fff;stroke:var(--c);stroke-width:2.2}
-.rd-l-glow .rd-band0{fill:#eef6f7}
-.rd-l-glow .rd-poly{stroke-width:3.5;fill-opacity:.16;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--c) 70%,transparent))}
-.rd-l-glow .rd-dot{r:5;stroke:#fff;stroke-width:2}
