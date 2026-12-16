@@ -218,3 +218,17 @@
 .rd-year{border:1.5px solid #cfe4e6;background:#fff;color:#2f5d63;border-radius:999px;padding:5px 14px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
 .rd-year:hover{border-color:#1595a2}
 .rd-year.on{background:#1595a2;border-color:#1595a2;color:#fff}
+/* Spider line styles (preview toggle) */
+.rd-lines{display:flex;gap:6px;justify-content:center;margin:0 0 6px;font-size:12px}
+.rd-line-btn{border:1px dashed #9fcfd4;background:#f3fbfb;color:#2f5d63;border-radius:8px;padding:4px 10px;font-size:12.5px;cursor:pointer}
+.rd-line-btn.on{background:#2f5d63;color:#fff;border-style:solid}
+.rd-band0{fill:#f6fafb}.rd-band1{fill:#fff}
+.rd-l-smooth .rd-ring{stroke:rgba(0,0,0,.08)}
+.rd-l-smooth .rd-spoke{stroke-dasharray:2 4}
+.rd-l-dashed .rd-band0,.rd-l-dashed .rd-band1{fill:none}
+.rd-l-dashed .rd-ring,.rd-l-dashed .rd-spoke{stroke-dasharray:3 4}
+.rd-l-dashed .rd-poly{stroke-dasharray:7 5;stroke-width:2.4;fill-opacity:.12}
+.rd-l-dashed .rd-dot{r:4.5;fill:#fff;stroke:var(--c);stroke-width:2.2}
+.rd-l-glow .rd-band0{fill:#eef6f7}
+.rd-l-glow .rd-poly{stroke-width:3.5;fill-opacity:.16;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--c) 70%,transparent))}
+.rd-l-glow .rd-dot{r:5;stroke:#fff;stroke-width:2}

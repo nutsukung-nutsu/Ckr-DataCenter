@@ -119,20 +119,32 @@ export function categoryCards(counts, total, esc, icon) {
 
 // ---- Spider (radar) chart: compare fiscal years ----
 const RD_COLORS = ['#36a2eb', '#ff6384', '#ff9f40', '#4bc0c0', '#9966ff'];
-function radarSvg(axes, series, esc) {
+// Closed Catmull-Rom curve through the points (smooth radar outline).
+function closedCurve(p) {
+  const n = p.length; let d = `M${p[0][0]},${p[0][1]}`;
+  for (let i = 0; i < n; i += 1) {
+    const p0 = p[(i - 1 + n) % n], p1 = p[i], p2 = p[(i + 1) % n], p3 = p[(i + 2) % n];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0]},${p2[1]}`;
+  }
+  return d + 'Z';
+}
+function radarSvg(axes, series, esc, line = 'smooth') {
   const W = 520, H = 430, cx = W / 2, cy = H / 2 + 6, R = 150, n = axes.length;
   const max = Math.max(1, ...series.flatMap(s => s.values));
   const step = niceStep(max); const top = Math.max(step, Math.ceil(max / step) * step);
   const ang = i => -Math.PI / 2 + i * 2 * Math.PI / n;
   const pt = (i, v) => [+(cx + Math.cos(ang(i)) * R * v).toFixed(1), +(cy + Math.sin(ang(i)) * R * v).toFixed(1)];
   const fr = Array.from({ length: Math.round(top / step) }, (_, k) => (k + 1) * step / top);
-  const rings = fr.map(f => `<polygon class="rd-ring" points="${axes.map((_, i) => pt(i, f).join(',')).join(' ')}"/>`).join('');
+  const rings = line === 'smooth' ? fr.slice().reverse().map((f, k) => `<circle class="rd-ring rd-band${k % 2}" cx="${cx}" cy="${cy}" r="${(R * f).toFixed(1)}"/>`).join('')
+    : fr.slice().reverse().map((f, k) => `<polygon class="rd-ring rd-band${k % 2}" points="${axes.map((_, i) => pt(i, f).join(',')).join(' ')}"/>`).join('');
   const spokes = axes.map((_, i) => `<line class="rd-spoke" x1="${cx}" y1="${cy}" x2="${pt(i, 1)[0]}" y2="${pt(i, 1)[1]}"/>`).join('');
   const ticks = fr.map(f => { const v = Math.round(top * f).toLocaleString('th-TH'); const y = cy - R * f; return `<rect class="rd-tick-bg" x="${cx - 4 - v.length * 3.2}" y="${y - 7}" width="${8 + v.length * 6.4}" height="14" rx="3"/><text class="rd-tick" x="${cx}" y="${y + 4}" text-anchor="middle">${v}</text>`; }).join('');
   const labels = axes.map((a, i) => { const [x, y] = pt(i, 1.1); const c = Math.cos(ang(i)); const anchor = Math.abs(c) < 0.2 ? 'middle' : c > 0 ? 'start' : 'end'; return `<text class="rd-label" x="${x}" y="${y + 4}" text-anchor="${anchor}">${esc(a)}</text>`; }).join('');
-  const polys = series.map((s, k) => `<g class="rd-series" data-series="${k}" style="--c:${s.color}"><polygon class="rd-poly" points="${s.values.map((v, i) => pt(i, v / top).join(',')).join(' ')}"/>${s.values.map((v, i) => `<circle class="rd-dot" cx="${pt(i, v / top)[0]}" cy="${pt(i, v / top)[1]}" r="3.5"><title>${esc(s.name)} · ${esc(axes[i])}: ${v} รายการ</title></circle>`).join('')}</g>`).join('');
+  const polys = series.map((s, k) => `<g class="rd-series" data-series="${k}" style="--c:${s.color}">${line === 'smooth' && n > 2 ? `<path class="rd-poly" d="${closedCurve(s.values.map((v, i) => pt(i, v / top)))}"/>` : `<polygon class="rd-poly" points="${s.values.map((v, i) => pt(i, v / top).join(',')).join(' ')}"/>`}${s.values.map((v, i) => `<circle class="rd-dot" cx="${pt(i, v / top)[0]}" cy="${pt(i, v / top)[1]}" r="3.5"><title>${esc(s.name)} · ${esc(axes[i])}: ${v} รายการ</title></circle>`).join('')}</g>`).join('');
   const legend = series.map((s, k) => `<span class="rd-key" data-series="${k}" style="--c:${s.color}"><i></i>${esc(s.name)} <b>(${s.values.reduce((a, b) => a + b, 0).toLocaleString('th-TH')})</b></span>`).join('');
-  return `<div class="rd"><div class="rd-legend">${legend}</div><svg viewBox="0 0 ${W} ${H}" class="rd-svg" role="img" aria-label="Spider chart">${rings}${spokes}${polys}${ticks}${labels}</svg></div>`;
+  const lineBtns = `<div class="rd-lines">${[['smooth', 'เส้นโค้งนุ่ม + ตารางวงกลม'], ['dashed', 'เส้นประ'], ['glow', 'เส้นหนาเรืองแสง']].map(([k, l]) => `<button type="button" class="rd-line-btn ${k === line ? 'on' : ''}" data-rd-line="${k}">${l}</button>`).join('')}</div>`;
+  return `<div class="rd rd-l-${line}">${lineBtns}<div class="rd-legend">${legend}</div><svg viewBox="0 0 ${W} ${H}" class="rd-svg" role="img" aria-label="Spider chart">${rings}${spokes}${polys}${ticks}${labels}</svg></div>`;
 }
 function radarPanel(radar, esc) {
   if (!radar || !radar.allYears.length) return `<section class="rd-wrap">${panel('เปรียบเทียบครุภัณฑ์ตามปีงบประมาณ', '<div class="dv-empty">ยังไม่มีวันที่จัดซื้อสำหรับสรุป</div>')}</section>`;
@@ -157,7 +169,7 @@ function radarPanel(radar, esc) {
     series = years.map((y, k) => ({ name: yearName(y), color: RD_COLORS[radar.allYears.indexOf(y) % RD_COLORS.length], values: axes.map(a => rows.filter(r => r.year === y && r.cat === a).length) }));
     title = 'เปรียบเทียบครุภัณฑ์ตามหมวดหมู่และปีงบประมาณ';
   }
-  return `<section class="rd-wrap">${panel(title, chips + (body || radarSvg(axes, series, esc)), 'rd-panel')}</section>`;
+  return `<section class="rd-wrap">${panel(title, chips + (body || radarSvg(axes, series, esc, radar.line)), 'rd-panel')}</section>`;
 }
 
 function panel(title, body, extraClass = '', badge = '') {
