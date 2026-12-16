@@ -806,6 +806,20 @@ async function uploadAssetImages(asset, files) {
   }
   return paths;
 }
+function openPhotoViewer(srcs, start = 0) {
+  let i = Math.max(0, start);
+  const box = document.createElement('div'); box.className = 'pv-overlay'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'ดูภาพขนาดเต็ม');
+  const multi = srcs.length > 1;
+  box.innerHTML = `<img class="pv-img" alt="ภาพครุภัณฑ์ขนาดเต็ม" /><button type="button" class="pv-btn pv-close" aria-label="ปิด">${icon('x', 22)}</button>${multi ? `<button type="button" class="pv-btn pv-prev" aria-label="ภาพก่อนหน้า">${icon('chevron-left', 26)}</button><button type="button" class="pv-btn pv-next" aria-label="ภาพถัดไป">${icon('chevron-right', 26)}</button><span class="pv-count"></span>` : ''}`;
+  const img = box.querySelector('.pv-img'), count = box.querySelector('.pv-count');
+  const show = () => { img.src = srcs[i]; if (count) count.textContent = `${i + 1} / ${srcs.length}`; };
+  const step = d => { i = (i + d + srcs.length) % srcs.length; show(); };
+  const close = () => { box.remove(); document.removeEventListener('keydown', onKey, true); };
+  const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (multi && e.key === 'ArrowLeft') step(-1); else if (multi && e.key === 'ArrowRight') step(1); };
+  box.addEventListener('click', e => { if (e.target.closest('.pv-prev')) return step(-1); if (e.target.closest('.pv-next')) return step(1); if (e.target === img) return; close(); });
+  document.addEventListener('keydown', onKey, true);
+  document.body.append(box); renderIcons(); show();
+}
 function openAssetDetail(id) {
   const a = assets.find(x => String(x.id) === String(id)); if (!a) return;
   const images = assetImagePaths(a);
@@ -819,6 +833,7 @@ function openAssetDetail(id) {
   modal.querySelector('#axd-close').onclick = close; modal.querySelector('#axd-done').onclick = close;
   modal.onclick = e => { if (e.target === modal) close(); };
   modal.querySelector('#axd-edit')?.addEventListener('click', () => { close(); openAssetModal(a); });
+  modal.querySelector('#axd-images').addEventListener('click', e => { const img = e.target.closest('img'); if (!img || !img.src) return; const all = [...modal.querySelectorAll('#axd-images img')].filter(i => i.src); openPhotoViewer(all.map(i => i.src), all.indexOf(img)); });
   const photoBtn = modal.querySelector('#axd-photo'), photoInput = modal.querySelector('#axd-photo-input');
   photoBtn?.addEventListener('click', () => photoInput.click());
   photoInput?.addEventListener('change', async () => {
