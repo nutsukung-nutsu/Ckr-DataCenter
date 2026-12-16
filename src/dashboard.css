@@ -9,11 +9,6 @@
 .dv-panel-body{padding:14px 18px 18px;flex:1}
 .dv-empty{color:#8aa5ab;font-size:13px;padding:24px 0;text-align:center}
 
-.dv-donut-wrap{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
-.dv-donut-box{position:relative;width:150px;height:150px;flex-shrink:0}
-.dv-donut circle{transition:stroke-dasharray .4s}
-.dv-donut-center{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
-.dv-donut-center strong{font-size:28px;line-height:1;color:#0b5d6b}.dv-donut-center span{font-size:12px;color:#6b8c94}
 .dv-legend{display:grid;gap:8px;flex:1;min-width:160px}
 .dv-legend-row{display:grid;grid-template-columns:10px 1fr auto 40px;align-items:center;gap:9px;font-size:13.5px;color:#36585f}
 .dv-legend-row i{width:10px;height:10px;border-radius:3px}
@@ -107,21 +102,7 @@
 @media (max-width:700px){.lc-ytick,.lc-xtick{font-size:21px}.lc-line{stroke-width:4}}
 
 /* ---------- Category / usage chart options ---------- */
-.cx-switch{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;border:1px dashed #9fd4d8;border-radius:12px;background:#f4fbfb;font-size:13px;color:#55797f}
-.cx-switch span{font-weight:700;color:#0b5d6b;margin-right:4px}
-.cx-switch a{padding:5px 12px;border-radius:99px;border:1px solid #cfe6e8;background:#fff;color:#36585f;text-decoration:none;font-weight:600}
-.cx-switch a.on{background:#1595a2;border-color:#1595a2;color:#fff}
 .is-zero{opacity:.55}
-
-/* A: horizontal bars */
-.cx-bars{display:grid;gap:12px}
-.cx-bar-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13.5px;color:#36585f;margin-bottom:5px}
-.cx-bar-head span{display:flex;align-items:center;gap:8px;min-width:0}
-.cx-bar-head span i{width:9px;height:9px;border-radius:3px;flex-shrink:0}
-.cx-bar-head strong{font-size:15px;color:#0b5d6b;white-space:nowrap}
-.cx-bar-head small{font-size:12px;color:#8aa5ab;font-weight:600;margin-left:8px;display:inline-block;min-width:34px;text-align:right}
-.cx-bar-track{height:10px;border-radius:99px;background:#edf4f5;overflow:hidden}
-.cx-bar-track i{display:block;height:100%;border-radius:99px;min-width:0;transition:width .4s}
 
 /* B: stacked bar + tiles */
 .cx-b{display:grid;gap:14px}
@@ -138,10 +119,9 @@
 .cx-tile-text strong{font-size:20px;line-height:1.2;color:#123f47}
 .cx-tile-text small{font-size:12px;color:#8aa5ab;font-weight:600;margin-left:6px}
 
-/* C: concentric radial rings */
+/* Pie + legend */
 .cx-c{display:flex;align-items:center;gap:26px;flex-wrap:wrap}
-.cx-rings{flex-shrink:0}
-.cx-rings circle{transition:stroke-dasharray .4s}
+.cx-pie svg{flex-shrink:0}
 .cx-c-legend{display:grid;gap:7px;flex:1;min-width:200px}
 .cx-c-row{display:grid;grid-template-columns:12px 1fr auto 40px;align-items:center;gap:9px;font-size:13.5px;color:#36585f}
 .cx-c-row i{width:12px;height:12px;border-radius:50%}
