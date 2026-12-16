@@ -23,3 +23,18 @@
 .pick-chip:hover{background:#d8f0f2}
 #pick-chip-slot:empty{display:none}
 
+
+/* Category donut: hover lift + dark tooltip listing latest items */
+.dn{position:relative}
+.dn-slice{transition:transform .2s ease,filter .2s ease;cursor:pointer}
+.dn-slice.dn-hot{transform:translate(var(--dx,0),var(--dy,0));filter:brightness(1.06) drop-shadow(0 4px 8px rgba(0,0,0,.18))}
+.dn-row.dn-hot{background:#eef7f8;border-radius:8px}
+.dn-tip{position:fixed;z-index:60;left:0;top:0;min-width:280px;max-width:360px;background:#141b2b;color:#e8eef5;border-radius:12px;padding:12px 14px 8px;box-shadow:0 14px 34px rgba(10,20,35,.32);font-size:13px;opacity:0;visibility:hidden;transform:translateY(4px);transition:opacity .15s ease,transform .15s ease,visibility 0s linear .15s;pointer-events:none}
+.dn-tip.show{opacity:1;visibility:visible;transform:none;transition:opacity .15s ease,transform .15s ease;pointer-events:auto}
+.dn-tip-head{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,.14)}
+.dn-tip-head i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.dn-tip-row{display:flex;justify-content:space-between;gap:14px;padding:4px 0;white-space:nowrap}
+.dn-tip-row span{overflow:hidden;text-overflow:ellipsis}
+.dn-tip-row b{color:#5fd3e0;font-weight:700}
+.dn-tip-more{display:block;width:100%;margin-top:6px;padding:8px 0 4px;border:0;border-top:1px solid rgba(255,255,255,.14);background:none;color:#f5c451;font-weight:700;font-size:13px;cursor:pointer}
+.dn-tip-more:hover{color:#ffd978}
