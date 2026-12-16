@@ -149,3 +149,4 @@
 .cx-c-total{margin-top:4px;padding-top:8px;border-top:1px solid #e8f2f3;font-size:13px;color:#6b8c94}
 .cx-c-total strong{color:#0b5d6b;font-size:16px}
 @media (max-width:700px){.cx-c{justify-content:center}.cx-tiles{grid-template-columns:1fr 1fr}}
+.cx-pie-label{font:700 13px 'Sarabun',sans-serif;fill:#fff;text-anchor:middle;pointer-events:none}

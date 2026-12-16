@@ -104,8 +104,29 @@ function radialRings(rows, total, esc) {
   return `<div class="cx-c"><svg class="cx-rings" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true"><g transform="rotate(-90 ${cx} ${cx})">${rings}</g></svg><div class="cx-c-legend">${rows.map(r => `<div class="cx-c-row ${r.count ? '' : 'is-zero'}"><i style="background:${r.color}"></i><span>${esc(r.name)}</span><strong>${r.count}</strong><small>${pct(r.count, total)}%</small></div>`).join('')}<div class="cx-c-total">รวม <strong>${total}</strong> รายการ</div></div></div>`;
 }
 
+function pieChart(rows, total, esc) {
+  const rest = total - rows.reduce((a, r) => a + r.count, 0);
+  const slices = [...rows.filter(r => r.count), ...(rest > 0 ? [{ name: 'ไม่ระบุหมวด', count: rest, color: '#c9d8dc' }] : [])];
+  const size = 200, cx = size / 2, rad = 92;
+  const pt = (a, r = rad) => [cx + r * Math.sin(a), cx - r * Math.cos(a)].map(v => v.toFixed(2)).join(',');
+  let a0 = 0;
+  const paths = !total ? `<circle cx="${cx}" cy="${cx}" r="${rad}" fill="#e4eef0"/>` : slices.length === 1
+    ? `<circle cx="${cx}" cy="${cx}" r="${rad}" fill="${slices[0].color}"><title>${esc(slices[0].name)} ${slices[0].count}</title></circle><text x="${cx}" y="${cx + 6}" class="cx-pie-label">100%</text>`
+    : slices.map(r => {
+      const a1 = a0 + r.count / total * 2 * Math.PI;
+      const mid = (a0 + a1) / 2;
+      const p = pct(r.count, total);
+      const d = `M${cx},${cx} L${pt(a0)} A${rad},${rad} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${pt(a1)} Z`;
+      a0 = a1;
+      const [lx, ly] = pt(mid, rad * 0.62).split(',');
+      return `<path d="${d}" fill="${r.color}" stroke="#fff" stroke-width="2" stroke-linejoin="round"><title>${esc(r.name)} ${r.count}</title></path>${p >= 8 ? `<text x="${lx}" y="${+ly + 5}" class="cx-pie-label">${p}%</text>` : ''}`;
+    }).join('');
+  const legendRows = [...rows, ...(rest > 0 ? [{ name: 'ไม่ระบุหมวด', count: rest, color: '#c9d8dc' }] : [])];
+  return `<div class="cx-c cx-pie"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="สัดส่วนตามหมวดหมู่">${paths}</svg><div class="cx-c-legend">${legendRows.map(r => `<div class="cx-c-row ${r.count ? '' : 'is-zero'}"><i style="background:${r.color}"></i><span>${esc(r.name)}</span><strong>${r.count}</strong><small>${pct(r.count, total)}%</small></div>`).join('')}<div class="cx-c-total">รวม <strong>${total}</strong> รายการ</div></div></div>`;
+}
+
 function chartSwitcher(current) {
-  return `<div class="cx-switch" role="group" aria-label="เลือกแบบกราฟ (พรีวิว)"><span>แบบกราฟ</span>${Object.entries(CHART_STYLES).map(([k, label]) => `<a href="?charts=${k}" class="${k === current ? 'on' : ''}">${k.toUpperCase()} · ${label}</a>`).join('')}</div>`;
+  return `<div class="cx-switch" role="group" aria-label="เลือกแบบกราฟสถานะ (พรีวิว)"><span>แบบกราฟสถานะการใช้งาน</span>${Object.entries(CHART_STYLES).map(([k, label]) => `<a href="?charts=${k}" class="${k === current ? 'on' : ''}">${k.toUpperCase()} · ${label}</a>`).join('')}</div>`;
 }
 
 function panel(title, body, extraClass = '') {
@@ -137,7 +158,7 @@ export function renderDashboard(ctx) {
   const statusColumns = statuses.map(s => ({ label: esc(s.name), count: s.count, color: s.color }));
   const style = chartStyle();
   const shareChart = rows => (style === 'b' ? stackTiles(rows, total, esc, icon) : style === 'c' ? radialRings(rows, total, esc) : barList(rows, total, esc));
-  const grid = `${chartSwitcher(style)}<section class="dva-grid dva-grid-2 cx-${style}-grid">${panel('สัดส่วนตามหมวดหมู่', shareChart(categories))}${panel('สถานะการใช้งาน', shareChart(usage))}${panel('ครุภัณฑ์ทั้งหมดจำแนกตามสถานะ', yearColumns(statusColumns, 'ยังไม่มีข้อมูลสำหรับสรุป'), 'dva-status-cols')}${panel('จำนวนครุภัณฑ์แยกรายปีงบประมาณ (5 ปีย้อนหลัง)', yearLineChart(ctx.fiscalYears))}</section>`;
+  const grid = `${chartSwitcher(style)}<section class="dva-grid dva-grid-2 cx-${style}-grid">${panel('สัดส่วนตามหมวดหมู่', pieChart(categories, total, esc))}${panel('สถานะการใช้งาน', shareChart(usage))}${panel('ครุภัณฑ์ทั้งหมดจำแนกตามสถานะ', yearColumns(statusColumns, 'ยังไม่มีข้อมูลสำหรับสรุป'), 'dva-status-cols')}${panel('จำนวนครุภัณฑ์แยกรายปีงบประมาณ (5 ปีย้อนหลัง)', yearLineChart(ctx.fiscalYears))}</section>`;
   return `<div class="dv dv-a">${strip}${grid}${ctx.assetPanel}</div>`;
 }
 
