@@ -99,6 +99,39 @@ function pieChart(rows, total, esc) {
   return `<div class="dn"><div class="dn-chart"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="สัดส่วนตามหมวดหมู่"><defs>${defs}</defs><circle cx="${cx}" cy="${cx}" r="${ro + 5}" fill="none" stroke="#d7ecee" stroke-width="1"/>${arcs}</svg><div class="dn-center"><strong>${total.toLocaleString('th-TH')}</strong><span>รายการ · ครุภัณฑ์รวม</span></div></div><div class="dn-legend">${all.map(r => `<div class="dn-row ${r.count ? '' : 'is-zero'}"><i style="background:${r.color}"></i><span>${esc(r.name)}</span><strong>${r.count}</strong><small>${pct(r.count, total)}%</small></div>`).join('')}</div></div>`;
 }
 
+// ---- Category stat cards (13 standard asset categories) ----
+const CATEGORY_CARDS = [
+  ['สำนักงาน', 'briefcase', '#1595a2'], ['คอมพิวเตอร์', 'monitor', '#2b8fd6'], ['ยานพาหนะและขนส่ง', 'truck', '#5a62c8'],
+  ['การศึกษา', 'graduation-cap', '#7c6ee6'], ['การแพทย์และวิทยาศาสตร์', 'microscope', '#d0567f'], ['ไฟฟ้าและวิทยุ', 'radio', '#e5a23a'],
+  ['งานบ้านงานครัว', 'cooking-pot', '#e8743b'], ['กีฬาและนันทนาการ', 'trophy', '#2fb37a'], ['โฆษณาและเผยแพร่', 'megaphone', '#c2417a'],
+  ['การเกษตร', 'sprout', '#5f9e3a'], ['โรงงาน', 'factory', '#6c8590'], ['อาคารและสิ่งปลูกสร้าง', 'building-2', '#8a6d4b'], ['อื่น ๆ', 'package', '#94a7ad'],
+];
+const CARD_STYLES = { a: 'ไทล์กะทัดรัด', b: 'รายการหลายคอลัมน์', c: 'การ์ดสีพาสเทล' };
+function cardStyle() {
+  const q = new URLSearchParams(location.search).get('cards');
+  if (q && CARD_STYLES[q]) localStorage.setItem('bcn-ckr-card-style', q);
+  const v = localStorage.getItem('bcn-ckr-card-style');
+  return CARD_STYLES[v] ? v : 'a';
+}
+
+function categoryCards(counts, total, esc, icon) {
+  const known = new Set(CATEGORY_CARDS.slice(0, -1).map(c => c[0]));
+  const other = Object.entries(counts).filter(([k]) => !known.has(k)).reduce((a, [, n]) => a + n, 0);
+  const cards = CATEGORY_CARDS.map(([name, ic, color]) => ({ name, ic, color, count: name === 'อื่น ๆ' ? other : (counts[name] || 0) }));
+  const style = cardStyle();
+  const sw = `<div class="cx-switch" role="group" aria-label="เลือกแบบการ์ด (พรีวิว)"><span>แบบการ์ดหมวดหมู่</span>${Object.entries(CARD_STYLES).map(([k, l]) => `<a href="?cards=${k}" class="${k === style ? 'on' : ''}">${k.toUpperCase()} · ${l}</a>`).join('')}</div>`;
+  const label = n => (n === 'อื่น ๆ' || n.startsWith('อาคาร') ? n : `ครุภัณฑ์${n}`);
+  let body;
+  if (style === 'b') {
+    body = `<article class="dv-panel"><header><h3>ครุภัณฑ์แยกตามหมวดหมู่</h3><span class="dv-badge">${CATEGORY_CARDS.length} หมวด</span></header><div class="dv-panel-body"><div class="cc-list">${cards.map(c => `<div class="cc-li ${c.count ? '' : 'is-zero'}" style="--c:${c.color}"><span class="cc-ic">${icon(c.ic, 15)}</span><span class="cc-name">${esc(label(c.name))}</span><strong>${c.count}</strong></div>`).join('')}</div></div></article>`;
+  } else if (style === 'c') {
+    body = `<section class="cc-pastel">${cards.map(c => `<div class="cc-p ${c.count ? '' : 'is-zero'}" style="--c:${c.color}"><div class="cc-p-top"><span class="cc-ic">${icon(c.ic, 18)}</span><em>${pct(c.count, total)}%</em></div><strong>${c.count}</strong><span>${esc(label(c.name))}</span></div>`).join('')}</section>`;
+  } else {
+    body = `<section class="cc-tiles">${cards.map(c => `<div class="cc-t ${c.count ? '' : 'is-zero'}" style="--c:${c.color}"><span class="cc-ic">${icon(c.ic, 17)}</span><div><span>${esc(label(c.name))}</span><strong>${c.count}<small>รายการ</small></strong></div><i style="width:${pct(c.count, total)}%"></i></div>`).join('')}</section>`;
+  }
+  return sw + body;
+}
+
 function panel(title, body, extraClass = '', badge = '') {
   return `<article class="dv-panel ${extraClass}"><header><h3>${title}</h3>${badge ? `<span class="dv-badge">${badge}</span>` : ''}</header><div class="dv-panel-body">${body}</div></article>`;
 }
@@ -126,7 +159,7 @@ export function renderDashboard(ctx) {
   ];
   const statusColumns = statuses.map(s => ({ label: esc(s.name), count: s.count, color: s.color }));
   const grid = `<section class="dva-grid dva-grid-2">${panel('สัดส่วนตามหมวดหมู่', pieChart(categories, total, esc), '', 'แยกตามหมวดหมู่ครุภัณฑ์')}${panel('สถานะการใช้งาน', rankedBars(usage, esc, icon), '', 'เรียงตามจำนวนสูงสุด')}${panel('ครุภัณฑ์ทั้งหมดจำแนกตามสถานะ', yearColumns(statusColumns, 'ยังไม่มีข้อมูลสำหรับสรุป'), 'dva-status-cols')}${panel('จำนวนครุภัณฑ์แยกรายปีงบประมาณ (5 ปีย้อนหลัง)', yearLineChart(ctx.fiscalYears))}</section>`;
-  return `<div class="dv dv-a">${strip}${grid}${ctx.assetPanel}</div>`;
+  return `<div class="dv dv-a">${strip}${categoryCards(ctx.categoryCounts || {}, total, esc, icon)}${grid}${ctx.assetPanel}</div>`;
 }
 
 export function yearPicker(years, current, esc) {
