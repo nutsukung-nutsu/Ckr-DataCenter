@@ -8,7 +8,7 @@ const pct = (n, total) => (total ? Math.round(n / total * 100) : 0);
 function yearColumns(years, emptyText = 'ยังไม่มีวันที่จัดซื้อสำหรับสรุป') {
   if (!years.length) return `<div class="dv-empty">${emptyText}</div>`;
   const max = Math.max(1, ...years.map(y => y.count));
-  return `<div class="dv-years">${years.map(y => `<div class="dv-year ${y.active ? 'active' : ''}"><span class="dv-year-count">${y.count}</span><div class="dv-year-track"><i style="height:${Math.max(y.count ? 6 : 0, y.count / max * 100)}%${y.color ? `;background:${y.color}` : ''}"></i></div><span class="dv-year-label">${y.label ?? y.year}</span></div>`).join('')}</div>`;
+  return `<div class="dv-years">${years.map(y => `<div class="dv-year ${y.active ? 'active' : ''}"${y.pick ? ` data-pick="${y.pick}" data-key="${y.key}"` : ''}><span class="dv-year-count"><bdi data-num="${y.count}">${y.count.toLocaleString('th-TH')}</bdi></span><div class="dv-year-track"><i style="height:${Math.max(y.count ? 6 : 0, y.count / max * 100)}%${y.color ? `;background:${y.color}` : ''}"></i></div><span class="dv-year-label">${y.label ?? y.year}</span></div>`).join('')}</div>`;
 }
 
 function niceStep(max) {
@@ -72,7 +72,7 @@ function rankedBars(rows, esc, icon) {
   const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
   const grid = ticks.map(v => `<i style="left:${v / top * 100}%"></i>`).join('');
   const axis = ticks.map(v => `<span style="left:${v / top * 100}%">${v.toLocaleString('th-TH')}</span>`).join('');
-  return `<div class="hb"><div class="hb-plot"><div class="hb-grid">${grid}</div>${sorted.map(r => `<div class="hb-row ${r.count ? '' : 'is-zero'}" style="--c:${r.color}"><div class="hb-label">${icon(r.icon || 'circle', 14)}<span>${esc(r.name)}</span></div><div class="hb-lane"><div class="hb-bar" style="width:${r.count / top * 100}%"></div><strong>${r.count.toLocaleString('th-TH')} รายการ</strong></div></div>`).join('')}</div><div class="hb-axis">${axis}</div></div>`;
+  return `<div class="hb"><div class="hb-plot"><div class="hb-grid">${grid}</div>${sorted.map(r => `<div class="hb-row ${r.count ? '' : 'is-zero'}" style="--c:${r.color}" data-pick="status" data-key="${esc(r.name)}"><div class="hb-label">${icon(r.icon || 'circle', 14)}<span>${esc(r.name)}</span></div><div class="hb-lane"><div class="hb-bar" style="width:${r.count / top * 100}%"></div><strong><bdi data-num="${r.count}">${r.count.toLocaleString('th-TH')}</bdi> รายการ</strong></div></div>`).join('')}</div><div class="hb-axis">${axis}</div></div>`;
 }
 
 function pieChart(rows, total, esc) {
@@ -96,11 +96,11 @@ function pieChart(rows, total, esc) {
       const [lx, ly] = pt(mid, (ro + ri) / 2).split(',');
       return `<path d="M${pt(s0, ro)} A${ro},${ro} 0 ${big} 1 ${pt(s1, ro)} L${pt(s1, ri)} A${ri},${ri} 0 ${big} 0 ${pt(s0, ri)} Z" fill="url(#dg${i})"><title>${esc(r.name)} ${r.count} (${p}%)</title></path>${p >= 7 ? `<text x="${lx}" y="${+ly + 4}" class="dn-label">${p}%</text>` : ''}`;
     }).join('');
-  return `<div class="dn"><div class="dn-chart"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="สัดส่วนตามหมวดหมู่"><defs>${defs}</defs><circle cx="${cx}" cy="${cx}" r="${ro + 5}" fill="none" stroke="#d7ecee" stroke-width="1"/>${arcs}</svg><div class="dn-center"><strong>${total.toLocaleString('th-TH')}</strong><span>รายการ · ครุภัณฑ์รวม</span></div></div><div class="dn-legend">${all.map(r => `<div class="dn-row ${r.count ? '' : 'is-zero'}"><i style="background:${r.color}"></i><span>${esc(r.name)}</span><strong>${r.count.toLocaleString('th-TH')} <em>รายการ</em></strong><small>${pct(r.count, total)}%</small></div>`).join('')}</div></div>`;
+  return `<div class="dn"><div class="dn-chart"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="สัดส่วนตามหมวดหมู่"><defs>${defs}</defs><circle cx="${cx}" cy="${cx}" r="${ro + 5}" fill="none" stroke="#d7ecee" stroke-width="1"/>${arcs}</svg><div class="dn-center" data-key="total"><strong><bdi data-num="${total}">${total.toLocaleString('th-TH')}</bdi></strong><span>รายการ · ครุภัณฑ์รวม</span></div></div><div class="dn-legend">${all.map(r => `<div class="dn-row ${r.count ? '' : 'is-zero'}" data-pick="cat" data-key="${esc(r.name)}"><i style="background:${r.color}"></i><span>${esc(r.name)}</span><strong><bdi data-num="${r.count}">${r.count.toLocaleString('th-TH')}</bdi> <em>รายการ</em></strong><small><bdi data-num="${pct(r.count, total)}">${pct(r.count, total).toLocaleString('th-TH')}</bdi>%</small></div>`).join('')}</div></div>`;
 }
 
 // ---- Category stat cards (13 standard asset categories) ----
-const CATEGORY_CARDS = [
+export const CATEGORY_CARDS = [
   ['สำนักงาน', 'briefcase', '#1595a2'], ['คอมพิวเตอร์', 'monitor', '#2b8fd6'], ['ยานพาหนะและขนส่ง', 'truck', '#5a62c8'],
   ['การศึกษา', 'graduation-cap', '#7c6ee6'], ['การแพทย์และวิทยาศาสตร์', 'microscope', '#d0567f'], ['ไฟฟ้าและวิทยุ', 'radio', '#e5a23a'],
   ['งานบ้านงานครัว', 'cooking-pot', '#e8743b'], ['กีฬาและนันทนาการ', 'trophy', '#2fb37a'], ['โฆษณาและเผยแพร่', 'megaphone', '#c2417a'],
@@ -112,7 +112,7 @@ export function categoryCards(counts, total, esc, icon) {
   const cards = CATEGORY_CARDS.map(([name, ic, color]) => ({ name, ic, color, count: name === 'อื่น ๆ' ? other : (counts[name] || 0) }));
   cards.unshift({ name: 'ครุภัณฑ์ทั้งหมด', ic: 'boxes', color: '#11808f', count: total, all: true });
   const label = n => (n === 'อื่น ๆ' || n.startsWith('อาคาร') || n.startsWith('ครุภัณฑ์') ? n : `ครุภัณฑ์${n}`);
-  return `<section class="cc-pastel">${cards.map(c => `<div class="cc-p ${c.all ? 'cc-all' : ''}" style="--c:${c.color}"><div class="cc-p-top"><span class="cc-ic">${icon(c.ic, 18)}</span><em>${pct(c.count, total)}%</em></div><div class="cc-p-num"><strong>${c.count.toLocaleString('th-TH')}</strong><small>รายการ</small></div><span>${esc(label(c.name))}</span></div>`).join('')}</section>`;
+  return `<section class="cc-pastel">${cards.map(c => `<div class="cc-p ${c.all ? 'cc-all' : ''}" style="--c:${c.color}" data-pick="${c.all ? 'all' : 'cat'}" data-key="${esc(c.name)}"><div class="cc-p-top"><span class="cc-ic">${icon(c.ic, 18)}</span><em><bdi data-num="${pct(c.count, total)}">${pct(c.count, total).toLocaleString('th-TH')}</bdi>%</em></div><div class="cc-p-num"><strong><bdi data-num="${c.count}">${c.count.toLocaleString('th-TH')}</bdi></strong><small>รายการ</small></div><span>${esc(label(c.name))}</span></div>`).join('')}</section>`;
 }
 
 function panel(title, body, extraClass = '', badge = '') {
@@ -142,7 +142,7 @@ export function renderDashboard(ctx) {
   ];
   const sortedBuildings = [...(ctx.buildings || [])].sort((a, b) => b.count - a.count);
   const shownBuildings = sortedBuildings.length > 8 ? [...sortedBuildings.slice(0, 7), { name: 'อาคารอื่น ๆ', count: sortedBuildings.slice(7).reduce((a, b) => a + b.count, 0) }] : sortedBuildings;
-  const buildingColumns = shownBuildings.map(b => ({ label: esc(b.name), count: b.count }));
+  const buildingColumns = shownBuildings.map(b => ({ label: esc(b.name), count: b.count, pick: b.name === 'อาคารอื่น ๆ' ? '' : 'bld', key: esc(b.name) }));
   const grid = `<section class="dva-grid dva-grid-2">${panel('จำแนกตามหมวดหมู่', pieChart(categories, total, esc), '', 'แยกตามหมวดหมู่ครุภัณฑ์')}${panel('จำแนกตามสถานะการใช้งาน', rankedBars(usage, esc, icon), '', 'เรียงตามจำนวนสูงสุด')}${panel('ครุภัณฑ์จำแนกตามอาคาร', yearColumns(buildingColumns, 'ยังไม่มีข้อมูลอาคาร · เพิ่มอาคารในตั้งค่าระบบ'), 'dva-status-cols', 'เรียงตามจำนวนสูงสุด')}${panel('จำนวนครุภัณฑ์แยกรายปีงบประมาณ (5 ปีย้อนหลัง)', yearLineChart(ctx.fiscalYears))}</section>`;
   return `<div class="dv dv-a">${categoryCards(ctx.categoryCounts || {}, total, esc, icon)}${grid}${ctx.assetPanel}</div>`;
 }

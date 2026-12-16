@@ -1,0 +1,30 @@
+/* Dashboard in-place updates (filter without re-rendering the page). */
+.fx-stage{position:fixed;left:-10000px;top:0;width:1200px;visibility:hidden;pointer-events:none}
+
+/* B / C: animated values */
+.dv .hb-bar{transition:width .65s cubic-bezier(.2,.75,.25,1)}
+.dv .dv-year-track i{transition:height .65s cubic-bezier(.2,.75,.25,1)}
+.dv.fx-tween .dn-chart svg{animation:fx-donut .55s cubic-bezier(.2,.75,.25,1) both}
+.dv.fx-tween .lc .lc-line,.dv.fx-tween .lc .lc-area,.dv.fx-tween .lc .lc-dot{animation:fx-fade .5s ease both}
+@keyframes fx-donut{from{opacity:.35;transform:rotate(-24deg) scale(.94)}to{opacity:1;transform:none}}
+@keyframes fx-fade{from{opacity:.25}to{opacity:1}}
+.dv bdi{unicode-bidi:normal;font-variant-numeric:tabular-nums}
+
+/* C: click to cross-filter */
+.dv.fx-clickable .cc-pastel [data-pick],.dv.fx-clickable .dn-legend [data-pick],.dv.fx-clickable .hb [data-pick],.dv.fx-clickable .dv-years [data-pick]{cursor:pointer;transition:opacity .25s ease,transform .2s ease,box-shadow .2s ease,filter .2s ease}
+.dv.fx-clickable .cc-pastel .cc-p:hover{transform:translateY(-3px);box-shadow:0 10px 22px color-mix(in srgb,var(--c) 30%,transparent)}
+.dv.fx-clickable .dn-legend .dn-row:hover,.dv.fx-clickable .hb .hb-row:hover{background:#eef7f8;border-radius:8px}
+.dv.fx-clickable .dv-years .dv-year:hover{filter:brightness(1.08)}
+.dv.pick-cat .cc-pastel [data-pick="cat"]:not(.is-picked),.dv.pick-cat .dn-legend [data-pick]:not(.is-picked),.dv.pick-status .hb [data-pick]:not(.is-picked),.dv.pick-bld .dv-years [data-pick]:not(.is-picked){opacity:.42}
+.dv.has-pick .cc-p.is-picked{transform:translateY(-3px);box-shadow:0 0 0 3px #fff,0 0 0 5px var(--c),0 12px 24px color-mix(in srgb,var(--c) 35%,transparent)}
+.dv.has-pick .dn-row.is-picked,.dv.has-pick .hb-row.is-picked{background:#e3f3f4;border-radius:8px;box-shadow:inset 3px 0 0 #1595a2}
+.dv.has-pick .dv-year.is-picked .dv-year-label{color:#0f7480;font-weight:700}
+.pick-chip{height:40px;display:inline-flex;align-items:center;gap:7px;padding:0 12px;border-radius:10px;border:1px solid #9fd3d8;background:#e9f7f8;color:#0f7480;font-size:13px;font-weight:600;animation:fx-fade .25s ease both}
+.pick-chip:hover{background:#d8f0f2}
+#pick-chip-slot:empty{display:none}
+
+/* Preview-only option switcher */
+.fx-switch{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px;padding:10px 12px;border:1.5px dashed #9fcfd4;border-radius:12px;background:#f3fbfb;font-size:13px;color:#2f5d63}
+.fx-switch>span{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.fx-switch button{border:1px solid #cfe4e6;background:#fff;color:#2f5d63;border-radius:999px;padding:6px 12px;font-size:13px}
+.fx-switch button.on{background:#1595a2;border-color:#1595a2;color:#fff}

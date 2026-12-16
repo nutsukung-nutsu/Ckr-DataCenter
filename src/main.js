@@ -4,7 +4,8 @@ import { renderMaterialsPage } from './materials.js';
 import { renderUserAccess } from './users.js';
 import { renderProfile } from './profile.js';
 import { can, roleInfo, roleLabel } from './roles.js';
-import { renderDashboard, yearPicker, bindYearPicker, categoryCards } from './dashboard.js';
+import { renderDashboard, yearPicker, bindYearPicker, categoryCards, CATEGORY_CARDS } from './dashboard.js';
+import './dashboard-fx.css';
 import './style.css';
 import './theme-topnav.css';
 import './login.css';
@@ -41,6 +42,13 @@ let statusFilter = 'ทั้งหมด';
 let view = 'dashboard';
 let dashboardYear = localStorage.getItem('bcn-ckr-dashboard-year') || 'ทั้งหมด';
 let dashboardDept = localStorage.getItem('bcn-ckr-dashboard-dept') || 'ทั้งหมด';
+// Preview only: three ways to update the dashboard when filtering (a = instant, b = animated, c = animated + click-to-filter).
+const FX_STYLES = { a: 'A · เปลี่ยนทันที ไม่กระพริบ', b: 'B · ตัวเลขและกราฟเคลื่อนไหว', c: 'C · คลิกกราฟเพื่อกรอง (Interactive)' };
+let fxStyle = (new URLSearchParams(location.search).get('fx') || localStorage.getItem('bcn-ckr-fx-style') || 'c').toLowerCase();
+if (!FX_STYLES[fxStyle]) fxStyle = 'c';
+localStorage.setItem('bcn-ckr-fx-style', fxStyle);
+let dashPick = null; // { type: 'cat' | 'status' | 'bld', key, label }
+const thumbUrls = new Map(); // storage path -> { url, at }
 let animateMenuChange = false;
 let openDropdown = '';
 let mobileMenuOpen = false;
@@ -462,7 +470,7 @@ function fiscalYear(asset) {
 }
 function fiscalYearSummary(endYear = null) {
   const counts = new Map();
-  assets.filter(inDashboardDept).forEach(asset => { const year = fiscalYear(asset); if (year) counts.set(year, (counts.get(year) || 0) + 1); });
+  assets.filter(inDashboardDept).filter(inDashboardPick).forEach(asset => { const year = fiscalYear(asset); if (year) counts.set(year, (counts.get(year) || 0) + 1); });
   if (!counts.size && !endYear) return [];
   const last = endYear || Math.max(...counts.keys());
   return Array.from({ length: 5 }, (_, index) => last - 4 + index).map(year => ({ year, count: counts.get(year) || 0, active: year === endYear }));
@@ -471,6 +479,21 @@ function dashboardYears() { return [...new Set(assets.map(fiscalYear).filter(Boo
 function inDashboardYear(asset) { return (dashboardYear === 'ทั้งหมด' || fiscalYear(asset) === Number(dashboardYear)) && inDashboardDept(asset); }
 function assetDept(asset) { return String(asset.department || '').trim() || 'ไม่ระบุหน่วยงาน'; }
 function inDashboardDept(asset) { return dashboardDept === 'ทั้งหมด' || assetDept(asset) === dashboardDept; }
+const USAGE_MATCHES = { 'กำลังใช้งาน': ['กำลังใช้งาน'], 'พร้อมใช้งาน / สำรอง': ['พร้อมใช้งาน', 'เครื่องสำรอง'], 'ซ่อมบำรุง': ['ซ่อมบำรุง'], 'ใกล้ครบอายุ': ['ใกล้ครบอายุ'], 'รอแทงจำหน่าย': ['รอแทงจำหน่าย'], 'แทงจำหน่ายแล้ว': ['แทงจำหน่าย'] };
+const KNOWN_CARD_CATS = new Set(CATEGORY_CARDS.slice(0, -1).map(c => c[0]));
+const catKey = value => normalizeAssetCategory(value).replace(/\.+$/, '').trim();
+function assetBuilding(asset) { return asset.building?.trim() || (asset.location ? buildingName(asset.location) : '') || 'ไม่ระบุอาคาร'; }
+function pickMatches(pick, asset) {
+  if (!pick) return true;
+  if (pick.type === 'status') return (USAGE_MATCHES[pick.key] || [pick.key]).some(name => (statusMetrics.find(m => m.name === name)?.matches || [name]).includes(asset.status));
+  if (pick.type === 'bld') return assetBuilding(asset) === pick.key;
+  const cat = catKey(asset.category);
+  if (pick.key === 'อื่น ๆ') return !KNOWN_CARD_CATS.has(cat);
+  if (pick.key === 'ไม่ระบุหมวด') return !assetCategories.some(name => catKey(name) === cat);
+  return cat === catKey(pick.key);
+}
+function activePick() { return view === 'dashboard' && fxStyle === 'c' ? dashPick : null; }
+function inDashboardPick(asset) { return pickMatches(activePick(), asset); }
 function dashboardDepts() { return [...new Set([...(catalogs.departments || []).map(d => String(d).trim()).filter(Boolean), ...assets.map(assetDept)])].sort((a, b) => a.localeCompare(b, 'th')); }
 function buildingName(location) {
   const value = String(location || '').trim();
@@ -497,20 +520,16 @@ function renderContent() {
   const scopedCategoryCount = category => scopedAssets.filter(asset => normalizeAssetCategory(asset.category) === normalizeAssetCategory(category)).length;
   const pageTitle = view === 'dashboard' ? 'ภาพรวมครุภัณฑ์' : categoryFilter === 'ทั้งหมด' ? 'ทะเบียนครุภัณฑ์' : `ทะเบียนครุภัณฑ์ · ครุภัณฑ์${escapeHtml(normalizeAssetCategory(categoryFilter))}`;
   const headingHtml = `<div class="page-heading"><div><h1>${pageTitle}</h1><p>ติดตามสถานะครุภัณฑ์ของวิทยาลัยพยาบาลบรมราชชนนี จักรีรัชได้ในภาพเดียว</p></div>${view === 'assets' ? `<div class="heading-actions">${canManageAssets() ? `<button id="import-assets" class="button secondary">${icon('file-up', 16)} นำเข้า CSV</button><button id="asset-csv-template" class="button secondary">${icon('file-down', 16)} แบบฟอร์ม CSV</button>` : ''}<button id="export-button" class="button secondary">${icon('download', 16)} ส่งออกรายงาน</button>${canManageAssets() ? `<button id="add-asset" class="button primary">${icon('plus', 17)} เพิ่มครุภัณฑ์</button><input id="asset-import-file" type="file" accept=".csv,text/csv" hidden />` : ''}</div>` : ''}</div>`;
-  const assetPanel = `<section class="panel asset-panel"><div class="asset-panel-head"><div><h3>${view === 'dashboard' ? 'รายการครุภัณฑ์ทั้งหมด' : categoryFilter === 'ทั้งหมด' ? 'รายการครุภัณฑ์' : `รายการครุภัณฑ์${escapeHtml(normalizeAssetCategory(categoryFilter))}`}</h3><p>ทะเบียนครุภัณฑ์งานเทคโนโลยีสารสนเทศ</p></div><button class="view-all" id="view-all-assets">ดูทั้งหมด ${icon('arrow-right', 14)}</button></div><div class="table-toolbar"><div class="search-box">${icon('search', 16)}<input id="asset-search" placeholder="ค้นหาชื่อ, รหัสครุภัณฑ์..." value="${escapeHtml(searchTerm)}"/><kbd>⌘ K</kbd></div><div class="filters"><select id="category-filter"><option value="ทั้งหมด">ทั้งหมด</option>${[...new Set([...assetCategories, ...assets.map(a => normalizeAssetCategory(a.category))])].map(c => `<option value="${escapeHtml(c)}" ${normalizeAssetCategory(categoryFilter) === c ? 'selected' : ''}>ครุภัณฑ์${escapeHtml(c)}</option>`).join('')}</select><select id="status-filter"><option>ทั้งหมด</option>${[...new Set(assets.map(a => a.status))].map(s => `<option ${statusFilter === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}</select><button class="filter-button" id="refresh-button">${icon('rotate-cw', 15)} รีเฟรช</button></div></div><div class="table-scroll"><table class="asset-table"><thead><tr><th>ภาพ</th><th>เลขครุภัณฑ์</th><th>ชื่อผลิตภัณฑ์</th><th>หมวดหมู่ครุภัณฑ์</th><th>สถานที่จัดเก็บ</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody id="asset-rows">${tableRows()}</tbody></table></div><div class="table-bottom"><span>แสดง <strong id="row-count">${filteredAssets().length}</strong> จาก ${view === 'dashboard' ? assets.filter(inDashboardYear).length : total} รายการ</span><div class="pagination"><button disabled>${icon('chevron-left', 15)}</button><button class="current-page">1</button><button disabled>2</button><button disabled>3</button><span>…</span><button disabled>12</button><button disabled>${icon('chevron-right', 15)}</button></div></div></section>`;
+  const assetPanel = `<section class="panel asset-panel"><div class="asset-panel-head"><div><h3>${view === 'dashboard' ? 'รายการครุภัณฑ์ทั้งหมด' : categoryFilter === 'ทั้งหมด' ? 'รายการครุภัณฑ์' : `รายการครุภัณฑ์${escapeHtml(normalizeAssetCategory(categoryFilter))}`}</h3><p>ทะเบียนครุภัณฑ์งานเทคโนโลยีสารสนเทศ</p></div><button class="view-all" id="view-all-assets">ดูทั้งหมด ${icon('arrow-right', 14)}</button></div><div class="table-toolbar"><div class="search-box">${icon('search', 16)}<input id="asset-search" placeholder="ค้นหาชื่อ, รหัสครุภัณฑ์..." value="${escapeHtml(searchTerm)}"/><kbd>⌘ K</kbd></div><div class="filters"><select id="category-filter"><option value="ทั้งหมด">ทั้งหมด</option>${[...new Set([...assetCategories, ...assets.map(a => normalizeAssetCategory(a.category))])].map(c => `<option value="${escapeHtml(c)}" ${normalizeAssetCategory(categoryFilter) === c ? 'selected' : ''}>ครุภัณฑ์${escapeHtml(c)}</option>`).join('')}</select><select id="status-filter"><option>ทั้งหมด</option>${[...new Set(assets.map(a => a.status))].map(s => `<option ${statusFilter === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}</select><button class="filter-button" id="refresh-button">${icon('rotate-cw', 15)} รีเฟรช</button></div></div><div class="table-scroll"><table class="asset-table"><thead><tr><th>ภาพ</th><th>เลขครุภัณฑ์</th><th>ชื่อผลิตภัณฑ์</th><th>หมวดหมู่ครุภัณฑ์</th><th>สถานที่จัดเก็บ</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody id="asset-rows">${tableRows()}</tbody></table></div><div class="table-bottom"><span>แสดง <strong id="row-count">${filteredAssets().length}</strong> จาก <span id="row-total">${view === 'dashboard' ? assets.filter(inDashboardYear).filter(inDashboardPick).length : total}</span> รายการ</span><div class="pagination"><button disabled>${icon('chevron-left', 15)}</button><button class="current-page">1</button><button disabled>2</button><button disabled>3</button><span>…</span><button disabled>12</button><button disabled>${icon('chevron-right', 15)}</button></div></div></section>`;
   const footerHtml = `<footer class="app-footer"><span class="app-legal">© 2026 วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช · คณะพยาบาลศาสตร์ สถาบันพระบรมราชชนก</span><span>BCN CKR IT ASSET SYSTEM <i class="footer-dot"></i> v0.1.0</span></footer>`;
   if (view === 'dashboard') {
     if (dashboardYear !== 'ทั้งหมด' && !dashboardYears().includes(Number(dashboardYear))) dashboardYear = 'ทั้งหมด';
     if (dashboardDept !== 'ทั้งหมด' && !dashboardDepts().includes(dashboardDept)) dashboardDept = 'ทั้งหมด';
-    const yearAssets = assets.filter(inDashboardYear);
-    const countWhere = test => yearAssets.filter(test).length;
-    const categoryCounts = yearAssets.reduce((m, asset) => { const k = normalizeAssetCategory(asset.category); m[k] = (m[k] || 0) + 1; return m; }, {});
-    const buildingCounts = new Map((catalogs.buildings || []).map(name => [String(name).trim(), 0]));
-    yearAssets.forEach(asset => { const name = asset.building?.trim() || (asset.location ? buildingName(asset.location) : '') || 'ไม่ระบุอาคาร'; buildingCounts.set(name, (buildingCounts.get(name) || 0) + 1); });
-    const ctx = { buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: yearAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: assetCategories.map(name => ({ name: normalizeAssetCategory(name), count: countWhere(asset => normalizeAssetCategory(asset.category) === normalizeAssetCategory(name)), icon: categoryIcon(name) })), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countWhere(asset => metric.matches.includes(asset.status)) })) };
-    content.innerHTML = `${headingHtml.replace(/<\/div>$/, `<div class="dash-filters">${yearPicker(dashboardDepts(), dashboardDept, escapeHtml, { id: 'dept-picker', label: 'หน่วยงาน', search: 'ค้นหาหน่วยงาน', numeric: false })}${yearPicker(dashboardYears(), dashboardYear, escapeHtml)}</div></div>`)}${renderDashboard(ctx)}${footerHtml}`;
-    bindYearPicker(year => { dashboardYear = year; localStorage.setItem('bcn-ckr-dashboard-year', year); renderContent(); });
-    bindYearPicker(dept => { dashboardDept = dept; localStorage.setItem('bcn-ckr-dashboard-dept', dept); renderContent(); }, 'dept-picker');
+    const ctx = buildDashboardCtx(assetPanel);
+    content.innerHTML = `${fxSwitcher()}${headingHtml.replace(/<\/div>$/, `<div class="dash-filters"><span id="pick-chip-slot">${pickChip()}</span>${yearPicker(dashboardDepts(), dashboardDept, escapeHtml, { id: 'dept-picker', label: 'หน่วยงาน', search: 'ค้นหาหน่วยงาน', numeric: false })}${yearPicker(dashboardYears(), dashboardYear, escapeHtml)}</div></div>`)}${renderDashboard(ctx)}${footerHtml}`;
+    bindYearPicker(year => { dashboardYear = year; localStorage.setItem('bcn-ckr-dashboard-year', year); syncPicker('year-picker', year); refreshDashboard(); });
+    bindYearPicker(dept => { dashboardDept = dept; localStorage.setItem('bcn-ckr-dashboard-dept', dept); syncPicker('dept-picker', dept); refreshDashboard(); }, 'dept-picker');
+    bindDashboardFx();
   } else {
     content.innerHTML = `${headingHtml}
   ${categoryCards(assets.reduce((m, asset) => { const k = normalizeAssetCategory(asset.category); m[k] = (m[k] || 0) + 1; return m; }, {}), assets.length, escapeHtml, icon)}
@@ -532,14 +551,17 @@ function renderContent() {
 }
 
 function categorySummary() { return assetCategories.map(name => ({ name, count: categoryCount(name) })); }
-function filteredAssets() { return assets.filter(a => (!searchTerm || `${a.asset_code} ${a.name} ${a.brand} ${a.serial_number}`.toLowerCase().includes(searchTerm.toLowerCase())) && (categoryFilter === 'ทั้งหมด' || normalizeAssetCategory(a.category) === normalizeAssetCategory(categoryFilter)) && (statusFilter === 'ทั้งหมด' || a.status === statusFilter) && (view !== 'dashboard' || inDashboardYear(a))); }
+function filteredAssets() { return assets.filter(a => (!searchTerm || `${a.asset_code} ${a.name} ${a.brand} ${a.serial_number}`.toLowerCase().includes(searchTerm.toLowerCase())) && (categoryFilter === 'ทั้งหมด' || normalizeAssetCategory(a.category) === normalizeAssetCategory(categoryFilter)) && (statusFilter === 'ทั้งหมด' || a.status === statusFilter) && (view !== 'dashboard' || (inDashboardYear(a) && inDashboardPick(a)))); }
 
 async function loadAssetThumbnails() {
   if (!supabase) return;
   const images = [...document.querySelectorAll('.asset-thumb[data-image-path]')];
   await Promise.all(images.map(async image => {
-    const { data, error } = await supabase.storage.from('it-asset-images').createSignedUrl(image.dataset.imagePath, 1800);
-    if (!error && data?.signedUrl && image.isConnected) image.src = data.signedUrl;
+    const path = image.dataset.imagePath;
+    const cached = thumbUrls.get(path);
+    if (cached && Date.now() - cached.at < 25 * 60 * 1000) { if (image.getAttribute('src') !== cached.url) image.src = cached.url; return; }
+    const { data, error } = await supabase.storage.from('it-asset-images').createSignedUrl(path, 1800);
+    if (!error && data?.signedUrl) { thumbUrls.set(path, { url: data.signedUrl, at: Date.now() }); if (image.isConnected) image.src = data.signedUrl; }
   }));
 }
 
@@ -551,10 +573,103 @@ function tableRows() {
     const imagePath = primaryAssetImage(a);
     const id = escapeHtml(a.id);
     const actions = `<div class="row-actions"><button type="button" class="row-action view" data-view-asset="${id}" title="ดูรายละเอียด" aria-label="ดูรายละเอียด">${icon('eye', 16)}</button>${canManageAssets() ? `<button type="button" class="row-action edit" data-edit-asset="${id}" title="แก้ไข" aria-label="แก้ไข">${icon('pencil', 16)}</button>` : ''}${canDeleteAssets() ? `<button type="button" class="row-action delete" data-delete="${id}" title="ลบ" aria-label="ลบ">${icon('trash-2', 16)}</button>` : ''}</div>`;
-    return `<tr><td><button type="button" class="asset-thumb-cell" data-view-asset="${id}" title="ดูข้อมูลครุภัณฑ์" aria-label="ดูข้อมูลครุภัณฑ์">${imagePath ? `<img class="asset-thumb" data-image-path="${escapeHtml(imagePath)}" alt="${escapeHtml(a.name)}" />` : icon(categoryIcon(a.category), 18)}</button></td><td><span class="asset-code-cell">${escapeHtml(a.asset_code || '—')}</span></td><td><div class="asset-product-cell"><strong>${escapeHtml(a.name || '—')}</strong>${a.asset_type ? `<span>${escapeHtml(a.asset_type)}</span>` : ''}${isPrinterType(a.asset_type) && (a.ink_model || a.drum_model) ? `<small class="printer-supplies-line">หมึก ${escapeHtml(a.ink_model || '—')} <i>·</i> ดรัม ${escapeHtml(a.drum_model || '—')}</small>` : ''}</div></td><td><span class="category-chip">ครุภัณฑ์${escapeHtml(normalizeAssetCategory(a.category))}</span></td><td><span class="location-cell">${icon('map-pin', 13)} ${escapeHtml([a.building, a.floor, a.location].filter(Boolean).join(' · ') || '—')}</span></td><td><span class="owner-cell"><span class="owner-avatar">${escapeHtml((a.assignee || a.department || 'IT')[0])}</span>${escapeHtml(a.assignee || a.department || 'งาน IT')}</span></td><td><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status)}</span></td><td>${actions}</td></tr>`;
+    return `<tr><td><button type="button" class="asset-thumb-cell" data-view-asset="${id}" title="ดูข้อมูลครุภัณฑ์" aria-label="ดูข้อมูลครุภัณฑ์">${imagePath ? `<img class="asset-thumb" data-image-path="${escapeHtml(imagePath)}"${thumbUrls.has(imagePath) ? ` src="${escapeHtml(thumbUrls.get(imagePath).url)}"` : ''} alt="${escapeHtml(a.name)}" />` : icon(categoryIcon(a.category), 18)}</button></td><td><span class="asset-code-cell">${escapeHtml(a.asset_code || '—')}</span></td><td><div class="asset-product-cell"><strong>${escapeHtml(a.name || '—')}</strong>${a.asset_type ? `<span>${escapeHtml(a.asset_type)}</span>` : ''}${isPrinterType(a.asset_type) && (a.ink_model || a.drum_model) ? `<small class="printer-supplies-line">หมึก ${escapeHtml(a.ink_model || '—')} <i>·</i> ดรัม ${escapeHtml(a.drum_model || '—')}</small>` : ''}</div></td><td><span class="category-chip">ครุภัณฑ์${escapeHtml(normalizeAssetCategory(a.category))}</span></td><td><span class="location-cell">${icon('map-pin', 13)} ${escapeHtml([a.building, a.floor, a.location].filter(Boolean).join(' · ') || '—')}</span></td><td><span class="owner-cell"><span class="owner-avatar">${escapeHtml((a.assignee || a.department || 'IT')[0])}</span>${escapeHtml(a.assignee || a.department || 'งาน IT')}</span></td><td><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status)}</span></td><td>${actions}</td></tr>`;
   }).join('');
 }
-function updateRows() { document.querySelector('#asset-rows').innerHTML = tableRows(); document.querySelector('#row-count').textContent = filteredAssets().length; renderIcons(); loadAssetThumbnails(); }
+function updateRows() { document.querySelector('#asset-rows').innerHTML = tableRows(); document.querySelector('#row-count').textContent = filteredAssets().length; const totalEl = document.querySelector('#row-total'); if (totalEl && view === 'dashboard') totalEl.textContent = assets.filter(inDashboardYear).filter(inDashboardPick).length; renderIcons(); loadAssetThumbnails(); }
+
+function buildDashboardCtx(assetPanel) {
+  const base = assets.filter(inDashboardYear);
+  const pick = activePick();
+  // Cross-filter: each chart shows the selection from the other charts, but not its own (so the picked item stays visible).
+  const scoped = type => (pick && pick.type !== type ? base.filter(a => pickMatches(pick, a)) : base);
+  const catAssets = scoped('cat'), statusAssets = scoped('status'), bldAssets = scoped('bld');
+  const categoryCounts = catAssets.reduce((m, asset) => { const k = normalizeAssetCategory(asset.category); m[k] = (m[k] || 0) + 1; return m; }, {});
+  const buildingCounts = new Map((catalogs.buildings || []).map(name => [String(name).trim(), 0]));
+  bldAssets.forEach(asset => { const name = assetBuilding(asset); buildingCounts.set(name, (buildingCounts.get(name) || 0) + 1); });
+  const countIn = (list, test) => list.filter(test).length;
+  return { buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: assetCategories.map(name => ({ name: normalizeAssetCategory(name), count: countIn(catAssets, asset => normalizeAssetCategory(asset.category) === normalizeAssetCategory(name)), icon: categoryIcon(name) })), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
+}
+
+function fxSwitcher() {
+  return `<div class="fx-switch"><span>${icon('flask-conical', 15)} ตัวอย่างให้เลือก:</span>${Object.entries(FX_STYLES).map(([k, label]) => `<button type="button" data-fx="${k}" class="${k === fxStyle ? 'on' : ''}">${label}</button>`).join('')}</div>`;
+}
+function pickChip() {
+  const pick = activePick();
+  return pick ? `<button type="button" class="pick-chip" id="pick-clear" title="ล้างตัวกรอง">${icon('filter', 14)} ${escapeHtml(pick.label)} ${icon('x', 14)}</button>` : '';
+}
+function syncPicker(id, value) {
+  const root = document.querySelector('#' + id); if (!root) return;
+  root.querySelector('.year-picker-button span').textContent = value;
+  root.querySelectorAll('li').forEach(li => li.setAttribute('aria-selected', String(li.dataset.year === String(value))));
+}
+function markPick(dv) {
+  const pick = activePick();
+  dv.classList.toggle('has-pick', Boolean(pick));
+  ['cat', 'status', 'bld'].forEach(type => dv.classList.toggle(`pick-${type}`, pick?.type === type));
+  dv.querySelectorAll('[data-pick]').forEach(el => el.classList.toggle('is-picked', Boolean(pick) && el.dataset.pick === pick.type && el.dataset.key === pick.key));
+}
+function bindDashboardFx() {
+  document.querySelectorAll('.fx-switch [data-fx]').forEach(button => button.addEventListener('click', () => { fxStyle = button.dataset.fx; localStorage.setItem('bcn-ckr-fx-style', fxStyle); dashPick = null; renderContent(); }));
+  document.querySelector('#pick-chip-slot')?.addEventListener('click', event => { if (event.target.closest('#pick-clear')) { dashPick = null; refreshDashboard(); } });
+  const dv = document.querySelector('#content .dv');
+  if (!dv) return;
+  dv.classList.toggle('fx-clickable', fxStyle === 'c');
+  markPick(dv);
+  dv.addEventListener('click', event => {
+    if (fxStyle !== 'c') return;
+    const el = event.target.closest('.cc-pastel [data-pick], .dn-legend [data-pick], .hb [data-pick], .dv-years [data-pick]');
+    if (!el) return;
+    const { pick: type, key } = el.dataset;
+    const same = dashPick && dashPick.type === type && dashPick.key === key;
+    const label = type === 'cat' ? (key === 'อื่น ๆ' || key === 'ไม่ระบุหมวด' ? `หมวด${key}` : `ครุภัณฑ์${key}`) : type === 'status' ? `สถานะ: ${key}` : key;
+    dashPick = type === 'all' || same ? null : { type, key, label };
+    refreshDashboard();
+  });
+}
+
+// Update the dashboard in place: keep the heading, pickers, table toolbar and scroll; swap only the cards and charts.
+function refreshDashboard() {
+  const dv = document.querySelector('#content .dv');
+  if (!dv) return renderContent();
+  const stage = document.createElement('div');
+  stage.className = 'fx-stage';
+  stage.innerHTML = renderDashboard(buildDashboardCtx(''));
+  document.body.append(stage);
+  renderIcons(); // draw icons off-screen first so the swapped nodes never show empty icon slots
+  const animate = fxStyle !== 'a';
+  const before = animate ? snapshotNumbers(dv) : null;
+  ['.cc-pastel', '.dva-grid'].forEach(sel => { const next = stage.querySelector(sel); const prev = dv.querySelector(sel); if (next && prev) prev.replaceWith(next); });
+  stage.remove();
+  markPick(dv);
+  const slot = document.querySelector('#pick-chip-slot'); if (slot) { slot.innerHTML = pickChip(); renderIcons(); }
+  updateRows();
+  if (animate) tweenDashboard(dv, before);
+}
+const fxKey = el => `${el.closest('.cc-pastel') ? 'card' : el.closest('.dn-legend') ? 'legend' : el.closest('.hb') ? 'bar' : el.closest('.dv-years') ? 'col' : 'x'}:${el.dataset.key}`;
+function snapshotNumbers(dv) {
+  const map = new Map();
+  dv.querySelectorAll('[data-key]').forEach(el => map.set(fxKey(el), { nums: [...el.querySelectorAll('[data-num]')].map(n => Number(n.dataset.num)), size: el.querySelector('.hb-bar')?.style.width || el.querySelector('.dv-year-track i')?.style.height || '' }));
+  return map;
+}
+function tweenDashboard(dv, before) {
+  const tweens = [];
+  dv.querySelectorAll('[data-key]').forEach(el => {
+    const old = before.get(fxKey(el));
+    el.querySelectorAll('[data-num]').forEach((n, i) => { const from = old ? old.nums[i] ?? 0 : 0; const to = Number(n.dataset.num); if (from !== to) tweens.push({ n, from, to }); });
+    const bar = el.querySelector('.hb-bar'); const col = el.querySelector('.dv-year-track i');
+    const prop = bar ? 'width' : col ? 'height' : ''; const target = bar || col;
+    if (target) { const end = target.style[prop]; target.style.transition = 'none'; target.style[prop] = old?.size || '0%'; target.getBoundingClientRect(); target.style.transition = ''; requestAnimationFrame(() => { target.style[prop] = end; }); }
+  });
+  dv.classList.remove('fx-tween'); dv.getBoundingClientRect(); dv.classList.add('fx-tween');
+  const start = performance.now(), dur = 650, ease = t => 1 - (1 - t) ** 3;
+  const step = now => {
+    const t = Math.min(1, (now - start) / dur);
+    tweens.forEach(({ n, from, to }) => { n.textContent = Math.round(from + (to - from) * ease(t)).toLocaleString('th-TH'); });
+    if (t < 1) requestAnimationFrame(step);
+  };
+  if (tweens.length) requestAnimationFrame(step);
+}
 
 function cleanPathPart(value) { return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').trim().replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70) || 'item'; }
 function thaiFiscalYear(dateValue) {
