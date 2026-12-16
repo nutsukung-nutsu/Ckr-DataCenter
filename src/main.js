@@ -547,7 +547,7 @@ function tableRows() {
     const imagePath = primaryAssetImage(a);
     const id = escapeHtml(a.id);
     const actions = `<div class="row-actions"><button type="button" class="row-action view" data-view-asset="${id}" title="ดูรายละเอียด" aria-label="ดูรายละเอียด">${icon('eye', 16)}</button>${canManageAssets() ? `<button type="button" class="row-action edit" data-edit-asset="${id}" title="แก้ไข" aria-label="แก้ไข">${icon('pencil', 16)}</button>` : ''}${canDeleteAssets() ? `<button type="button" class="row-action delete" data-delete="${id}" title="ลบ" aria-label="ลบ">${icon('trash-2', 16)}</button>` : ''}</div>`;
-    return `<tr><td><div class="asset-thumb-cell">${imagePath ? `<img class="asset-thumb" data-image-path="${escapeHtml(imagePath)}" alt="${escapeHtml(a.name)}" />` : icon(categoryIcon(a.category), 18)}</div></td><td><span class="asset-code-cell">${escapeHtml(a.asset_code || '—')}</span></td><td><div class="asset-product-cell"><strong>${escapeHtml(a.name || '—')}</strong>${a.asset_type ? `<span>${escapeHtml(a.asset_type)}</span>` : ''}${isPrinterType(a.asset_type) && (a.ink_model || a.drum_model) ? `<small class="printer-supplies-line">หมึก ${escapeHtml(a.ink_model || '—')} <i>·</i> ดรัม ${escapeHtml(a.drum_model || '—')}</small>` : ''}</div></td><td><span class="category-chip">ครุภัณฑ์${escapeHtml(normalizeAssetCategory(a.category))}</span></td><td><span class="location-cell">${icon('map-pin', 13)} ${escapeHtml([a.building, a.floor, a.location].filter(Boolean).join(' · ') || '—')}</span></td><td><span class="owner-cell"><span class="owner-avatar">${escapeHtml((a.assignee || a.department || 'IT')[0])}</span>${escapeHtml(a.assignee || a.department || 'งาน IT')}</span></td><td><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status)}</span></td><td>${actions}</td></tr>`;
+    return `<tr><td><button type="button" class="asset-thumb-cell" data-view-asset="${id}" title="ดูข้อมูลครุภัณฑ์" aria-label="ดูข้อมูลครุภัณฑ์">${imagePath ? `<img class="asset-thumb" data-image-path="${escapeHtml(imagePath)}" alt="${escapeHtml(a.name)}" />` : icon(categoryIcon(a.category), 18)}</button></td><td><span class="asset-code-cell">${escapeHtml(a.asset_code || '—')}</span></td><td><div class="asset-product-cell"><strong>${escapeHtml(a.name || '—')}</strong>${a.asset_type ? `<span>${escapeHtml(a.asset_type)}</span>` : ''}${isPrinterType(a.asset_type) && (a.ink_model || a.drum_model) ? `<small class="printer-supplies-line">หมึก ${escapeHtml(a.ink_model || '—')} <i>·</i> ดรัม ${escapeHtml(a.drum_model || '—')}</small>` : ''}</div></td><td><span class="category-chip">ครุภัณฑ์${escapeHtml(normalizeAssetCategory(a.category))}</span></td><td><span class="location-cell">${icon('map-pin', 13)} ${escapeHtml([a.building, a.floor, a.location].filter(Boolean).join(' · ') || '—')}</span></td><td><span class="owner-cell"><span class="owner-avatar">${escapeHtml((a.assignee || a.department || 'IT')[0])}</span>${escapeHtml(a.assignee || a.department || 'งาน IT')}</span></td><td><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status)}</span></td><td>${actions}</td></tr>`;
   }).join('');
 }
 function updateRows() { document.querySelector('#asset-rows').innerHTML = tableRows(); document.querySelector('#row-count').textContent = filteredAssets().length; renderIcons(); loadAssetThumbnails(); }
@@ -784,17 +784,63 @@ function openAssetModal(existing = null) {
     close(); renderContent(); renderIcons(); toast('เพิ่มครุภัณฑ์เรียบร้อย');
   };
 }
+const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+function thaiLongDate(value) {
+  const m = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return value || '';
+  const [, y, mo, d] = m.map(Number);
+  return `${d} ${THAI_MONTHS[mo - 1]} ${y + 543}`;
+}
+function assetImagePaths(a) { return Array.isArray(a.image_paths) && a.image_paths.length ? a.image_paths : a.image_path ? [a.image_path] : []; }
+async function uploadAssetImages(asset, files) {
+  const categoryFolder = ({ 'คอมพิวเตอร์': 'computer', 'ไฟฟ้าและวิทยุ': 'electrical-radio', 'โฆษณาและเผยแพร่': 'advertising-media' })[normalizeAssetCategory(asset.category)] || 'other';
+  const assetPart = cleanPathPart(asset.asset_code || '');
+  const stable = assetPart === 'item' ? 'asset-' + crypto.randomUUID() : assetPart;
+  const stamp = Date.now().toString(36);
+  const paths = [];
+  for (const [index, file] of files.entries()) {
+    const path = `${categoryFolder}/${stable}-${cleanPathPart(asset.name || 'equipment')}-${stamp}-${index + 1}.img`;
+    const { error } = await supabase.storage.from('it-asset-images').upload(path, file, { contentType: file.type, upsert: true });
+    if (error) throw new Error(`อัปโหลดภาพไม่สำเร็จ (${file.name}): ${error.message}`);
+    paths.push(path);
+  }
+  return paths;
+}
 function openAssetDetail(id) {
   const a = assets.find(x => String(x.id) === String(id)); if (!a) return;
-  const images = Array.isArray(a.image_paths) && a.image_paths.length ? a.image_paths : a.image_path ? [a.image_path] : [];
-  const row = (label, value) => `<div class="ad-row"><span>${label}</span><strong>${escapeHtml(value || '—')}</strong></div>`;
+  const images = assetImagePaths(a);
+  const row = (label, value) => `<div class="ad-row"><span>${label}</span><em>${escapeHtml(value || '—')}</em></div>`;
   const modal = document.createElement('div'); modal.className = 'modal-backdrop';
-  modal.innerHTML = `<section class="asset-modal af ad" role="dialog" aria-modal="true" aria-labelledby="ad-title"><header class="af-head"><div class="af-head-icon">${icon('eye', 22)}</div><div class="af-head-text"><span class="section-kicker">ASSET DETAIL</span><h2 id="ad-title">${escapeHtml(a.name || 'รายละเอียดครุภัณฑ์')}</h2><p>${escapeHtml(a.asset_code || '')}</p></div><button type="button" class="icon-button af-close" id="ad-close" aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body"><div class="ad-images">${images.length ? images.map(p => `<img class="asset-thumb" data-image-path="${escapeHtml(p)}" alt="ภาพครุภัณฑ์" />`).join('') : `<div class="ad-noimg">${icon(categoryIcon(a.category), 28)}<span>ไม่มีภาพ</span></div>`}</div><div class="ad-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('สถานะ', a.status)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', (a.received_date || a.purchase_date || '').slice(0, 10))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}</div></div><div class="modal-actions af-foot"><button type="button" class="button secondary" id="ad-done">ปิด</button>${canManageAssets() ? `<button type="button" class="button primary" id="ad-edit">${icon('pencil', 15)} แก้ไข</button>` : ''}</div></section>`;
+  const imagesHtml = images.length ? images.map(p => `<img class="asset-thumb" data-image-path="${escapeHtml(p)}" alt="ภาพครุภัณฑ์" />`).join('') : `<div class="ad-noimg">${icon(categoryIcon(a.category), 28)}<span>ไม่มีภาพ</span></div>`;
+  const canEdit = canManageAssets();
+  modal.innerHTML = `<section class="asset-modal af ad" role="dialog" aria-modal="true" aria-labelledby="ad-title"><header class="af-head ad-head"><div class="af-head-icon">${icon('package-search', 22)}</div><div class="ad-head-text"><h2 id="ad-title">ข้อมูลครุภัณฑ์: ${escapeHtml(a.name || '—')}</h2><p>${escapeHtml(a.asset_code || '')}</p></div><button type="button" class="icon-button af-close" id="ad-close" aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body"><div class="ad-images" id="ad-images">${imagesHtml}</div>${canEdit ? `<div class="ad-image-tools"><button type="button" class="button secondary ad-photo-btn" id="ad-photo">${icon('image-up', 15)} อัปเดตรูปภาพ</button><input type="file" id="ad-photo-input" accept="image/jpeg,image/png,image/webp" multiple hidden /><small>เลือกได้สูงสุด 2 ภาพ · ภาพใหม่จะแทนที่ภาพเดิม</small></div>` : ''}<div class="ad-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}<div class="ad-row ad-status"><span>สถานะ</span><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status || '—')}</span></div></div></div><div class="modal-actions af-foot"><button type="button" class="button secondary" id="ad-done">ปิด</button>${canEdit ? `<button type="button" class="button primary" id="ad-edit">${icon('pencil', 15)} แก้ไข</button>` : ''}</div></section>`;
   document.body.append(modal); renderIcons(); loadAssetThumbnails();
   const close = () => modal.remove();
   modal.querySelector('#ad-close').onclick = close; modal.querySelector('#ad-done').onclick = close;
   modal.onclick = e => { if (e.target === modal) close(); };
   modal.querySelector('#ad-edit')?.addEventListener('click', () => { close(); openAssetModal(a); });
+  const photoBtn = modal.querySelector('#ad-photo'), photoInput = modal.querySelector('#ad-photo-input');
+  photoBtn?.addEventListener('click', () => photoInput.click());
+  photoInput?.addEventListener('change', async () => {
+    const files = Array.from(photoInput.files || []).slice(0, 2); photoInput.value = '';
+    if (!files.length) return;
+    if (files.some(f => !['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || f.size > 10 * 1024 * 1024)) return toast('กรุณาเลือกภาพ JPG, PNG หรือ WebP ขนาดไม่เกิน 10 MB', true);
+    const box = modal.querySelector('#ad-images');
+    if (!supabase || !session?.user) {
+      box.innerHTML = files.map(f => `<img src="${URL.createObjectURL(f)}" alt="ภาพครุภัณฑ์" />`).join('');
+      return toast('โหมดตัวอย่างแสดงภาพได้ชั่วคราว ไม่ได้บันทึกถาวร', true);
+    }
+    photoBtn.disabled = true; photoBtn.lastChild.textContent = ' กำลังอัปโหลด…';
+    try {
+      const paths = await uploadAssetImages(a, files);
+      const { data, error } = await supabase.from('it_assets').update({ image_paths: paths, image_path: paths[0] || null }).eq('id', a.id).select().single();
+      if (error) throw new Error('บันทึกรูปภาพไม่สำเร็จ: ' + error.message);
+      Object.assign(a, data);
+      box.innerHTML = paths.map(p => `<img class="asset-thumb" data-image-path="${escapeHtml(p)}" alt="ภาพครุภัณฑ์" />`).join('');
+      loadAssetThumbnails(); updateRows(); loadAssetThumbnails(); toast('อัปเดตรูปภาพเรียบร้อย');
+    } catch (err) { toast(err.message, true); }
+    photoBtn.disabled = false; photoBtn.lastChild.textContent = ' อัปเดตรูปภาพ';
+  });
 }
 async function deleteAsset(id) { if (!canDeleteAssets()) return toast('เฉพาะผู้ดูแลระบบสูงสุดลบครุภัณฑ์ได้', true); const target = assets.find(a => String(a.id) === String(id)); if (!target || !confirm(`ยืนยันลบ “${target.name}” (${target.asset_code}) หรือไม่?`)) return; if (supabase && session?.user) { const { error } = await supabase.from('it_assets').delete().eq('id', id); if (error) return toast(`ลบไม่สำเร็จ: ${error.message}`, true); } assets = assets.filter(a => String(a.id) !== String(id)); renderContent(); renderIcons(); toast('ลบรายการแล้ว'); }
 
