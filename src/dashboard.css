@@ -185,3 +185,13 @@
 .cc-p-num strong{font-size:24px}
 .cc-p-num small{font-size:11.5px}
 .cc-p>span{font-size:11.5px}
+.cc-switch{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px;padding:10px 12px;border:1.5px dashed #9fcfd4;border-radius:12px;background:#f3fbfb;font-size:13px;color:#2f5d63}
+.cc-switch>span{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.cc-switch button{border:1px solid #cfe4e6;background:#fff;color:#2f5d63;border-radius:999px;padding:6px 12px;font-size:13px}
+.cc-switch button.on{background:#1595a2;border-color:#1595a2;color:#fff}
+/* Building chart: one solid colour */
+.dva-status-cols .dv-year-track i{background:var(--bc,#1595a2)}
+[data-bc=a] .dva-status-cols{--bc:#1595a2}
+[data-bc=b] .dva-status-cols{--bc:#22a86b}
+[data-bc=c] .dva-status-cols{--bc:#2b8fd6}
+[data-bc=d] .dva-status-cols{--bc:#5a62c8}

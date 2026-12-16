@@ -43,6 +43,9 @@ let view = 'dashboard';
 let dashboardYear = localStorage.getItem('bcn-ckr-dashboard-year') || 'ทั้งหมด';
 let dashboardDept = localStorage.getItem('bcn-ckr-dashboard-dept') || 'ทั้งหมด';
 const fxStyle = 'c'; // in-place animated updates + click charts to cross-filter (user picked option C)
+// Preview only: single colour for the building bar chart (?bc=a|b|c|d).
+const BC_STYLES = { a: 'A · เขียวน้ำทะเล #1595A2', b: 'B · เขียว #22A86B', c: 'C · ฟ้า #2B8FD6', d: 'D · น้ำเงินคราม #5A62C8' };
+{ const q = new URLSearchParams(location.search).get('bc'); if (q && BC_STYLES[q]) localStorage.setItem('bcn-ckr-bc-style', q); if (!BC_STYLES[localStorage.getItem('bcn-ckr-bc-style')]) localStorage.setItem('bcn-ckr-bc-style', 'a'); document.documentElement.dataset.bc = localStorage.getItem('bcn-ckr-bc-style'); }
 let dashPick = null; // { type: 'cat' | 'status' | 'bld', key, label }
 const thumbUrls = new Map(); // storage path -> { url, at }
 let animateMenuChange = false;
@@ -522,7 +525,7 @@ function renderContent() {
     if (dashboardYear !== 'ทั้งหมด' && !dashboardYears().includes(Number(dashboardYear))) dashboardYear = 'ทั้งหมด';
     if (dashboardDept !== 'ทั้งหมด' && !dashboardDepts().includes(dashboardDept)) dashboardDept = 'ทั้งหมด';
     const ctx = buildDashboardCtx(assetPanel);
-    content.innerHTML = `${headingHtml.replace(/<\/div>$/, `<div class="dash-filters"><span id="pick-chip-slot">${pickChip()}</span>${yearPicker(dashboardDepts(), dashboardDept, escapeHtml, { id: 'dept-picker', label: 'หน่วยงาน', search: 'ค้นหาหน่วยงาน', numeric: false })}${yearPicker(dashboardYears(), dashboardYear, escapeHtml)}</div></div>`)}${renderDashboard(ctx)}${footerHtml}`;
+    content.innerHTML = `${bcSwitcher()}${headingHtml.replace(/<\/div>$/, `<div class="dash-filters"><span id="pick-chip-slot">${pickChip()}</span>${yearPicker(dashboardDepts(), dashboardDept, escapeHtml, { id: 'dept-picker', label: 'หน่วยงาน', search: 'ค้นหาหน่วยงาน', numeric: false })}${yearPicker(dashboardYears(), dashboardYear, escapeHtml)}</div></div>`)}${renderDashboard(ctx)}${footerHtml}`;
     bindYearPicker(year => { dashboardYear = year; localStorage.setItem('bcn-ckr-dashboard-year', year); syncPicker('year-picker', year); refreshDashboard(); });
     bindYearPicker(dept => { dashboardDept = dept; localStorage.setItem('bcn-ckr-dashboard-dept', dept); syncPicker('dept-picker', dept); refreshDashboard(); }, 'dept-picker');
     bindDashboardFx();
@@ -592,6 +595,10 @@ function buildDashboardCtx(assetPanel) {
   return { buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: [...new Map(assetCategories.map(name => [catKey(name), name])).values()].map(name => { const inCat = catAssets.filter(asset => catKey(asset.category) === catKey(name)); return { name: catKey(name), count: inCat.length, icon: categoryIcon(name), items: catTopItems(inCat) }; }), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
 }
 
+function bcSwitcher() {
+  const cur = localStorage.getItem('bcn-ckr-bc-style');
+  return `<div class="cc-switch"><span>${icon('palette', 15)} สีกราฟอาคารให้เลือก:</span>${Object.entries(BC_STYLES).map(([k, label]) => `<button type="button" data-bc="${k}" class="${k === cur ? 'on' : ''}">${label}</button>`).join('')}</div>`;
+}
 function pickChip() {
   const pick = activePick();
   return pick ? `<button type="button" class="pick-chip" id="pick-clear" title="ล้างตัวกรอง">${icon('filter', 14)} ${escapeHtml(pick.label)} ${icon('x', 14)}</button>` : '';
@@ -613,6 +620,7 @@ function bindDashboardFx() {
   if (!dv) return;
   dv.classList.toggle('fx-clickable', fxStyle === 'c');
   markPick(dv);
+  document.querySelectorAll('.cc-switch [data-bc]').forEach(button => button.addEventListener('click', () => { localStorage.setItem('bcn-ckr-bc-style', button.dataset.bc); document.documentElement.dataset.bc = button.dataset.bc; document.querySelectorAll('.cc-switch [data-bc]').forEach(b => b.classList.toggle('on', b === button)); }));
   bindDonutTip(dv);
   dv.addEventListener('click', event => {
     const more = event.target.closest('[data-tip-more]');
