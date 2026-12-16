@@ -40,6 +40,7 @@ let categoryFilter = 'ทั้งหมด';
 let statusFilter = 'ทั้งหมด';
 let view = 'dashboard';
 let dashboardYear = localStorage.getItem('bcn-ckr-dashboard-year') || 'ทั้งหมด';
+let dashboardDept = localStorage.getItem('bcn-ckr-dashboard-dept') || 'ทั้งหมด';
 let animateMenuChange = false;
 let openDropdown = '';
 let mobileMenuOpen = false;
@@ -461,13 +462,16 @@ function fiscalYear(asset) {
 }
 function fiscalYearSummary(endYear = null) {
   const counts = new Map();
-  assets.forEach(asset => { const year = fiscalYear(asset); if (year) counts.set(year, (counts.get(year) || 0) + 1); });
+  assets.filter(inDashboardDept).forEach(asset => { const year = fiscalYear(asset); if (year) counts.set(year, (counts.get(year) || 0) + 1); });
   if (!counts.size && !endYear) return [];
   const last = endYear || Math.max(...counts.keys());
   return Array.from({ length: 5 }, (_, index) => last - 4 + index).map(year => ({ year, count: counts.get(year) || 0, active: year === endYear }));
 }
 function dashboardYears() { return [...new Set(assets.map(fiscalYear).filter(Boolean))].sort((a, b) => b - a); }
-function inDashboardYear(asset) { return dashboardYear === 'ทั้งหมด' || fiscalYear(asset) === Number(dashboardYear); }
+function inDashboardYear(asset) { return (dashboardYear === 'ทั้งหมด' || fiscalYear(asset) === Number(dashboardYear)) && inDashboardDept(asset); }
+function assetDept(asset) { return String(asset.department || '').trim() || 'ไม่ระบุหน่วยงาน'; }
+function inDashboardDept(asset) { return dashboardDept === 'ทั้งหมด' || assetDept(asset) === dashboardDept; }
+function dashboardDepts() { return [...new Set([...(catalogs.departments || []).map(d => String(d).trim()).filter(Boolean), ...assets.map(assetDept)])].sort((a, b) => a.localeCompare(b, 'th')); }
 function buildingName(location) {
   const value = String(location || '').trim();
   if (!value) return 'ไม่ระบุอาคาร';
@@ -497,14 +501,16 @@ function renderContent() {
   const footerHtml = `<footer class="app-footer"><span class="app-legal">© 2026 วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช · คณะพยาบาลศาสตร์ สถาบันพระบรมราชชนก</span><span>BCN CKR IT ASSET SYSTEM <i class="footer-dot"></i> v0.1.0</span></footer>`;
   if (view === 'dashboard') {
     if (dashboardYear !== 'ทั้งหมด' && !dashboardYears().includes(Number(dashboardYear))) dashboardYear = 'ทั้งหมด';
+    if (dashboardDept !== 'ทั้งหมด' && !dashboardDepts().includes(dashboardDept)) dashboardDept = 'ทั้งหมด';
     const yearAssets = assets.filter(inDashboardYear);
     const countWhere = test => yearAssets.filter(test).length;
     const categoryCounts = yearAssets.reduce((m, asset) => { const k = normalizeAssetCategory(asset.category); m[k] = (m[k] || 0) + 1; return m; }, {});
     const buildingCounts = new Map((catalogs.buildings || []).map(name => [String(name).trim(), 0]));
     yearAssets.forEach(asset => { const name = asset.building?.trim() || (asset.location ? buildingName(asset.location) : '') || 'ไม่ระบุอาคาร'; buildingCounts.set(name, (buildingCounts.get(name) || 0) + 1); });
     const ctx = { buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: yearAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: assetCategories.map(name => ({ name: normalizeAssetCategory(name), count: countWhere(asset => normalizeAssetCategory(asset.category) === normalizeAssetCategory(name)), icon: categoryIcon(name) })), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countWhere(asset => metric.matches.includes(asset.status)) })) };
-    content.innerHTML = `${headingHtml.replace(/<\/div>$/, `${yearPicker(dashboardYears(), dashboardYear, escapeHtml)}</div>`)}${renderDashboard(ctx)}${footerHtml}`;
+    content.innerHTML = `${headingHtml.replace(/<\/div>$/, `<div class="dash-filters">${yearPicker(dashboardDepts(), dashboardDept, escapeHtml, { id: 'dept-picker', label: 'หน่วยงาน', search: 'ค้นหาหน่วยงาน', numeric: false })}${yearPicker(dashboardYears(), dashboardYear, escapeHtml)}</div></div>`)}${renderDashboard(ctx)}${footerHtml}`;
     bindYearPicker(year => { dashboardYear = year; localStorage.setItem('bcn-ckr-dashboard-year', year); renderContent(); });
+    bindYearPicker(dept => { dashboardDept = dept; localStorage.setItem('bcn-ckr-dashboard-dept', dept); renderContent(); }, 'dept-picker');
   } else {
     content.innerHTML = `${headingHtml}
   ${categoryCards(assets.reduce((m, asset) => { const k = normalizeAssetCategory(asset.category); m[k] = (m[k] || 0) + 1; return m; }, {}), assets.length, escapeHtml, icon)}
