@@ -51,3 +51,6 @@
 .hb-row.is-zero .hb-bar{background:color-mix(in srgb,var(--c) 45%,#fff)}
 /* Pie caption: bold black */
 .dn-total,.dn-total strong{color:#111;font-weight:800}
+/* Pie caption: same size as panel titles, bold black */
+.dn-total,.dn-total strong{font-size:15px;margin:0}
+.dn-total strong{margin:0 2px}
