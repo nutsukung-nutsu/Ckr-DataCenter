@@ -104,20 +104,22 @@
 /* ---------- Category / usage chart options ---------- */
 .is-zero{opacity:.55}
 
-/* B: stacked bar + tiles */
-.cx-b{display:grid;gap:14px}
-.cx-b-total{display:flex;align-items:baseline;gap:8px}
-.cx-b-total strong{font-size:30px;line-height:1;color:#0b5d6b}
-.cx-b-total span{font-size:13px;color:#6b8c94}
-.cx-stack{display:flex;height:26px;border-radius:9px;overflow:hidden;gap:2px;background:#edf4f5}
-.cx-stack i{display:grid;place-items:center;min-width:6px;color:#fff;font:700 12px 'Sarabun',sans-serif;font-style:normal}
-.cx-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
-.cx-tile{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #e4eef0;border-radius:12px;background:#fff;border-left:4px solid var(--c)}
-.cx-tile-icon{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex-shrink:0;color:var(--c);background:color-mix(in srgb,var(--c) 13%,#fff)}
-.cx-tile-text{display:grid;min-width:0}
-.cx-tile-text span{font-size:12.5px;color:#55797f;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cx-tile-text strong{font-size:20px;line-height:1.2;color:#123f47}
-.cx-tile-text small{font-size:12px;color:#8aa5ab;font-weight:600;margin-left:6px}
+/* Usage status: ranked horizontal bars */
+.dv-badge{margin-left:auto;padding:5px 12px;border-radius:99px;background:#e6f6f6;border:1px solid #bfe5e7;color:#11808f;font-size:12.5px;font-weight:700;white-space:nowrap}
+.hb{display:grid;gap:6px}
+.hb-plot{position:relative;display:grid;gap:12px;padding-right:96px}
+.hb-grid{position:absolute;inset:0 96px -4px 0;pointer-events:none}
+.hb-grid i{position:absolute;top:0;bottom:0;width:1px;background:#edf3f4}
+.hb-row{position:relative;display:grid;gap:4px}
+.hb-row.is-zero{opacity:.6}
+.hb-label{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;color:#36585f}
+.hb-label svg{color:var(--c)}
+.hb-lane{display:flex;align-items:center;gap:10px;height:22px}
+.hb-bar{height:100%;flex-shrink:0;min-width:6px;border-radius:99px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 55%,#fff),var(--c) 70%,color-mix(in srgb,var(--c) 80%,#000));box-shadow:0 2px 6px color-mix(in srgb,var(--c) 25%,transparent);transition:width .5s}
+.hb-row.is-zero .hb-bar{background:color-mix(in srgb,var(--c) 45%,#fff);box-shadow:none}
+.hb-lane strong{font-size:13px;color:#2c4a50;white-space:nowrap;margin-right:-96px}
+.hb-axis{position:relative;height:18px;margin-right:96px;font-size:12px;color:#7d979d}
+.hb-axis span{position:absolute;transform:translateX(-50%)}
 
 /* Pie + legend */
 .cx-c{display:flex;align-items:center;gap:26px;flex-wrap:wrap}
@@ -128,5 +130,5 @@
 .cx-c-row strong{color:#0b5d6b}.cx-c-row small{color:#8aa5ab;text-align:right}
 .cx-c-total{margin-top:4px;padding-top:8px;border-top:1px solid #e8f2f3;font-size:13px;color:#6b8c94}
 .cx-c-total strong{color:#0b5d6b;font-size:16px}
-@media (max-width:700px){.cx-c{justify-content:center}.cx-tiles{grid-template-columns:1fr 1fr}}
+@media (max-width:700px){.cx-c{justify-content:center}}
 .cx-pie-label{font:700 13px 'Sarabun',sans-serif;fill:#fff;text-anchor:middle;pointer-events:none}
