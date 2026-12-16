@@ -98,7 +98,7 @@ function pieChart(rows, total, esc) {
     }).join('');
   const label = n => (n === 'อื่น ๆ' || n === 'ไม่ระบุหมวด' ? n : `ครุภัณฑ์${n}`);
   const tips = slices.map(r => `<div class="dn-tip" data-slice="${r.i}" role="tooltip"><div class="dn-tip-head">รายการ: <i style="background:${r.color}"></i> ${esc(label(r.name))}</div>${(r.items || []).slice(0, 8).map(it => `<div class="dn-tip-row"><span>${esc(it.type)}</span><b>${it.count.toLocaleString('th-TH')} รายการ</b></div>`).join('') || `<div class="dn-tip-row"><span>${r.count.toLocaleString('th-TH')} รายการ</span></div>`}${r.name === 'ไม่ระบุหมวด' ? '' : `<button type="button" class="dn-tip-more" data-tip-more="${esc(r.name)}">รายละเอียดเพิ่มเติม</button>`}</div>`).join('');
-  return `<div class="dn"><div class="dn-chart"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="สัดส่วนตามหมวดหมู่"><defs>${defs}</defs><circle cx="${cx}" cy="${cx}" r="${ro + 7}" fill="none" stroke="#d7ecee" stroke-width="1.2"/>${arcs}</svg></div><div class="dn-total" data-key="total">ครุภัณฑ์รวม <strong><bdi data-num="${total}">${total.toLocaleString('th-TH')}</bdi></strong> รายการ</div>${tips}</div>`;
+  return `<div class="dn"><div class="dn-chart"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="สัดส่วนตามหมวดหมู่"><defs>${defs}</defs><circle cx="${cx}" cy="${cx}" r="${ro + 7}" fill="none" stroke="#d7ecee" stroke-width="1.2"/>${arcs}</svg></div><div class="dn-total" data-key="total">ครุภัณฑ์ทั้งหมด จำนวน <strong><bdi data-num="${total}">${total.toLocaleString('th-TH')}</bdi></strong> รายการ</div>${tips}</div>`;
 }
 
 // ---- Category stat cards (13 standard asset categories) ----
