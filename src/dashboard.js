@@ -136,7 +136,7 @@ function radarSvg(axes, series, esc) {
   const nRings = Math.round(top / step);
   const ang = i => -Math.PI / 2 + i * 2 * Math.PI / n;
   const pt = (i, v) => [+(cx + Math.cos(ang(i)) * R * v).toFixed(1), +(cy + Math.sin(ang(i)) * R * v).toFixed(1)];
-  const rings = Array.from({ length: nRings }, (_, k) => `<circle class="rd-ring ${k === nRings - 1 ? 'rd-ring-outer' : ''}" cx="${cx}" cy="${cy}" r="${(R * (k + 1) / nRings).toFixed(1)}"/>`).join('');
+  const rings = Array.from({ length: nRings }, (_, k) => `<polygon class="rd-ring ${k === nRings - 1 ? 'rd-ring-outer' : ''}" points="${axes.map((_, i) => pt(i, (k + 1) / nRings).join(',')).join(' ')}"/>`).join('');
   const spokes = axes.map((_, i) => `<line class="rd-spoke" x1="${cx}" y1="${cy}" x2="${pt(i, 1.08)[0]}" y2="${pt(i, 1.08)[1]}"/>`).join('');
   // Scale numbers along a horizontal line to the left of the centre, like the reference.
   const ticks = Array.from({ length: nRings + 1 }, (_, k) => `<text class="rd-tick" x="${(cx - R * k / nRings).toFixed(1)}" y="${cy + 20}" text-anchor="middle">${(step * k).toLocaleString('th-TH')}</text>`).join('') + `<line class="rd-spoke" x1="${cx}" y1="${cy}" x2="${cx - R}" y2="${cy}"/>`;
@@ -148,7 +148,7 @@ function radarSvg(axes, series, esc) {
 }
 function radarPanel(radar, esc) {
   if (!radar || !radar.allYears.length) return `<section class="rd-wrap">${panel('เปรียบเทียบครุภัณฑ์ตามปีงบประมาณ', '<div class="dv-empty">ยังไม่มีวันที่จัดซื้อสำหรับสรุป</div>')}</section>`;
-  const { style, rows, years } = radar;
+  const { rows, years } = radar; const style = 'a';
   const chips = `<div class="rd-years"><span>เลือกปีงบประมาณที่ต้องการเปรียบเทียบ (สูงสุด 5 ปี):</span>${radar.allYears.map(y => `<button type="button" class="rd-year ${years.includes(y) ? 'on' : ''}" data-rd-year="${y}">${y}</button>`).join('')}</div>`;
   const yearName = y => `ปีงบ ${y}`;
   let axes, series, title, body;
