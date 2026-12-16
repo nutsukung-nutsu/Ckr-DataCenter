@@ -82,8 +82,11 @@ function pieChart(rows, total, esc) {
   return `<div class="cx-c cx-pie"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="สัดส่วนตามหมวดหมู่">${paths}</svg><div class="cx-c-legend">${legendRows.map(r => `<div class="cx-c-row ${r.count ? '' : 'is-zero'}"><i style="background:${r.color}"></i><span>${esc(r.name)}</span><strong>${r.count}</strong><small>${pct(r.count, total)}%</small></div>`).join('')}<div class="cx-c-total">รวม <strong>${total}</strong> รายการ</div></div></div>`;
 }
 
+// Rank colours: top bar green, then stepping down through teal and blue.
+const RANK_COLORS = ['#22a86b', '#1a9a8a', '#1595a2', '#1f86b8', '#3b6fc4', '#5a62c8'];
+
 function rankedBars(rows, esc, icon) {
-  const sorted = [...rows].sort((a, b) => b.count - a.count);
+  const sorted = [...rows].sort((a, b) => b.count - a.count).map((r, i) => ({ ...r, color: RANK_COLORS[i % RANK_COLORS.length] }));
   const max = Math.max(0, ...sorted.map(r => r.count));
   const step = niceStep(max);
   const top = Math.max(step, Math.ceil(max / step) * step);
