@@ -112,7 +112,7 @@ function categoryCards(counts, total, esc, icon) {
   const cards = CATEGORY_CARDS.map(([name, ic, color]) => ({ name, ic, color, count: name === 'อื่น ๆ' ? other : (counts[name] || 0) }));
   cards.unshift({ name: 'ครุภัณฑ์ทั้งหมด', ic: 'boxes', color: '#11808f', count: total, all: true });
   const label = n => (n === 'อื่น ๆ' || n.startsWith('อาคาร') || n.startsWith('ครุภัณฑ์') ? n : `ครุภัณฑ์${n}`);
-  return `<section class="cc-pastel">${cards.map(c => `<div class="cc-p ${c.all ? 'cc-all' : c.count ? '' : 'is-zero'}" style="--c:${c.color}"><div class="cc-p-top"><span class="cc-ic">${icon(c.ic, 18)}</span><em>${pct(c.count, total)}%</em></div><strong>${c.count}</strong><span>${esc(label(c.name))}</span></div>`).join('')}</section>`;
+  return `<section class="cc-pastel">${cards.map(c => `<div class="cc-p ${c.all ? 'cc-all' : ''}" style="--c:${c.color}"><div class="cc-p-top"><span class="cc-ic">${icon(c.ic, 18)}</span><em>${pct(c.count, total)}%</em></div><div class="cc-p-num"><strong>${c.count.toLocaleString('th-TH')}</strong><small>รายการ</small></div><span>${esc(label(c.name))}</span></div>`).join('')}</section>`;
 }
 
 function panel(title, body, extraClass = '', badge = '') {
