@@ -106,19 +106,21 @@
 
 /* Usage status: ranked horizontal bars */
 .dv-badge{margin-left:auto;padding:5px 12px;border-radius:99px;background:#e6f6f6;border:1px solid #bfe5e7;color:#11808f;font-size:12.5px;font-weight:700;white-space:nowrap}
-.hb{display:grid;gap:6px}
-.hb-plot{position:relative;display:grid;gap:12px;padding-right:96px}
-.hb-grid{position:absolute;inset:0 96px -4px 0;pointer-events:none}
+.hb{display:grid;gap:4px;--lab:150px;--gut:74px}
+.hb-plot{position:relative;display:grid;gap:7px;padding-right:var(--gut)}
+.hb-grid{position:absolute;top:0;bottom:-3px;left:var(--lab);right:var(--gut);pointer-events:none}
 .hb-grid i{position:absolute;top:0;bottom:0;width:1px;background:#edf3f4}
-.hb-row{position:relative;display:grid;gap:4px}
+.hb-row{position:relative;display:grid;grid-template-columns:var(--lab) 1fr;align-items:center}
 .hb-row.is-zero{opacity:.6}
-.hb-label{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;color:#36585f}
-.hb-label svg{color:var(--c)}
-.hb-lane{display:flex;align-items:center;gap:10px;height:22px}
-.hb-bar{height:100%;flex-shrink:0;min-width:6px;border-radius:99px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 55%,#fff),var(--c) 70%,color-mix(in srgb,var(--c) 80%,#000));box-shadow:0 2px 6px color-mix(in srgb,var(--c) 25%,transparent);transition:width .5s}
-.hb-row.is-zero .hb-bar{background:color-mix(in srgb,var(--c) 45%,#fff);box-shadow:none}
-.hb-lane strong{font-size:13px;color:#2c4a50;white-space:nowrap;margin-right:-96px}
-.hb-axis{position:relative;height:18px;margin-right:96px;font-size:12px;color:#7d979d}
+.hb-label{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#36585f;min-width:0;padding-right:8px}
+.hb-label span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb-label svg{color:var(--c);flex-shrink:0}
+.hb-lane{display:flex;align-items:center;gap:8px;height:14px}
+.hb-bar{height:100%;flex-shrink:0;min-width:5px;border-radius:99px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 55%,#fff),var(--c) 70%,color-mix(in srgb,var(--c) 80%,#000));transition:width .5s}
+.hb-row.is-zero .hb-bar{background:color-mix(in srgb,var(--c) 45%,#fff)}
+.hb-lane strong{font-size:12.5px;color:#2c4a50;white-space:nowrap;margin-right:calc(-1 * var(--gut))}
+.hb-axis{position:relative;height:16px;margin-left:var(--lab);margin-right:var(--gut);font-size:11.5px;color:#7d979d}
+@media (max-width:700px){.hb{--lab:118px;--gut:66px}}
 .hb-axis span{position:absolute;transform:translateX(-50%)}
 
 /* Pie + legend */

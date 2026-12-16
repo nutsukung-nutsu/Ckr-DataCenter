@@ -64,7 +64,7 @@ function stackedStatus(statuses, total) {
 function pieChart(rows, total, esc) {
   const rest = total - rows.reduce((a, r) => a + r.count, 0);
   const slices = [...rows.filter(r => r.count), ...(rest > 0 ? [{ name: 'ไม่ระบุหมวด', count: rest, color: '#c9d8dc' }] : [])];
-  const size = 200, cx = size / 2, rad = 92;
+  const size = 150, cx = size / 2, rad = 70;
   const pt = (a, r = rad) => [cx + r * Math.sin(a), cx - r * Math.cos(a)].map(v => v.toFixed(2)).join(',');
   let a0 = 0;
   const paths = !total ? `<circle cx="${cx}" cy="${cx}" r="${rad}" fill="#e4eef0"/>` : slices.length === 1
