@@ -61,13 +61,6 @@ function stackedStatus(statuses, total) {
 }
 
 // ---- Category pie + usage stacked bar with tiles ----
-function stackTiles(rows, total, esc, icon) {
-  const segs = total ? rows.filter(r => r.count).map(r => `<i title="${esc(r.name)} ${r.count}" style="flex:${r.count};background:${r.color}">${pct(r.count, total) >= 12 ? `${pct(r.count, total)}%` : ''}</i>`).join('') : '<i style="flex:1;background:#e4eef0"></i>';
-  const rest = total - rows.reduce((a, r) => a + r.count, 0);
-  const restSeg = total && rest > 0 ? `<i title="อื่น ๆ ${rest}" style="flex:${rest};background:#e4eef0"></i>` : '';
-  return `<div class="cx-b"><div class="cx-b-total"><strong>${total}</strong><span>รายการทั้งหมด</span></div><div class="cx-stack">${segs}${restSeg}</div><div class="cx-tiles">${rows.map(r => `<div class="cx-tile ${r.count ? '' : 'is-zero'}" style="--c:${r.color}"><div class="cx-tile-icon">${icon(r.icon || 'circle', 16)}</div><div class="cx-tile-text"><span>${esc(r.name)}</span><strong>${r.count}<small>${pct(r.count, total)}%</small></strong></div></div>`).join('')}</div></div>`;
-}
-
 function pieChart(rows, total, esc) {
   const rest = total - rows.reduce((a, r) => a + r.count, 0);
   const slices = [...rows.filter(r => r.count), ...(rest > 0 ? [{ name: 'ไม่ระบุหมวด', count: rest, color: '#c9d8dc' }] : [])];
@@ -89,8 +82,19 @@ function pieChart(rows, total, esc) {
   return `<div class="cx-c cx-pie"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="สัดส่วนตามหมวดหมู่">${paths}</svg><div class="cx-c-legend">${legendRows.map(r => `<div class="cx-c-row ${r.count ? '' : 'is-zero'}"><i style="background:${r.color}"></i><span>${esc(r.name)}</span><strong>${r.count}</strong><small>${pct(r.count, total)}%</small></div>`).join('')}<div class="cx-c-total">รวม <strong>${total}</strong> รายการ</div></div></div>`;
 }
 
-function panel(title, body, extraClass = '') {
-  return `<article class="dv-panel ${extraClass}"><header><h3>${title}</h3></header><div class="dv-panel-body">${body}</div></article>`;
+function rankedBars(rows, esc, icon) {
+  const sorted = [...rows].sort((a, b) => b.count - a.count);
+  const max = Math.max(0, ...sorted.map(r => r.count));
+  const step = niceStep(max);
+  const top = Math.max(step, Math.ceil(max / step) * step);
+  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
+  const grid = ticks.map(v => `<i style="left:${v / top * 100}%"></i>`).join('');
+  const axis = ticks.map(v => `<span style="left:${v / top * 100}%">${v.toLocaleString('th-TH')}</span>`).join('');
+  return `<div class="hb"><div class="hb-plot"><div class="hb-grid">${grid}</div>${sorted.map(r => `<div class="hb-row ${r.count ? '' : 'is-zero'}" style="--c:${r.color}"><div class="hb-label">${icon(r.icon || 'circle', 14)}<span>${esc(r.name)}</span></div><div class="hb-lane"><div class="hb-bar" style="width:${r.count / top * 100}%"></div><strong>${r.count.toLocaleString('th-TH')} รายการ</strong></div></div>`).join('')}</div><div class="hb-axis">${axis}</div></div>`;
+}
+
+function panel(title, body, extraClass = '', badge = '') {
+  return `<article class="dv-panel ${extraClass}"><header><h3>${title}</h3>${badge ? `<span class="dv-badge">${badge}</span>` : ''}</header><div class="dv-panel-body">${body}</div></article>`;
 }
 
 export function renderDashboard(ctx) {
@@ -115,7 +119,7 @@ export function renderDashboard(ctx) {
     { name: 'แทงจำหน่ายแล้ว', count: statusOf('แทงจำหน่าย'), color: TONE_COLORS.slate, icon: 'archive' },
   ];
   const statusColumns = statuses.map(s => ({ label: esc(s.name), count: s.count, color: s.color }));
-  const grid = `<section class="dva-grid dva-grid-2">${panel('สัดส่วนตามหมวดหมู่', pieChart(categories, total, esc))}${panel('สถานะการใช้งาน', stackTiles(usage, total, esc, icon))}${panel('ครุภัณฑ์ทั้งหมดจำแนกตามสถานะ', yearColumns(statusColumns, 'ยังไม่มีข้อมูลสำหรับสรุป'), 'dva-status-cols')}${panel('จำนวนครุภัณฑ์แยกรายปีงบประมาณ (5 ปีย้อนหลัง)', yearLineChart(ctx.fiscalYears))}</section>`;
+  const grid = `<section class="dva-grid dva-grid-2">${panel('สัดส่วนตามหมวดหมู่', pieChart(categories, total, esc))}${panel('สถานะการใช้งาน', rankedBars(usage, esc, icon), '', 'เรียงตามจำนวนสูงสุด')}${panel('ครุภัณฑ์ทั้งหมดจำแนกตามสถานะ', yearColumns(statusColumns, 'ยังไม่มีข้อมูลสำหรับสรุป'), 'dva-status-cols')}${panel('จำนวนครุภัณฑ์แยกรายปีงบประมาณ (5 ปีย้อนหลัง)', yearLineChart(ctx.fiscalYears))}</section>`;
   return `<div class="dv dv-a">${strip}${grid}${ctx.assetPanel}</div>`;
 }
 
