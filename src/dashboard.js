@@ -79,7 +79,7 @@ function pieChart(rows, total, esc) {
   const rest = total - rows.reduce((a, r) => a + r.count, 0);
   const all = [...rows, ...(rest > 0 ? [{ name: 'ไม่ระบุหมวด', count: rest, color: '#b8c9ce' }] : [])];
   const slices = all.filter(r => r.count);
-  const size = 190, cx = size / 2, ro = 86, ri = 60, gap = slices.length > 1 ? 0.035 : 0;
+  const size = 260, cx = size / 2, ro = 122, ri = 82, gap = slices.length > 1 ? 0.035 : 0;
   const pt = (a, r) => `${(cx + r * Math.sin(a)).toFixed(2)},${(cx - r * Math.cos(a)).toFixed(2)}`;
   const shade = c => `color-mix(in srgb,${c} 78%,#000)`;
   let a0 = 0;
@@ -96,7 +96,7 @@ function pieChart(rows, total, esc) {
       const [lx, ly] = pt(mid, (ro + ri) / 2).split(',');
       return `<path d="M${pt(s0, ro)} A${ro},${ro} 0 ${big} 1 ${pt(s1, ro)} L${pt(s1, ri)} A${ri},${ri} 0 ${big} 0 ${pt(s0, ri)} Z" fill="url(#dg${i})"><title>${esc(r.name)} ${r.count} (${p}%)</title></path>${p >= 7 ? `<text x="${lx}" y="${+ly + 4}" class="dn-label">${p}%</text>` : ''}`;
     }).join('');
-  return `<div class="dn"><div class="dn-chart"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="สัดส่วนตามหมวดหมู่"><defs>${defs}</defs><circle cx="${cx}" cy="${cx}" r="${ro + 5}" fill="none" stroke="#d7ecee" stroke-width="1"/>${arcs}</svg><div class="dn-center"><strong>${total.toLocaleString('th-TH')}</strong><span>รายการ · ครุภัณฑ์รวม</span></div></div><div class="dn-legend">${all.map(r => `<div class="dn-row ${r.count ? '' : 'is-zero'}"><i style="background:${r.color}"></i><span>${esc(r.name)}</span><strong>${r.count}</strong><small>${pct(r.count, total)}%</small></div>`).join('')}</div></div>`;
+  return `<div class="dn"><div class="dn-chart"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="สัดส่วนตามหมวดหมู่"><defs>${defs}</defs><circle cx="${cx}" cy="${cx}" r="${ro + 5}" fill="none" stroke="#d7ecee" stroke-width="1"/>${arcs}</svg><div class="dn-center"><strong>${total.toLocaleString('th-TH')}</strong><span>รายการ · ครุภัณฑ์รวม</span></div></div><div class="dn-legend">${all.map(r => `<div class="dn-row ${r.count ? '' : 'is-zero'}"><i style="background:${r.color}"></i><span>${esc(r.name)}</span><strong>${r.count.toLocaleString('th-TH')} <em>รายการ</em></strong><small>${pct(r.count, total)}%</small></div>`).join('')}</div></div>`;
 }
 
 // ---- Category stat cards (13 standard asset categories) ----
@@ -121,7 +121,10 @@ function panel(title, body, extraClass = '', badge = '') {
 
 export function renderDashboard(ctx) {
   const { total, icon, esc } = ctx;
-  const categories = ctx.categories.map((c, i) => ({ ...c, color: CAT_COLORS[i % CAT_COLORS.length] }));
+  const cardColor = Object.fromEntries(CATEGORY_CARDS.map(([n, , c]) => [n, c]));
+  const categories = ctx.categories
+    .map((c, i) => ({ ...c, color: cardColor[c.name.replace(/\.+$/, '').trim()] || CAT_COLORS[i % CAT_COLORS.length] }))
+    .sort((a, b) => b.count - a.count);
   const statuses = ctx.statuses.map(s => ({ ...s, color: TONE_COLORS[s.tone] }));
   const statusOf = name => statuses.find(s => s.name === name)?.count || 0;
   const repair = statusOf('ซ่อมบำรุง');
