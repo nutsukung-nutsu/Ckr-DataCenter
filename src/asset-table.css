@@ -57,3 +57,7 @@ button.asset-thumb-cell:hover{box-shadow:0 0 0 3px #bfe5e7;transform:translateY(
 
 /* หมวดหมู่ครุภัณฑ์ column: plain text, no pill */
 .asset-table .category-chip{background:none;border:0;padding:0;border-radius:0;box-shadow:none;color:#4f6a78;font-size:13px}
+
+/* Table body text: dark black for readability (status pills and action buttons keep their colours) */
+.asset-table td,.asset-table .asset-code-cell,.asset-table .asset-product-cell strong,.asset-table .asset-product-cell span,.asset-table .category-chip,.asset-table .location-cell,.asset-table .location-cell svg,.asset-table .owner-cell,.asset-table .printer-supplies-line{color:#111}
+.asset-table .asset-product-cell span,.asset-table .printer-supplies-line{color:#333}
