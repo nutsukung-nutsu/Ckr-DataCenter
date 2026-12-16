@@ -574,6 +574,11 @@ function tableRows() {
 }
 function updateRows() { document.querySelector('#asset-rows').innerHTML = tableRows(); document.querySelector('#row-count').textContent = filteredAssets().length; const totalEl = document.querySelector('#row-total'); if (totalEl && view === 'dashboard') totalEl.textContent = assets.filter(inDashboardYear).filter(inDashboardPick).length; renderIcons(); loadAssetThumbnails(); }
 
+// Latest 3 assets of a category for the donut hover tooltip.
+function catTopItems(list) {
+  const when = a => a.received_date || a.purchase_date || a.created_at || '';
+  return [...list].sort((a, b) => String(when(b)).localeCompare(String(when(a)))).slice(0, 3).map(a => ({ code: a.asset_code || '—', name: a.name || '—', date: when(a) ? dateThai(when(a)) : (a.status || '') }));
+}
 function buildDashboardCtx(assetPanel) {
   const base = assets.filter(inDashboardYear);
   const pick = activePick();
@@ -584,7 +589,7 @@ function buildDashboardCtx(assetPanel) {
   const buildingCounts = new Map((catalogs.buildings || []).map(name => [String(name).trim(), 0]));
   bldAssets.forEach(asset => { const name = assetBuilding(asset); buildingCounts.set(name, (buildingCounts.get(name) || 0) + 1); });
   const countIn = (list, test) => list.filter(test).length;
-  return { buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: assetCategories.map(name => ({ name: normalizeAssetCategory(name), count: countIn(catAssets, asset => normalizeAssetCategory(asset.category) === normalizeAssetCategory(name)), icon: categoryIcon(name) })), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
+  return { buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: [...new Map(assetCategories.map(name => [catKey(name), name])).values()].map(name => { const inCat = catAssets.filter(asset => catKey(asset.category) === catKey(name)); return { name: catKey(name), count: inCat.length, icon: categoryIcon(name), items: catTopItems(inCat) }; }), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
 }
 
 function pickChip() {
@@ -608,7 +613,10 @@ function bindDashboardFx() {
   if (!dv) return;
   dv.classList.toggle('fx-clickable', fxStyle === 'c');
   markPick(dv);
+  bindDonutTip(dv);
   dv.addEventListener('click', event => {
+    const more = event.target.closest('[data-tip-more]');
+    if (more) { dashPick = { type: 'cat', key: more.dataset.tipMore, label: `ครุภัณฑ์${more.dataset.tipMore}` }; hideDonutTip(); refreshDashboard(); document.querySelector('#content .asset-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (fxStyle !== 'c') return;
     const el = event.target.closest('.cc-pastel [data-pick], .dn-legend [data-pick], .hb [data-pick], .dv-years [data-pick]');
     if (!el) return;
@@ -617,6 +625,36 @@ function bindDashboardFx() {
     const label = type === 'cat' ? (key === 'อื่น ๆ' || key === 'ไม่ระบุหมวด' ? `หมวด${key}` : `ครุภัณฑ์${key}`) : type === 'status' ? `สถานะ: ${key}` : key;
     dashPick = type === 'all' || same ? null : { type, key, label };
     refreshDashboard();
+  });
+}
+
+let donutTipTimer = 0;
+function hideDonutTip() { document.querySelector('#content .dn-tip.show')?.classList.remove('show'); }
+addEventListener('scroll', hideDonutTip, { passive: true });
+function bindDonutTip(dv) {
+  dv.addEventListener('mouseover', event => {
+    const tipHost = event.target.closest('.dn-tip');
+    if (tipHost) { clearTimeout(donutTipTimer); return; }
+    const src = event.target.closest('.dn [data-slice]');
+    if (!src) return;
+    const dn = src.closest('.dn'); const tip = dn.querySelector(`.dn-tip[data-slice="${src.dataset.slice}"]`);
+    clearTimeout(donutTipTimer);
+    dn.querySelectorAll('.dn-tip.show').forEach(t => t !== tip && t.classList.remove('show'));
+    dn.querySelectorAll('.dn-hot').forEach(el => el.classList.remove('dn-hot'));
+    dn.querySelectorAll(`[data-slice="${src.dataset.slice}"]:not(.dn-tip)`).forEach(el => el.classList.add('dn-hot'));
+    if (!tip) return;
+    if (tip.classList.contains('show')) return;
+    tip.classList.add('show');
+    // Fixed position near the pointer, so the panel's overflow never clips it.
+    const x = Math.min(event.clientX + 16, innerWidth - tip.offsetWidth - 10);
+    const y = event.clientY + 16 + tip.offsetHeight > innerHeight - 10 ? event.clientY - tip.offsetHeight - 12 : event.clientY + 16;
+    tip.style.left = `${Math.max(10, x)}px`; tip.style.top = `${Math.max(10, y)}px`;
+  });
+  dv.addEventListener('mouseout', event => {
+    if (!event.target.closest('.dn [data-slice], .dn-tip')) return;
+    if (event.relatedTarget && event.relatedTarget.closest?.('.dn-tip, .dn [data-slice]')) return;
+    clearTimeout(donutTipTimer);
+    donutTipTimer = setTimeout(() => { hideDonutTip(); dv.querySelectorAll('.dn-hot').forEach(el => el.classList.remove('dn-hot')); }, 220);
   });
 }
 
