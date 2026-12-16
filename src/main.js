@@ -593,7 +593,10 @@ function buildDashboardCtx(assetPanel) {
   bldAssets.forEach(asset => { const name = assetBuilding(asset); buildingCounts.set(name, (buildingCounts.get(name) || 0) + 1); });
   const countIn = (list, test) => list.filter(test).length;
   const usageOf = a => Object.keys(USAGE_MATCHES).find(k => pickMatches({ type: 'status', key: k }, a)) || '';
-  const radar = { style: localStorage.getItem('bcn-ckr-rd-style'), years: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)).map(y => y.year), rows: assets.filter(inDashboardDept).filter(inDashboardPick).map(a => ({ year: fiscalYear(a), cat: KNOWN_CARD_CATS.has(catKey(a.category)) ? catKey(a.category) : 'อื่น ๆ', usage: usageOf(a) })) };
+  const rdAll = dashboardYears().slice().sort((a, b) => a - b);
+  let rdSel; try { rdSel = JSON.parse(localStorage.getItem('bcn-ckr-rd-years') || '[]').filter(y => rdAll.includes(y)); } catch { rdSel = []; }
+  if (!rdSel.length) rdSel = rdAll.slice(-3);
+  const radar = { style: localStorage.getItem('bcn-ckr-rd-style'), allYears: rdAll, years: rdSel.sort((a, b) => a - b), rows: assets.filter(inDashboardDept).filter(inDashboardPick).map(a => ({ year: fiscalYear(a), cat: KNOWN_CARD_CATS.has(catKey(a.category)) ? catKey(a.category) : 'อื่น ๆ', usage: usageOf(a) })) };
   return { radar, buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: [...new Map(assetCategories.map(name => [catKey(name), name])).values()].map(name => { const inCat = catAssets.filter(asset => catKey(asset.category) === catKey(name)); return { name: catKey(name), count: inCat.length, icon: categoryIcon(name), items: catTopItems(inCat) }; }), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
 }
 
@@ -625,6 +628,13 @@ function bindDashboardFx() {
   document.querySelectorAll('.cc-switch [data-rd]').forEach(button => button.addEventListener('click', () => { localStorage.setItem('bcn-ckr-rd-style', button.dataset.rd); document.querySelectorAll('.cc-switch [data-rd]').forEach(b => b.classList.toggle('on', b === button)); refreshDashboard(); document.querySelector('#content .rd-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
   bindDonutTip(dv);
   dv.addEventListener('click', event => {
+    const rdYear = event.target.closest('[data-rd-year]');
+    if (rdYear) {
+      const y = Number(rdYear.dataset.rdYear); let sel = [...document.querySelectorAll('#content [data-rd-year].on')].map(b => Number(b.dataset.rdYear));
+      sel = sel.includes(y) ? sel.filter(v => v !== y) : [...sel, y].slice(-5);
+      if (!sel.length) return;
+      localStorage.setItem('bcn-ckr-rd-years', JSON.stringify(sel)); refreshDashboard(); return;
+    }
     const more = event.target.closest('[data-tip-more]');
     if (more) { dashPick = { type: 'cat', key: more.dataset.tipMore, label: `ครุภัณฑ์${more.dataset.tipMore}` }; hideDonutTip(); refreshDashboard(); document.querySelector('#content .asset-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (fxStyle !== 'c') return;
