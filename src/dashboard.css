@@ -212,3 +212,5 @@
 .cc-sc .cc-p .cc-ic{background:rgba(0,0,0,.12);color:#fff;border:1.5px solid rgba(255,255,255,.75);box-shadow:0 0 0 3px rgba(255,255,255,.12),0 0 16px rgba(255,255,255,.35)}
 .cc-sc .cc-wm{display:block;position:absolute;right:-10px;bottom:-14px;color:#fff;opacity:.16;transform:rotate(-12deg);pointer-events:none}
 .cc-sc .cc-wm svg{width:74px;height:74px}
+/* Building chart: single solid blue (user picked) */
+.dva-status-cols .dv-year-track i{background:#2b8fd6}
