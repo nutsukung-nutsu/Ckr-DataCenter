@@ -147,3 +147,6 @@
 .cc-p>span{font-size:12.5px;font-weight:600;color:#36585f;line-height:1.3}
 @media (min-width:1201px){.cc-pastel{grid-template-columns:repeat(7,minmax(0,1fr))}}
 @media (max-width:700px){.cc-pastel{grid-template-columns:1fr 1fr}}
+.cc-p.cc-all{background:linear-gradient(140deg,#14919f,#0e6f7e);border-color:#0e6f7e}
+.cc-p.cc-all strong,.cc-p.cc-all>span{color:#fff}
+.cc-p.cc-all em{color:#0e6f7e}
