@@ -106,7 +106,7 @@ const CATEGORY_CARDS = [
   ['งานบ้านงานครัว', 'cooking-pot', '#e8743b'], ['กีฬาและนันทนาการ', 'trophy', '#2fb37a'], ['โฆษณาและเผยแพร่', 'megaphone', '#c2417a'],
   ['การเกษตร', 'sprout', '#5f9e3a'], ['โรงงาน', 'factory', '#6c8590'], ['อาคารและสิ่งปลูกสร้าง', 'building-2', '#8a6d4b'], ['อื่น ๆ', 'package', '#94a7ad'],
 ];
-function categoryCards(counts, total, esc, icon) {
+export function categoryCards(counts, total, esc, icon) {
   const known = new Set(CATEGORY_CARDS.slice(0, -1).map(c => c[0]));
   const other = Object.entries(counts).filter(([k]) => !known.has(k)).reduce((a, [, n]) => a + n, 0);
   const cards = CATEGORY_CARDS.map(([name, ic, color]) => ({ name, ic, color, count: name === 'อื่น ๆ' ? other : (counts[name] || 0) }));

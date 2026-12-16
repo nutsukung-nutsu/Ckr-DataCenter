@@ -171,3 +171,4 @@
 .dva-status-cols .dv-panel-body{display:flex;flex-direction:column}
 .dva-status-cols .dv-years{flex:1;height:auto;min-height:240px}
 .dva-status-cols .dv-year-track{width:38px}
+.page-heading + .cc-pastel{margin:0 0 18px}
