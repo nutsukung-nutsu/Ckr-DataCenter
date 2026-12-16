@@ -42,11 +42,7 @@ let statusFilter = 'ทั้งหมด';
 let view = 'dashboard';
 let dashboardYear = localStorage.getItem('bcn-ckr-dashboard-year') || 'ทั้งหมด';
 let dashboardDept = localStorage.getItem('bcn-ckr-dashboard-dept') || 'ทั้งหมด';
-// Preview only: three ways to update the dashboard when filtering (a = instant, b = animated, c = animated + click-to-filter).
-const FX_STYLES = { a: 'A · เปลี่ยนทันที ไม่กระพริบ', b: 'B · ตัวเลขและกราฟเคลื่อนไหว', c: 'C · คลิกกราฟเพื่อกรอง (Interactive)' };
-let fxStyle = (new URLSearchParams(location.search).get('fx') || localStorage.getItem('bcn-ckr-fx-style') || 'c').toLowerCase();
-if (!FX_STYLES[fxStyle]) fxStyle = 'c';
-localStorage.setItem('bcn-ckr-fx-style', fxStyle);
+const fxStyle = 'c'; // in-place animated updates + click charts to cross-filter (user picked option C)
 let dashPick = null; // { type: 'cat' | 'status' | 'bld', key, label }
 const thumbUrls = new Map(); // storage path -> { url, at }
 let animateMenuChange = false;
@@ -526,7 +522,7 @@ function renderContent() {
     if (dashboardYear !== 'ทั้งหมด' && !dashboardYears().includes(Number(dashboardYear))) dashboardYear = 'ทั้งหมด';
     if (dashboardDept !== 'ทั้งหมด' && !dashboardDepts().includes(dashboardDept)) dashboardDept = 'ทั้งหมด';
     const ctx = buildDashboardCtx(assetPanel);
-    content.innerHTML = `${fxSwitcher()}${headingHtml.replace(/<\/div>$/, `<div class="dash-filters"><span id="pick-chip-slot">${pickChip()}</span>${yearPicker(dashboardDepts(), dashboardDept, escapeHtml, { id: 'dept-picker', label: 'หน่วยงาน', search: 'ค้นหาหน่วยงาน', numeric: false })}${yearPicker(dashboardYears(), dashboardYear, escapeHtml)}</div></div>`)}${renderDashboard(ctx)}${footerHtml}`;
+    content.innerHTML = `${headingHtml.replace(/<\/div>$/, `<div class="dash-filters"><span id="pick-chip-slot">${pickChip()}</span>${yearPicker(dashboardDepts(), dashboardDept, escapeHtml, { id: 'dept-picker', label: 'หน่วยงาน', search: 'ค้นหาหน่วยงาน', numeric: false })}${yearPicker(dashboardYears(), dashboardYear, escapeHtml)}</div></div>`)}${renderDashboard(ctx)}${footerHtml}`;
     bindYearPicker(year => { dashboardYear = year; localStorage.setItem('bcn-ckr-dashboard-year', year); syncPicker('year-picker', year); refreshDashboard(); });
     bindYearPicker(dept => { dashboardDept = dept; localStorage.setItem('bcn-ckr-dashboard-dept', dept); syncPicker('dept-picker', dept); refreshDashboard(); }, 'dept-picker');
     bindDashboardFx();
@@ -591,9 +587,6 @@ function buildDashboardCtx(assetPanel) {
   return { buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: assetCategories.map(name => ({ name: normalizeAssetCategory(name), count: countIn(catAssets, asset => normalizeAssetCategory(asset.category) === normalizeAssetCategory(name)), icon: categoryIcon(name) })), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
 }
 
-function fxSwitcher() {
-  return `<div class="fx-switch"><span>${icon('flask-conical', 15)} ตัวอย่างให้เลือก:</span>${Object.entries(FX_STYLES).map(([k, label]) => `<button type="button" data-fx="${k}" class="${k === fxStyle ? 'on' : ''}">${label}</button>`).join('')}</div>`;
-}
 function pickChip() {
   const pick = activePick();
   return pick ? `<button type="button" class="pick-chip" id="pick-clear" title="ล้างตัวกรอง">${icon('filter', 14)} ${escapeHtml(pick.label)} ${icon('x', 14)}</button>` : '';
@@ -610,7 +603,6 @@ function markPick(dv) {
   dv.querySelectorAll('[data-pick]').forEach(el => el.classList.toggle('is-picked', Boolean(pick) && el.dataset.pick === pick.type && el.dataset.key === pick.key));
 }
 function bindDashboardFx() {
-  document.querySelectorAll('.fx-switch [data-fx]').forEach(button => button.addEventListener('click', () => { fxStyle = button.dataset.fx; localStorage.setItem('bcn-ckr-fx-style', fxStyle); dashPick = null; renderContent(); }));
   document.querySelector('#pick-chip-slot')?.addEventListener('click', event => { if (event.target.closest('#pick-clear')) { dashPick = null; refreshDashboard(); } });
   const dv = document.querySelector('#content .dv');
   if (!dv) return;
