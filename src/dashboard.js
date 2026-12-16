@@ -118,6 +118,61 @@ export function categoryCards(counts, total, esc, icon) {
   return `<section class="cc-pastel cc-s${style}">${cards.map(c => `<div class="cc-p ${c.all ? 'cc-all' : ''}" style="--c:${c.color}" data-pick="${c.all ? 'all' : 'cat'}" data-key="${esc(c.name)}"><i class="cc-wm" aria-hidden="true">${icon(c.ic, 74)}</i><div class="cc-p-top"><span class="cc-ic">${icon(c.ic, 18)}</span><span class="cc-name">${esc(label(c.name))}</span></div><div class="cc-p-num"><strong><bdi data-num="${c.count}">${c.count.toLocaleString('th-TH')}</bdi></strong><small>รายการ</small></div></div>`).join('')}</section>`;
 }
 
+// ---- Spider (radar) chart: compare fiscal years ----
+const RD_COLORS = ['#f08080', '#1e90ff', '#90ee90', '#ffb347', '#b28dff'];
+// Closed Catmull-Rom curve through the points (smooth radar outline).
+function closedCurve(p) {
+  const n = p.length; let d = `M${p[0][0]},${p[0][1]}`;
+  for (let i = 0; i < n; i += 1) {
+    const p0 = p[(i - 1 + n) % n], p1 = p[i], p2 = p[(i + 1) % n], p3 = p[(i + 2) % n];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0]},${p2[1]}`;
+  }
+  return d + 'Z';
+}
+function radarSvg(axes, series, esc) {
+  const W = 560, H = 470, cx = W / 2 + 30, cy = H / 2 + 8, R = 175, n = axes.length;
+  const max = Math.max(1, ...series.flatMap(s => s.values));
+  const step = niceStep(max); const top = Math.max(step, Math.ceil(max / step) * step);
+  const nRings = Math.round(top / step);
+  const ang = i => -Math.PI / 2 + i * 2 * Math.PI / n;
+  const pt = (i, v) => [+(cx + Math.cos(ang(i)) * R * v).toFixed(1), +(cy + Math.sin(ang(i)) * R * v).toFixed(1)];
+  const rings = Array.from({ length: nRings }, (_, k) => `<polygon class="rd-ring ${k === nRings - 1 ? 'rd-ring-outer' : ''}" points="${axes.map((_, i) => pt(i, (k + 1) / nRings).join(',')).join(' ')}"/>`).join('');
+  const spokes = axes.map((_, i) => `<line class="rd-spoke" x1="${cx}" y1="${cy}" x2="${pt(i, 1.08)[0]}" y2="${pt(i, 1.08)[1]}"/>`).join('');
+  // Scale numbers along a horizontal line to the left of the centre, like the reference.
+  const ticks = Array.from({ length: nRings + 1 }, (_, k) => `<text class="rd-tick" x="${(cx - R * k / nRings).toFixed(1)}" y="${cy + 20}" text-anchor="middle">${(step * k).toLocaleString('th-TH')}</text>`).join('') + `<line class="rd-spoke" x1="${cx}" y1="${cy}" x2="${cx - R}" y2="${cy}"/>`;
+  const labels = axes.map((a, i) => { const [x, y] = pt(i, 1.12); const c = Math.cos(ang(i)); const anchor = Math.abs(c) < 0.2 ? 'middle' : c > 0 ? 'start' : 'end'; return `<text class="rd-label" x="${x}" y="${y + 5}" text-anchor="${anchor}">${esc(a)}</text>`; }).join('');
+  const polys = series.map((s, k) => `<g class="rd-series" data-series="${k}" style="--c:${s.color}"><polygon class="rd-poly" points="${s.values.map((v, i) => pt(i, v / top).join(',')).join(' ')}"/></g>`).join('');
+  const dots = series.map(s => s.values.map((v, i) => `<circle class="rd-dot" cx="${pt(i, v / top)[0]}" cy="${pt(i, v / top)[1]}" r="3.6"><title>${esc(s.name)} · ${esc(axes[i])}: ${v} รายการ</title></circle>`).join('')).join('');
+  const legend = series.map((s, k) => `<span class="rd-key" data-series="${k}" style="--c:${s.color}"><i></i>${esc(s.name)} <b>(${s.values.reduce((a, b) => a + b, 0).toLocaleString('th-TH')} รายการ)</b></span>`).join('');
+  return `<div class="rd"><div class="rd-legend">${legend}</div><svg viewBox="0 0 ${W + 60} ${H}" class="rd-svg" role="img" aria-label="Spider chart">${rings}${spokes}${polys}${ticks}${dots}${labels}</svg></div>`;
+}
+function radarPanel(radar, esc) {
+  if (!radar || !radar.allYears.length) return `<section class="rd-wrap">${panel('เปรียบเทียบครุภัณฑ์ตามปีงบประมาณ', '<div class="dv-empty">ยังไม่มีวันที่จัดซื้อสำหรับสรุป</div>')}</section>`;
+  const { rows, years } = radar; const style = 'a';
+  const chips = `<div class="rd-years"><span>เลือกปีงบประมาณที่ต้องการเปรียบเทียบ (สูงสุด 5 ปี):</span>${radar.allYears.map(y => `<button type="button" class="rd-year ${years.includes(y) ? 'on' : ''}" data-rd-year="${y}">${y}</button>`).join('')}</div>`;
+  const yearName = y => `ปีงบ ${y}`;
+  let axes, series, title, body;
+  if (style === 'b') {
+    axes = ['กำลังใช้งาน', 'พร้อมใช้งาน / สำรอง', 'ซ่อมบำรุง', 'ใกล้ครบอายุ', 'รอแทงจำหน่าย', 'แทงจำหน่ายแล้ว'];
+    series = years.map((y, k) => ({ name: yearName(y), color: RD_COLORS[radar.allYears.indexOf(y) % RD_COLORS.length], values: axes.map(a => rows.filter(r => r.year === y && r.usage === a).length) }));
+    title = 'เปรียบเทียบสถานะครุภัณฑ์ตามปีงบประมาณ';
+  } else if (style === 'c') {
+    axes = years.map(yearName);
+    const counts = rows.filter(r => years.includes(r.year)).reduce((m, r) => m.set(r.cat, (m.get(r.cat) || 0) + 1), new Map());
+    const topCats = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c]) => c);
+    series = [{ name: 'ครุภัณฑ์ทั้งหมด', color: RD_COLORS[0], values: years.map(y => rows.filter(r => r.year === y).length) },
+      ...topCats.map((c, k) => ({ name: c === 'อื่น ๆ' ? c : `ครุภัณฑ์${c}`, color: RD_COLORS[k + 1], values: years.map(y => rows.filter(r => r.year === y && r.cat === c).length) }))];
+    title = 'เปรียบเทียบจำนวนครุภัณฑ์ตามปีงบประมาณ';
+    if (years.length < 3) body = '<div class="dv-empty">แบบนี้ต้องเลือกอย่างน้อย 3 ปีงบประมาณ</div>';
+  } else {
+    axes = CATEGORY_CARDS.map(c => c[0]);
+    series = years.map((y, k) => ({ name: yearName(y), color: RD_COLORS[radar.allYears.indexOf(y) % RD_COLORS.length], values: axes.map(a => rows.filter(r => r.year === y && r.cat === a).length) }));
+    title = 'เปรียบเทียบครุภัณฑ์ตามหมวดหมู่และปีงบประมาณ';
+  }
+  return `<section class="rd-wrap">${panel(title, chips + (body || radarSvg(axes, series, esc)), 'rd-panel')}</section>`;
+}
+
 function panel(title, body, extraClass = '', badge = '') {
   return `<article class="dv-panel ${extraClass}"><header><h3>${title}</h3>${badge ? `<span class="dv-badge">${badge}</span>` : ''}</header><div class="dv-panel-body">${body}</div></article>`;
 }
@@ -147,7 +202,7 @@ export function renderDashboard(ctx) {
   const shownBuildings = sortedBuildings.length > 8 ? [...sortedBuildings.slice(0, 7), { name: 'อาคารอื่น ๆ', count: sortedBuildings.slice(7).reduce((a, b) => a + b.count, 0) }] : sortedBuildings;
   const buildingColumns = shownBuildings.map(b => ({ label: esc(b.name), count: b.count, pick: b.name === 'อาคารอื่น ๆ' ? '' : 'bld', key: esc(b.name) }));
   const grid = `<section class="dva-grid dva-grid-2">${panel('จำแนกตามหมวดหมู่', pieChart(categories, total, esc))}${panel('จำแนกตามสถานะการใช้งาน', rankedBars(usage, esc, icon))}${panel('ครุภัณฑ์จำแนกตามอาคาร', yearColumns(buildingColumns, 'ยังไม่มีข้อมูลอาคาร · เพิ่มอาคารในตั้งค่าระบบ'), 'dva-status-cols')}${panel('จำนวนครุภัณฑ์แยกรายปีงบประมาณ (5 ปีย้อนหลัง)', yearLineChart(ctx.fiscalYears))}</section>`;
-  return `<div class="dv dv-a">${categoryCards(ctx.categoryCounts || {}, total, esc, icon)}${grid}${ctx.assetPanel}</div>`;
+  return `<div class="dv dv-a">${categoryCards(ctx.categoryCounts || {}, total, esc, icon)}${grid}${radarPanel(ctx.radar, esc)}${ctx.assetPanel}</div>`;
 }
 
 export function yearPicker(years, current, esc, opts = {}) {

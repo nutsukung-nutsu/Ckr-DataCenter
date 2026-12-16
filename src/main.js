@@ -592,7 +592,12 @@ function buildDashboardCtx(assetPanel) {
   const buildingCounts = new Map((catalogs.buildings || []).map(name => [String(name).trim(), 0]));
   bldAssets.forEach(asset => { const name = assetBuilding(asset); buildingCounts.set(name, (buildingCounts.get(name) || 0) + 1); });
   const countIn = (list, test) => list.filter(test).length;
-  return { buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: [...new Map(assetCategories.map(name => [catKey(name), name])).values()].map(name => { const inCat = catAssets.filter(asset => catKey(asset.category) === catKey(name)); return { name: catKey(name), count: inCat.length, icon: categoryIcon(name), items: catTopItems(inCat) }; }), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
+  const usageOf = a => Object.keys(USAGE_MATCHES).find(k => pickMatches({ type: 'status', key: k }, a)) || '';
+  const rdAll = dashboardYears().slice().sort((a, b) => a - b);
+  let rdSel; try { rdSel = JSON.parse(localStorage.getItem('bcn-ckr-rd-years') || '[]').filter(y => rdAll.includes(y)); } catch { rdSel = []; }
+  if (!rdSel.length) rdSel = rdAll.slice(-3);
+  const radar = { allYears: rdAll, years: rdSel.sort((a, b) => a - b), rows: assets.filter(inDashboardDept).filter(inDashboardPick).map(a => ({ year: fiscalYear(a), cat: KNOWN_CARD_CATS.has(catKey(a.category)) ? catKey(a.category) : 'อื่น ๆ', usage: usageOf(a) })) };
+  return { radar, buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: [...new Map(assetCategories.map(name => [catKey(name), name])).values()].map(name => { const inCat = catAssets.filter(asset => catKey(asset.category) === catKey(name)); return { name: catKey(name), count: inCat.length, icon: categoryIcon(name), items: catTopItems(inCat) }; }), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
 }
 
 function ccSwitcher() {
@@ -623,6 +628,13 @@ function bindDashboardFx() {
   document.querySelectorAll('.cc-switch [data-cc]').forEach(button => button.addEventListener('click', () => { localStorage.setItem('bcn-ckr-cc-style', button.dataset.cc); renderContent(); }));
   bindDonutTip(dv);
   dv.addEventListener('click', event => {
+    const rdYear = event.target.closest('[data-rd-year]');
+    if (rdYear) {
+      const y = Number(rdYear.dataset.rdYear); let sel = [...document.querySelectorAll('#content [data-rd-year].on')].map(b => Number(b.dataset.rdYear));
+      sel = sel.includes(y) ? sel.filter(v => v !== y) : [...sel, y].slice(-5);
+      if (!sel.length) return;
+      localStorage.setItem('bcn-ckr-rd-years', JSON.stringify(sel)); refreshDashboard(); return;
+    }
     const more = event.target.closest('[data-tip-more]');
     if (more) { dashPick = { type: 'cat', key: more.dataset.tipMore, label: `ครุภัณฑ์${more.dataset.tipMore}` }; hideDonutTip(); refreshDashboard(); document.querySelector('#content .asset-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (fxStyle !== 'c') return;
@@ -677,7 +689,7 @@ function refreshDashboard() {
   renderIcons(); // draw icons off-screen first so the swapped nodes never show empty icon slots
   const animate = fxStyle !== 'a';
   const before = animate ? snapshotNumbers(dv) : null;
-  ['.cc-pastel', '.dva-grid'].forEach(sel => { const next = stage.querySelector(sel); const prev = dv.querySelector(sel); if (next && prev) prev.replaceWith(next); });
+  ['.cc-pastel', '.dva-grid', '.rd-wrap'].forEach(sel => { const next = stage.querySelector(sel); const prev = dv.querySelector(sel); if (next && prev) prev.replaceWith(next); });
   stage.remove();
   markPick(dv);
   const slot = document.querySelector('#pick-chip-slot'); if (slot) { slot.innerHTML = pickChip(); renderIcons(); }
