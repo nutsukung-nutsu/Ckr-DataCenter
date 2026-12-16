@@ -61,27 +61,6 @@ function stackedStatus(statuses, total) {
 }
 
 // ---- Category pie + usage stacked bar with tiles ----
-function pieChart(rows, total, esc) {
-  const rest = total - rows.reduce((a, r) => a + r.count, 0);
-  const slices = [...rows.filter(r => r.count), ...(rest > 0 ? [{ name: 'ไม่ระบุหมวด', count: rest, color: '#c9d8dc' }] : [])];
-  const size = 150, cx = size / 2, rad = 70;
-  const pt = (a, r = rad) => [cx + r * Math.sin(a), cx - r * Math.cos(a)].map(v => v.toFixed(2)).join(',');
-  let a0 = 0;
-  const paths = !total ? `<circle cx="${cx}" cy="${cx}" r="${rad}" fill="#e4eef0"/>` : slices.length === 1
-    ? `<circle cx="${cx}" cy="${cx}" r="${rad}" fill="${slices[0].color}"><title>${esc(slices[0].name)} ${slices[0].count}</title></circle><text x="${cx}" y="${cx + 6}" class="cx-pie-label">100%</text>`
-    : slices.map(r => {
-      const a1 = a0 + r.count / total * 2 * Math.PI;
-      const mid = (a0 + a1) / 2;
-      const p = pct(r.count, total);
-      const d = `M${cx},${cx} L${pt(a0)} A${rad},${rad} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${pt(a1)} Z`;
-      a0 = a1;
-      const [lx, ly] = pt(mid, rad * 0.62).split(',');
-      return `<path d="${d}" fill="${r.color}" stroke="#fff" stroke-width="2" stroke-linejoin="round"><title>${esc(r.name)} ${r.count}</title></path>${p >= 8 ? `<text x="${lx}" y="${+ly + 5}" class="cx-pie-label">${p}%</text>` : ''}`;
-    }).join('');
-  const legendRows = [...rows, ...(rest > 0 ? [{ name: 'ไม่ระบุหมวด', count: rest, color: '#c9d8dc' }] : [])];
-  return `<div class="cx-c cx-pie"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="สัดส่วนตามหมวดหมู่">${paths}</svg><div class="cx-c-legend">${legendRows.map(r => `<div class="cx-c-row ${r.count ? '' : 'is-zero'}"><i style="background:${r.color}"></i><span>${esc(r.name)}</span><strong>${r.count}</strong><small>${pct(r.count, total)}%</small></div>`).join('')}<div class="cx-c-total">รวม <strong>${total}</strong> รายการ</div></div></div>`;
-}
-
 // Rank colours: top bar green, then stepping down through teal and blue.
 const RANK_COLORS = ['#22a86b', '#1a9a8a', '#1595a2', '#1f86b8', '#3b6fc4', '#5a62c8'];
 
@@ -94,6 +73,30 @@ function rankedBars(rows, esc, icon) {
   const grid = ticks.map(v => `<i style="left:${v / top * 100}%"></i>`).join('');
   const axis = ticks.map(v => `<span style="left:${v / top * 100}%">${v.toLocaleString('th-TH')}</span>`).join('');
   return `<div class="hb"><div class="hb-plot"><div class="hb-grid">${grid}</div>${sorted.map(r => `<div class="hb-row ${r.count ? '' : 'is-zero'}" style="--c:${r.color}"><div class="hb-label">${icon(r.icon || 'circle', 14)}<span>${esc(r.name)}</span></div><div class="hb-lane"><div class="hb-bar" style="width:${r.count / top * 100}%"></div><strong>${r.count.toLocaleString('th-TH')} รายการ</strong></div></div>`).join('')}</div><div class="hb-axis">${axis}</div></div>`;
+}
+
+function pieChart(rows, total, esc) {
+  const rest = total - rows.reduce((a, r) => a + r.count, 0);
+  const all = [...rows, ...(rest > 0 ? [{ name: 'ไม่ระบุหมวด', count: rest, color: '#b8c9ce' }] : [])];
+  const slices = all.filter(r => r.count);
+  const size = 190, cx = size / 2, ro = 86, ri = 60, gap = slices.length > 1 ? 0.035 : 0;
+  const pt = (a, r) => `${(cx + r * Math.sin(a)).toFixed(2)},${(cx - r * Math.cos(a)).toFixed(2)}`;
+  const shade = c => `color-mix(in srgb,${c} 78%,#000)`;
+  let a0 = 0;
+  const defs = slices.map((r, i) => `<linearGradient id="dg${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="color-mix(in srgb,${r.color} 70%,#fff)"/><stop offset="1" stop-color="${r.color}"/></linearGradient>`).join('');
+  const arcs = !total ? `<circle cx="${cx}" cy="${cx}" r="${(ro + ri) / 2}" fill="none" stroke="#e4eef0" stroke-width="${ro - ri}"/>` : slices.length === 1
+    ? `<circle cx="${cx}" cy="${cx}" r="${(ro + ri) / 2}" fill="none" stroke="url(#dg0)" stroke-width="${ro - ri}"><title>${esc(slices[0].name)} ${slices[0].count}</title></circle>`
+    : slices.map((r, i) => {
+      const sweep = r.count / total * 2 * Math.PI;
+      const s0 = a0 + gap / 2, s1 = a0 + sweep - gap / 2;
+      const mid = a0 + sweep / 2;
+      a0 += sweep;
+      const big = s1 - s0 > Math.PI ? 1 : 0;
+      const p = Math.round(r.count / total * 1000) / 10;
+      const [lx, ly] = pt(mid, (ro + ri) / 2).split(',');
+      return `<path d="M${pt(s0, ro)} A${ro},${ro} 0 ${big} 1 ${pt(s1, ro)} L${pt(s1, ri)} A${ri},${ri} 0 ${big} 0 ${pt(s0, ri)} Z" fill="url(#dg${i})"><title>${esc(r.name)} ${r.count} (${p}%)</title></path>${p >= 7 ? `<text x="${lx}" y="${+ly + 4}" class="dn-label">${p}%</text>` : ''}`;
+    }).join('');
+  return `<div class="dn"><div class="dn-chart"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="สัดส่วนตามหมวดหมู่"><defs>${defs}</defs><circle cx="${cx}" cy="${cx}" r="${ro + 5}" fill="none" stroke="#d7ecee" stroke-width="1"/>${arcs}</svg><div class="dn-center"><strong>${total.toLocaleString('th-TH')}</strong><span>รายการ · ครุภัณฑ์รวม</span></div></div><div class="dn-legend">${all.map(r => `<div class="dn-row ${r.count ? '' : 'is-zero'}"><i style="background:${r.color}"></i><span>${esc(r.name)}</span><strong>${r.count}</strong><small>${pct(r.count, total)}%</small></div>`).join('')}</div></div>`;
 }
 
 function panel(title, body, extraClass = '', badge = '') {
@@ -122,7 +125,7 @@ export function renderDashboard(ctx) {
     { name: 'แทงจำหน่ายแล้ว', count: statusOf('แทงจำหน่าย'), color: TONE_COLORS.slate, icon: 'archive' },
   ];
   const statusColumns = statuses.map(s => ({ label: esc(s.name), count: s.count, color: s.color }));
-  const grid = `<section class="dva-grid dva-grid-2">${panel('สัดส่วนตามหมวดหมู่', pieChart(categories, total, esc))}${panel('สถานะการใช้งาน', rankedBars(usage, esc, icon), '', 'เรียงตามจำนวนสูงสุด')}${panel('ครุภัณฑ์ทั้งหมดจำแนกตามสถานะ', yearColumns(statusColumns, 'ยังไม่มีข้อมูลสำหรับสรุป'), 'dva-status-cols')}${panel('จำนวนครุภัณฑ์แยกรายปีงบประมาณ (5 ปีย้อนหลัง)', yearLineChart(ctx.fiscalYears))}</section>`;
+  const grid = `<section class="dva-grid dva-grid-2">${panel('สัดส่วนตามหมวดหมู่', pieChart(categories, total, esc), '', 'แยกตามหมวดหมู่ครุภัณฑ์')}${panel('สถานะการใช้งาน', rankedBars(usage, esc, icon), '', 'เรียงตามจำนวนสูงสุด')}${panel('ครุภัณฑ์ทั้งหมดจำแนกตามสถานะ', yearColumns(statusColumns, 'ยังไม่มีข้อมูลสำหรับสรุป'), 'dva-status-cols')}${panel('จำนวนครุภัณฑ์แยกรายปีงบประมาณ (5 ปีย้อนหลัง)', yearLineChart(ctx.fiscalYears))}</section>`;
   return `<div class="dv dv-a">${strip}${grid}${ctx.assetPanel}</div>`;
 }
 
