@@ -46,3 +46,8 @@
 .dn-label-big{font-size:16px}
 .dn-total{font-size:13.5px;color:#5c7a85;text-align:center}
 .dn-total strong{font-size:18px;color:#0f4f5a;margin:0 3px}
+/* Status bars: one solid colour per bar (rank colours, green at top) */
+.hb-bar{background:var(--c)}
+.hb-row.is-zero .hb-bar{background:color-mix(in srgb,var(--c) 45%,#fff)}
+/* Pie caption: bold black */
+.dn-total,.dn-total strong{color:#111;font-weight:800}
