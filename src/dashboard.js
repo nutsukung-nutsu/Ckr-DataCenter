@@ -147,12 +147,13 @@ export function renderDashboard(ctx) {
   return `<div class="dv dv-a">${categoryCards(ctx.categoryCounts || {}, total, esc, icon)}${grid}${ctx.assetPanel}</div>`;
 }
 
-export function yearPicker(years, current, esc) {
-  return `<div class="year-picker" id="year-picker"><span class="year-picker-label">ปีงบประมาณ</span><button type="button" class="year-picker-button" aria-haspopup="listbox" aria-expanded="false"><span>${esc(current)}</span><i aria-hidden="true"></i></button><div class="year-picker-pop" hidden><input type="text" inputmode="numeric" placeholder="ค้นหาปี" aria-label="ค้นหาปีงบประมาณ" /><ul role="listbox">${['ทั้งหมด', ...years].map(y => `<li role="option" data-year="${esc(y)}" aria-selected="${String(y) === String(current)}">${esc(y)}</li>`).join('')}</ul></div></div>`;
+export function yearPicker(years, current, esc, opts = {}) {
+  const { id = 'year-picker', label = 'ปีงบประมาณ', search = 'ค้นหาปี', numeric = true } = opts;
+  return `<div class="year-picker" id="${id}"><span class="year-picker-label">${label}</span><button type="button" class="year-picker-button" aria-haspopup="listbox" aria-expanded="false"><span>${esc(current)}</span><i aria-hidden="true"></i></button><div class="year-picker-pop" hidden><input type="text"${numeric ? ' inputmode="numeric"' : ''} placeholder="${search}" aria-label="${search}" /><ul role="listbox">${['ทั้งหมด', ...years].map(y => `<li role="option" data-year="${esc(y)}" aria-selected="${String(y) === String(current)}">${esc(y)}</li>`).join('')}</ul></div></div>`;
 }
 
-export function bindYearPicker(onChange) {
-  const root = document.querySelector('#year-picker');
+export function bindYearPicker(onChange, id = 'year-picker') {
+  const root = document.querySelector('#' + id);
   if (!root) return;
   const button = root.querySelector('.year-picker-button');
   const pop = root.querySelector('.year-picker-pop');
@@ -165,7 +166,7 @@ export function bindYearPicker(onChange) {
     pop.querySelectorAll('li').forEach(li => { li.hidden = false; });
     input.focus(); document.addEventListener('click', outside, true);
   });
-  input.addEventListener('input', () => { const q = input.value.trim(); pop.querySelectorAll('li').forEach(li => { li.hidden = Boolean(q) && !li.dataset.year.includes(q); }); });
+  input.addEventListener('input', () => { const q = input.value.trim(); pop.querySelectorAll('li').forEach(li => { li.hidden = Boolean(q) && !li.dataset.year.toLocaleLowerCase().includes(q.toLocaleLowerCase()); }); });
   input.addEventListener('keydown', event => {
     if (event.key === 'Escape') close();
     if (event.key === 'Enter') { const first = [...pop.querySelectorAll('li')].find(li => !li.hidden); if (first) { close(); onChange(first.dataset.year); } }

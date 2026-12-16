@@ -172,3 +172,8 @@
 .dva-status-cols .dv-years{flex:1;height:auto;min-height:240px}
 .dva-status-cols .dv-year-track{width:38px}
 .page-heading + .cc-pastel{margin:0 0 18px}
+.dash-filters{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;justify-content:flex-end}
+#dept-picker{min-width:240px}
+#dept-picker .year-picker-button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+#dept-picker .year-picker-pop{min-width:280px}
+@media (max-width:700px){.dash-filters{justify-content:stretch}.dash-filters .year-picker{flex:1;min-width:0}}
