@@ -187,3 +187,29 @@
 .cc-p>span{font-size:11.5px}
 /* Building chart: single solid blue (user picked) */
 .dva-status-cols .dv-year-track i{background:#2b8fd6}
+.cc-switch{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px;padding:10px 12px;border:1.5px dashed #9fcfd4;border-radius:12px;background:#f3fbfb;font-size:13px;color:#2f5d63}
+.cc-switch>span{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.cc-switch button{border:1px solid #cfe4e6;background:#fff;color:#2f5d63;border-radius:999px;padding:6px 12px;font-size:13px}
+.cc-switch button.on{background:#1595a2;border-color:#1595a2;color:#fff}
+/* Spider chart */
+.rd-wrap{margin:0 0 16px}
+.rd{display:flex;align-items:center;justify-content:center;gap:28px;flex-wrap:wrap}
+.rd-svg{width:100%;max-width:560px;height:auto;overflow:visible}
+.rd-ring{fill:none;stroke:#dbe9ec;stroke-width:1}
+.rd-ring:last-of-type{stroke:#c6dde1}
+.rd-spoke{stroke:#e3eef0;stroke-width:1}
+.rd-tick{font:600 10px 'Sarabun',sans-serif;fill:#9bb3b9}
+.rd-label{font:600 12px 'Sarabun',sans-serif;fill:#38555c}
+.rd-poly{fill:var(--c);fill-opacity:.14;stroke:var(--c);stroke-width:2.2;stroke-linejoin:round;transition:fill-opacity .2s,stroke-width .2s}
+.rd-dot{fill:#fff;stroke:var(--c);stroke-width:2}
+.rd-series:hover .rd-poly{fill-opacity:.32;stroke-width:3}
+.rd-legend{display:flex;flex-direction:column;gap:10px;min-width:220px}
+.rd-key{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;color:#2f4a50;cursor:default}
+.rd-key i{width:14px;height:14px;border-radius:4px;background:var(--c)}
+.rd-key b{margin-left:auto;color:var(--c);font-weight:800}
+.rd:has(.rd-key:hover) .rd-series .rd-poly{fill-opacity:.05;stroke-opacity:.3}
+.rd:has(.rd-key[data-series="0"]:hover) .rd-series[data-series="0"] .rd-poly{fill-opacity:.35;stroke-opacity:1;stroke-width:3}
+.rd:has(.rd-key[data-series="1"]:hover) .rd-series[data-series="1"] .rd-poly{fill-opacity:.35;stroke-opacity:1;stroke-width:3}
+.rd:has(.rd-key[data-series="2"]:hover) .rd-series[data-series="2"] .rd-poly{fill-opacity:.35;stroke-opacity:1;stroke-width:3}
+.rd:has(.rd-key[data-series="3"]:hover) .rd-series[data-series="3"] .rd-poly{fill-opacity:.35;stroke-opacity:1;stroke-width:3}
+.rd:has(.rd-key[data-series="4"]:hover) .rd-series[data-series="4"] .rd-poly{fill-opacity:.35;stroke-opacity:1;stroke-width:3}

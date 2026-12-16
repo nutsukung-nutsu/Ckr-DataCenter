@@ -43,6 +43,9 @@ let view = 'dashboard';
 let dashboardYear = localStorage.getItem('bcn-ckr-dashboard-year') || 'ทั้งหมด';
 let dashboardDept = localStorage.getItem('bcn-ckr-dashboard-dept') || 'ทั้งหมด';
 const fxStyle = 'c'; // in-place animated updates + click charts to cross-filter (user picked option C)
+// Preview only: 3 spider-chart designs (?rd=a|b|c).
+const RD_STYLES = { a: 'A · หมวดหมู่ × ปีงบประมาณ', b: 'B · สถานะ × ปีงบประมาณ', c: 'C · แกนเป็นปีงบประมาณ' };
+{ const q = new URLSearchParams(location.search).get('rd'); if (q && RD_STYLES[q]) localStorage.setItem('bcn-ckr-rd-style', q); if (!RD_STYLES[localStorage.getItem('bcn-ckr-rd-style')]) localStorage.setItem('bcn-ckr-rd-style', 'a'); }
 let dashPick = null; // { type: 'cat' | 'status' | 'bld', key, label }
 const thumbUrls = new Map(); // storage path -> { url, at }
 let animateMenuChange = false;
@@ -522,7 +525,7 @@ function renderContent() {
     if (dashboardYear !== 'ทั้งหมด' && !dashboardYears().includes(Number(dashboardYear))) dashboardYear = 'ทั้งหมด';
     if (dashboardDept !== 'ทั้งหมด' && !dashboardDepts().includes(dashboardDept)) dashboardDept = 'ทั้งหมด';
     const ctx = buildDashboardCtx(assetPanel);
-    content.innerHTML = `${headingHtml.replace(/<\/div>$/, `<div class="dash-filters"><span id="pick-chip-slot">${pickChip()}</span>${yearPicker(dashboardDepts(), dashboardDept, escapeHtml, { id: 'dept-picker', label: 'หน่วยงาน', search: 'ค้นหาหน่วยงาน', numeric: false })}${yearPicker(dashboardYears(), dashboardYear, escapeHtml)}</div></div>`)}${renderDashboard(ctx)}${footerHtml}`;
+    content.innerHTML = `${rdSwitcher()}${headingHtml.replace(/<\/div>$/, `<div class="dash-filters"><span id="pick-chip-slot">${pickChip()}</span>${yearPicker(dashboardDepts(), dashboardDept, escapeHtml, { id: 'dept-picker', label: 'หน่วยงาน', search: 'ค้นหาหน่วยงาน', numeric: false })}${yearPicker(dashboardYears(), dashboardYear, escapeHtml)}</div></div>`)}${renderDashboard(ctx)}${footerHtml}`;
     bindYearPicker(year => { dashboardYear = year; localStorage.setItem('bcn-ckr-dashboard-year', year); syncPicker('year-picker', year); refreshDashboard(); });
     bindYearPicker(dept => { dashboardDept = dept; localStorage.setItem('bcn-ckr-dashboard-dept', dept); syncPicker('dept-picker', dept); refreshDashboard(); }, 'dept-picker');
     bindDashboardFx();
@@ -589,9 +592,15 @@ function buildDashboardCtx(assetPanel) {
   const buildingCounts = new Map((catalogs.buildings || []).map(name => [String(name).trim(), 0]));
   bldAssets.forEach(asset => { const name = assetBuilding(asset); buildingCounts.set(name, (buildingCounts.get(name) || 0) + 1); });
   const countIn = (list, test) => list.filter(test).length;
-  return { buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: [...new Map(assetCategories.map(name => [catKey(name), name])).values()].map(name => { const inCat = catAssets.filter(asset => catKey(asset.category) === catKey(name)); return { name: catKey(name), count: inCat.length, icon: categoryIcon(name), items: catTopItems(inCat) }; }), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
+  const usageOf = a => Object.keys(USAGE_MATCHES).find(k => pickMatches({ type: 'status', key: k }, a)) || '';
+  const radar = { style: localStorage.getItem('bcn-ckr-rd-style'), years: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)).map(y => y.year), rows: assets.filter(inDashboardDept).filter(inDashboardPick).map(a => ({ year: fiscalYear(a), cat: KNOWN_CARD_CATS.has(catKey(a.category)) ? catKey(a.category) : 'อื่น ๆ', usage: usageOf(a) })) };
+  return { radar, buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: [...new Map(assetCategories.map(name => [catKey(name), name])).values()].map(name => { const inCat = catAssets.filter(asset => catKey(asset.category) === catKey(name)); return { name: catKey(name), count: inCat.length, icon: categoryIcon(name), items: catTopItems(inCat) }; }), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
 }
 
+function rdSwitcher() {
+  const cur = localStorage.getItem('bcn-ckr-rd-style');
+  return `<div class="cc-switch"><span>${icon('radar', 15)} ตัวอย่าง Spider Chart ให้เลือก:</span>${Object.entries(RD_STYLES).map(([k, label]) => `<button type="button" data-rd="${k}" class="${k === cur ? 'on' : ''}">${label}</button>`).join('')}</div>`;
+}
 function pickChip() {
   const pick = activePick();
   return pick ? `<button type="button" class="pick-chip" id="pick-clear" title="ล้างตัวกรอง">${icon('filter', 14)} ${escapeHtml(pick.label)} ${icon('x', 14)}</button>` : '';
@@ -613,6 +622,7 @@ function bindDashboardFx() {
   if (!dv) return;
   dv.classList.toggle('fx-clickable', fxStyle === 'c');
   markPick(dv);
+  document.querySelectorAll('.cc-switch [data-rd]').forEach(button => button.addEventListener('click', () => { localStorage.setItem('bcn-ckr-rd-style', button.dataset.rd); document.querySelectorAll('.cc-switch [data-rd]').forEach(b => b.classList.toggle('on', b === button)); refreshDashboard(); document.querySelector('#content .rd-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
   bindDonutTip(dv);
   dv.addEventListener('click', event => {
     const more = event.target.closest('[data-tip-more]');
@@ -669,7 +679,7 @@ function refreshDashboard() {
   renderIcons(); // draw icons off-screen first so the swapped nodes never show empty icon slots
   const animate = fxStyle !== 'a';
   const before = animate ? snapshotNumbers(dv) : null;
-  ['.cc-pastel', '.dva-grid'].forEach(sel => { const next = stage.querySelector(sel); const prev = dv.querySelector(sel); if (next && prev) prev.replaceWith(next); });
+  ['.cc-pastel', '.dva-grid', '.rd-wrap'].forEach(sel => { const next = stage.querySelector(sel); const prev = dv.querySelector(sel); if (next && prev) prev.replaceWith(next); });
   stage.remove();
   markPick(dv);
   const slot = document.querySelector('#pick-chip-slot'); if (slot) { slot.innerHTML = pickChip(); renderIcons(); }
