@@ -106,30 +106,12 @@ const CATEGORY_CARDS = [
   ['งานบ้านงานครัว', 'cooking-pot', '#e8743b'], ['กีฬาและนันทนาการ', 'trophy', '#2fb37a'], ['โฆษณาและเผยแพร่', 'megaphone', '#c2417a'],
   ['การเกษตร', 'sprout', '#5f9e3a'], ['โรงงาน', 'factory', '#6c8590'], ['อาคารและสิ่งปลูกสร้าง', 'building-2', '#8a6d4b'], ['อื่น ๆ', 'package', '#94a7ad'],
 ];
-const CARD_STYLES = { a: 'ไทล์กะทัดรัด', b: 'รายการหลายคอลัมน์', c: 'การ์ดสีพาสเทล' };
-function cardStyle() {
-  const q = new URLSearchParams(location.search).get('cards');
-  if (q && CARD_STYLES[q]) localStorage.setItem('bcn-ckr-card-style', q);
-  const v = localStorage.getItem('bcn-ckr-card-style');
-  return CARD_STYLES[v] ? v : 'a';
-}
-
 function categoryCards(counts, total, esc, icon) {
   const known = new Set(CATEGORY_CARDS.slice(0, -1).map(c => c[0]));
   const other = Object.entries(counts).filter(([k]) => !known.has(k)).reduce((a, [, n]) => a + n, 0);
   const cards = CATEGORY_CARDS.map(([name, ic, color]) => ({ name, ic, color, count: name === 'อื่น ๆ' ? other : (counts[name] || 0) }));
-  const style = cardStyle();
-  const sw = `<div class="cx-switch" role="group" aria-label="เลือกแบบการ์ด (พรีวิว)"><span>แบบการ์ดหมวดหมู่</span>${Object.entries(CARD_STYLES).map(([k, l]) => `<a href="?cards=${k}" class="${k === style ? 'on' : ''}">${k.toUpperCase()} · ${l}</a>`).join('')}</div>`;
   const label = n => (n === 'อื่น ๆ' || n.startsWith('อาคาร') ? n : `ครุภัณฑ์${n}`);
-  let body;
-  if (style === 'b') {
-    body = `<article class="dv-panel"><header><h3>ครุภัณฑ์แยกตามหมวดหมู่</h3><span class="dv-badge">${CATEGORY_CARDS.length} หมวด</span></header><div class="dv-panel-body"><div class="cc-list">${cards.map(c => `<div class="cc-li ${c.count ? '' : 'is-zero'}" style="--c:${c.color}"><span class="cc-ic">${icon(c.ic, 15)}</span><span class="cc-name">${esc(label(c.name))}</span><strong>${c.count}</strong></div>`).join('')}</div></div></article>`;
-  } else if (style === 'c') {
-    body = `<section class="cc-pastel">${cards.map(c => `<div class="cc-p ${c.count ? '' : 'is-zero'}" style="--c:${c.color}"><div class="cc-p-top"><span class="cc-ic">${icon(c.ic, 18)}</span><em>${pct(c.count, total)}%</em></div><strong>${c.count}</strong><span>${esc(label(c.name))}</span></div>`).join('')}</section>`;
-  } else {
-    body = `<section class="cc-tiles">${cards.map(c => `<div class="cc-t ${c.count ? '' : 'is-zero'}" style="--c:${c.color}"><span class="cc-ic">${icon(c.ic, 17)}</span><div><span>${esc(label(c.name))}</span><strong>${c.count}<small>รายการ</small></strong></div><i style="width:${pct(c.count, total)}%"></i></div>`).join('')}</section>`;
-  }
-  return sw + body;
+  return `<section class="cc-pastel">${cards.map(c => `<div class="cc-p ${c.count ? '' : 'is-zero'}" style="--c:${c.color}"><div class="cc-p-top"><span class="cc-ic">${icon(c.ic, 18)}</span><em>${pct(c.count, total)}%</em></div><strong>${c.count}</strong><span>${esc(label(c.name))}</span></div>`).join('')}</section>`;
 }
 
 function panel(title, body, extraClass = '', badge = '') {
