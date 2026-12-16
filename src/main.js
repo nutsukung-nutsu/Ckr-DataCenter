@@ -574,10 +574,10 @@ function tableRows() {
 }
 function updateRows() { document.querySelector('#asset-rows').innerHTML = tableRows(); document.querySelector('#row-count').textContent = filteredAssets().length; const totalEl = document.querySelector('#row-total'); if (totalEl && view === 'dashboard') totalEl.textContent = assets.filter(inDashboardYear).filter(inDashboardPick).length; renderIcons(); loadAssetThumbnails(); }
 
-// Latest 3 assets of a category for the donut hover tooltip.
+// Count of a category's assets by ประเภทอุปกรณ์ (asset_type) for the donut hover tooltip.
 function catTopItems(list) {
-  const when = a => a.received_date || a.purchase_date || a.created_at || '';
-  return [...list].sort((a, b) => String(when(b)).localeCompare(String(when(a)))).slice(0, 3).map(a => ({ code: a.asset_code || '—', name: a.name || '—', date: when(a) ? dateThai(when(a)) : (a.status || '') }));
+  const counts = list.reduce((m, a) => { const t = String(a.asset_type || '').trim() || 'ไม่ระบุประเภท'; m.set(t, (m.get(t) || 0) + 1); return m; }, new Map());
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'th')).map(([type, count]) => ({ type, count }));
 }
 function buildDashboardCtx(assetPanel) {
   const base = assets.filter(inDashboardYear);
