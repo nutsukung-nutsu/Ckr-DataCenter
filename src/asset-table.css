@@ -39,3 +39,7 @@ button.asset-thumb-cell:hover{box-shadow:0 0 0 3px #bfe5e7;transform:translateY(
 .ad-row.ad-status{grid-column:1/-1;align-items:center;border-bottom:0;padding-top:12px}
 .ad .af-head,.ad .af-foot{flex-shrink:0}
 .ad .af-body{display:block}
+/* White body; overflow:clip so focus/scrollIntoView can never scroll the header out of view */
+.modal-backdrop > .asset-modal.af.ad{overflow:clip;background:#fff}
+.ad .af-body{background:#fff}
+.ad .af-foot{background:#fff}
