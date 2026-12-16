@@ -54,3 +54,4 @@
 /* Pie caption: same size as panel titles, bold black */
 .dn-total,.dn-total strong{font-size:15px;margin:0}
 .dn-total strong{margin:0 2px}
+.dn-total,.dn-total strong{color:#0b5d6b;font-weight:700}
