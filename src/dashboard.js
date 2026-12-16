@@ -1,4 +1,4 @@
-// Dashboard overview: compact KPI strip + chart grid + latest assets table.
+// Dashboard overview: category stat cards + chart grid + latest assets table.
 import './dashboard.css';
 
 const CAT_COLORS = ['#1595a2', '#35b77d', '#7c6ee6', '#f0a23b', '#5d7f8c', '#e0564a'];
@@ -110,8 +110,9 @@ function categoryCards(counts, total, esc, icon) {
   const known = new Set(CATEGORY_CARDS.slice(0, -1).map(c => c[0]));
   const other = Object.entries(counts).filter(([k]) => !known.has(k)).reduce((a, [, n]) => a + n, 0);
   const cards = CATEGORY_CARDS.map(([name, ic, color]) => ({ name, ic, color, count: name === 'อื่น ๆ' ? other : (counts[name] || 0) }));
-  const label = n => (n === 'อื่น ๆ' || n.startsWith('อาคาร') ? n : `ครุภัณฑ์${n}`);
-  return `<section class="cc-pastel">${cards.map(c => `<div class="cc-p ${c.count ? '' : 'is-zero'}" style="--c:${c.color}"><div class="cc-p-top"><span class="cc-ic">${icon(c.ic, 18)}</span><em>${pct(c.count, total)}%</em></div><strong>${c.count}</strong><span>${esc(label(c.name))}</span></div>`).join('')}</section>`;
+  cards.unshift({ name: 'ครุภัณฑ์ทั้งหมด', ic: 'boxes', color: '#11808f', count: total, all: true });
+  const label = n => (n === 'อื่น ๆ' || n.startsWith('อาคาร') || n.startsWith('ครุภัณฑ์') ? n : `ครุภัณฑ์${n}`);
+  return `<section class="cc-pastel">${cards.map(c => `<div class="cc-p ${c.all ? 'cc-all' : c.count ? '' : 'is-zero'}" style="--c:${c.color}"><div class="cc-p-top"><span class="cc-ic">${icon(c.ic, 18)}</span><em>${pct(c.count, total)}%</em></div><strong>${c.count}</strong><span>${esc(label(c.name))}</span></div>`).join('')}</section>`;
 }
 
 function panel(title, body, extraClass = '', badge = '') {
@@ -127,10 +128,7 @@ export function renderDashboard(ctx) {
   const inUse = statusOf('กำลังใช้งาน');
   const ready = statusOf('พร้อมใช้งาน');
   const pendingDisposal = statusOf('รอแทงจำหน่าย');
-  const yearNote = ctx.year === 'ทั้งหมด' ? 'ทุกปีงบประมาณ' : `ปีงบประมาณ ${ctx.year}`;
 
-  const kpi = (label, value, sub, ic, color) => `<div class="dva-kpi" style="--c:${color}"><div class="dva-kpi-icon">${icon(ic, 18)}</div><div><span>${label}</span><strong>${value}</strong><small>${sub}</small></div></div>`;
-  const strip = `<section class="dva-strip">${kpi('ครุภัณฑ์ทั้งหมด', total, yearNote, 'boxes', '#11808f')}${kpi('กำลังใช้งาน', inUse, `${pct(inUse, total)}% ของทั้งหมด`, 'monitor-check', TONE_COLORS.blue)}${kpi('พร้อมใช้งาน', ready, 'ไม่รวมแทงจำหน่าย', 'badge-check', TONE_COLORS.mint)}${kpi('ซ่อมบำรุง', repair, 'ต้องติดตาม', 'wrench', TONE_COLORS.amber)}${kpi('รอแทงจำหน่าย', pendingDisposal, 'รอดำเนินการจำหน่าย', 'clock-3', TONE_COLORS.orange)}</section>`;
   const usage = [
     { name: 'กำลังใช้งาน', count: inUse, color: TONE_COLORS.blue, icon: 'monitor-check' },
     { name: 'พร้อมใช้งาน / สำรอง', count: ready + statusOf('เครื่องสำรอง'), color: TONE_COLORS.mint, icon: 'badge-check' },
@@ -141,7 +139,7 @@ export function renderDashboard(ctx) {
   ];
   const statusColumns = statuses.map(s => ({ label: esc(s.name), count: s.count, color: s.color }));
   const grid = `<section class="dva-grid dva-grid-2">${panel('สัดส่วนตามหมวดหมู่', pieChart(categories, total, esc), '', 'แยกตามหมวดหมู่ครุภัณฑ์')}${panel('สถานะการใช้งาน', rankedBars(usage, esc, icon), '', 'เรียงตามจำนวนสูงสุด')}${panel('ครุภัณฑ์ทั้งหมดจำแนกตามสถานะ', yearColumns(statusColumns, 'ยังไม่มีข้อมูลสำหรับสรุป'), 'dva-status-cols')}${panel('จำนวนครุภัณฑ์แยกรายปีงบประมาณ (5 ปีย้อนหลัง)', yearLineChart(ctx.fiscalYears))}</section>`;
-  return `<div class="dv dv-a">${strip}${categoryCards(ctx.categoryCounts || {}, total, esc, icon)}${grid}${ctx.assetPanel}</div>`;
+  return `<div class="dv dv-a">${categoryCards(ctx.categoryCounts || {}, total, esc, icon)}${grid}${ctx.assetPanel}</div>`;
 }
 
 export function yearPicker(years, current, esc) {
