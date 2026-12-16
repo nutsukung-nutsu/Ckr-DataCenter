@@ -38,3 +38,6 @@
 .dn-tip-row b{color:#5fd3e0;font-weight:700}
 .dn-tip-more{display:block;width:100%;margin-top:6px;padding:8px 0 4px;border:0;border-top:1px solid rgba(255,255,255,.14);background:none;color:#f5c451;font-weight:700;font-size:13px;cursor:pointer}
 .dn-tip-more:hover{color:#ffd978}
+.dv.pick-cat .dn-slice:not(.is-picked){opacity:.35}
+.dv.pick-cat .dn-slice.is-picked{transform:translate(var(--dx,0),var(--dy,0))}
+.dn .dn-chart{margin:0 auto}
