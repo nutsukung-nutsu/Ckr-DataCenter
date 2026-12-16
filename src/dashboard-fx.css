@@ -41,3 +41,8 @@
 .dv.pick-cat .dn-slice:not(.is-picked){opacity:.35}
 .dv.pick-cat .dn-slice.is-picked{transform:translate(var(--dx,0),var(--dy,0))}
 .dn .dn-chart{margin:0 auto}
+/* True pie chart */
+.dn{flex-direction:column;gap:12px}
+.dn-label-big{font-size:16px}
+.dn-total{font-size:13.5px;color:#5c7a85;text-align:center}
+.dn-total strong{font-size:18px;color:#0f4f5a;margin:0 3px}
