@@ -157,3 +157,14 @@
 .dn-center strong{font-size:34px}.dn-center span{font-size:12.5px}
 .dn-label{font-size:13px}
 @media (max-width:700px){.dn-chart svg{width:220px;height:220px}}
+
+/* Balance: status bars stretch to the height of the category donut panel */
+.dva-grid-2>.dv-panel>.dv-panel-body{display:flex;flex-direction:column}
+.dv-panel-body>.hb{flex:1;display:flex;flex-direction:column;gap:8px}
+.hb .hb-plot{flex:1;align-content:space-around;gap:10px;padding-top:6px;padding-bottom:6px}
+.hb .hb-lane{height:24px}
+.hb .hb-label{font-size:14px}
+.hb .hb-lane strong{font-size:13.5px}
+.hb .hb-axis{font-size:12px}
+.dv-panel-body>.dn{flex:1}
+@media (max-width:1100px){.hb .hb-plot{align-content:start}}
