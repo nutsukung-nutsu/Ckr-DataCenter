@@ -79,12 +79,12 @@ function pieChart(rows, total, esc) {
   const rest = total - rows.reduce((a, r) => a + r.count, 0);
   const all = [...rows, ...(rest > 0 ? [{ name: 'ไม่ระบุหมวด', count: rest, color: '#b8c9ce', items: [] }] : [])].map((r, i) => ({ ...r, i }));
   const slices = all.filter(r => r.count);
-  const size = 270, cx = size / 2, ro = 124, ri = 74, gap = slices.length > 1 ? 0.05 : 0;
+  const size = 270, cx = size / 2, ro = 124, ri = 0, gap = 0, lr = ro * 0.62;
   const pt = (a, r) => `${(cx + r * Math.sin(a)).toFixed(2)},${(cx - r * Math.cos(a)).toFixed(2)}`;
   let a0 = 0;
   const defs = slices.map(r => `<linearGradient id="dg${r.i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="color-mix(in srgb,${r.color} 62%,#fff)"/><stop offset="1" stop-color="${r.color}"/></linearGradient>`).join('');
-  const arcs = !total ? `<circle cx="${cx}" cy="${cx}" r="${(ro + ri) / 2}" fill="none" stroke="#e4eef0" stroke-width="${ro - ri}"/>` : slices.length === 1
-    ? `<g class="dn-slice" data-slice="${slices[0].i}" data-pick="cat" data-key="${esc(slices[0].name)}"><circle cx="${cx}" cy="${cx}" r="${(ro + ri) / 2}" fill="none" stroke="url(#dg${slices[0].i})" stroke-width="${ro - ri}"/><text x="${cx}" y="${cx - (ro + ri) / 2 + 4}" class="dn-label">100%</text></g>`
+  const arcs = !total ? `<circle cx="${cx}" cy="${cx}" r="${ro}" fill="#e4eef0"/>` : slices.length === 1
+    ? `<g class="dn-slice" data-slice="${slices[0].i}" data-pick="cat" data-key="${esc(slices[0].name)}"><circle cx="${cx}" cy="${cx}" r="${ro}" fill="url(#dg${slices[0].i})"/><text x="${cx}" y="${cx + 5}" class="dn-label dn-label-big">100%</text></g>`
     : slices.map(r => {
       const sweep = r.count / total * 2 * Math.PI;
       const s0 = a0 + gap / 2, s1 = a0 + sweep - gap / 2;
@@ -92,13 +92,13 @@ function pieChart(rows, total, esc) {
       a0 += sweep;
       const big = s1 - s0 > Math.PI ? 1 : 0;
       const p = Math.round(r.count / total * 1000) / 10;
-      const [lx, ly] = pt(mid, (ro + ri) / 2).split(',');
+      const [lx, ly] = pt(mid, lr).split(',');
       const [dx, dy] = [Math.sin(mid) * 6, -Math.cos(mid) * 6].map(v => v.toFixed(2));
-      return `<g class="dn-slice" data-slice="${r.i}" data-pick="cat" data-key="${esc(r.name)}" style="--dx:${dx}px;--dy:${dy}px"><path d="M${pt(s0, ro)} A${ro},${ro} 0 ${big} 1 ${pt(s1, ro)} L${pt(s1, ri)} A${ri},${ri} 0 ${big} 0 ${pt(s0, ri)} Z" fill="url(#dg${r.i})"/>${p >= 6 ? `<text x="${lx}" y="${+ly + 4}" class="dn-label">${p}%</text>` : ''}</g>`;
+      return `<g class="dn-slice" data-slice="${r.i}" data-pick="cat" data-key="${esc(r.name)}" style="--dx:${dx}px;--dy:${dy}px"><path d="M${cx},${cx} L${pt(s0, ro)} A${ro},${ro} 0 ${big} 1 ${pt(s1, ro)} Z" fill="url(#dg${r.i})" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>${p >= 6 ? `<text x="${lx}" y="${+ly + 4}" class="dn-label">${p}%</text>` : ''}</g>`;
     }).join('');
   const label = n => (n === 'อื่น ๆ' || n === 'ไม่ระบุหมวด' ? n : `ครุภัณฑ์${n}`);
   const tips = slices.map(r => `<div class="dn-tip" data-slice="${r.i}" role="tooltip"><div class="dn-tip-head">รายการ: <i style="background:${r.color}"></i> ${esc(label(r.name))}</div>${(r.items || []).slice(0, 8).map(it => `<div class="dn-tip-row"><span>${esc(it.type)}</span><b>${it.count.toLocaleString('th-TH')} รายการ</b></div>`).join('') || `<div class="dn-tip-row"><span>${r.count.toLocaleString('th-TH')} รายการ</span></div>`}${r.name === 'ไม่ระบุหมวด' ? '' : `<button type="button" class="dn-tip-more" data-tip-more="${esc(r.name)}">รายละเอียดเพิ่มเติม</button>`}</div>`).join('');
-  return `<div class="dn"><div class="dn-chart"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="สัดส่วนตามหมวดหมู่"><defs>${defs}</defs><circle cx="${cx}" cy="${cx}" r="${ro + 7}" fill="none" stroke="#d7ecee" stroke-width="1.2"/>${arcs}</svg><div class="dn-center" data-key="total"><strong><bdi data-num="${total}">${total.toLocaleString('th-TH')}</bdi></strong><span>รายการ · ครุภัณฑ์รวม</span></div></div>${tips}</div>`;
+  return `<div class="dn"><div class="dn-chart"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="สัดส่วนตามหมวดหมู่"><defs>${defs}</defs><circle cx="${cx}" cy="${cx}" r="${ro + 7}" fill="none" stroke="#d7ecee" stroke-width="1.2"/>${arcs}</svg></div><div class="dn-total" data-key="total">ครุภัณฑ์รวม <strong><bdi data-num="${total}">${total.toLocaleString('th-TH')}</bdi></strong> รายการ</div>${tips}</div>`;
 }
 
 // ---- Category stat cards (13 standard asset categories) ----
