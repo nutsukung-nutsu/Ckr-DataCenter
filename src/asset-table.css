@@ -54,3 +54,6 @@ button.asset-thumb-cell:hover{box-shadow:0 0 0 3px #bfe5e7;transform:translateY(
 .pv-prev{left:18px;top:50%;transform:translateY(-50%)}
 .pv-next{right:18px;top:50%;transform:translateY(-50%)}
 .pv-count{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);color:#fff;font-size:14px;background:rgba(255,255,255,.14);padding:4px 12px;border-radius:99px}
+
+/* หมวดหมู่ครุภัณฑ์ column: plain text, no pill */
+.asset-table .category-chip{background:none;border:0;padding:0;border-radius:0;box-shadow:none;color:#4f6a78;font-size:13px}
