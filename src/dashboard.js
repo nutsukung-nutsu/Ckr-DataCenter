@@ -114,7 +114,8 @@ export function categoryCards(counts, total, esc, icon) {
   const cards = CATEGORY_CARDS.map(([name, ic, color]) => ({ name, ic, color, count: name === 'อื่น ๆ' ? other : (counts[name] || 0) }));
   cards.unshift({ name: 'ครุภัณฑ์ทั้งหมด', ic: 'boxes', color: '#11808f', count: total, all: true });
   const label = n => (n === 'อื่น ๆ' || n.startsWith('อาคาร') || n.startsWith('ครุภัณฑ์') ? n : `ครุภัณฑ์${n}`);
-  return `<section class="cc-pastel">${cards.map(c => `<div class="cc-p ${c.all ? 'cc-all' : ''}" style="--c:${c.color}" data-pick="${c.all ? 'all' : 'cat'}" data-key="${esc(c.name)}"><div class="cc-p-top"><span class="cc-ic">${icon(c.ic, 15)}</span></div><div class="cc-p-num"><strong><bdi data-num="${c.count}">${c.count.toLocaleString('th-TH')}</bdi></strong><small>รายการ</small></div><span>${esc(label(c.name))}</span></div>`).join('')}</section>`;
+  const style = (typeof localStorage !== 'undefined' && localStorage.getItem('bcn-ckr-cc-style')) || 'b';
+  return `<section class="cc-pastel cc-s${style}">${cards.map(c => `<div class="cc-p ${c.all ? 'cc-all' : ''}" style="--c:${c.color}" data-pick="${c.all ? 'all' : 'cat'}" data-key="${esc(c.name)}"><i class="cc-wm" aria-hidden="true">${icon(c.ic, 74)}</i><div class="cc-p-top"><span class="cc-ic">${icon(c.ic, 18)}</span><span class="cc-name">${esc(label(c.name))}</span></div><div class="cc-p-num"><strong><bdi data-num="${c.count}">${c.count.toLocaleString('th-TH')}</bdi></strong><small>รายการ</small></div></div>`).join('')}</section>`;
 }
 
 function panel(title, body, extraClass = '', badge = '') {

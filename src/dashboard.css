@@ -185,3 +185,30 @@
 .cc-p-num strong{font-size:24px}
 .cc-p-num small{font-size:11.5px}
 .cc-p>span{font-size:11.5px}
+
+/* ---- Premium stat cards: icon + name on top, total + unit below ---- */
+.cc-p{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:12px 14px 12px;min-height:104px}
+.cc-p-top{display:flex;align-items:center;justify-content:flex-start;gap:9px;position:relative;z-index:1}
+.cc-p .cc-name{font-size:12.5px;font-weight:700;color:#fff;line-height:1.3;text-align:left;text-shadow:0 1px 2px rgba(0,0,0,.12)}
+.cc-p .cc-ic{width:34px;height:34px;border-radius:11px;flex-shrink:0}
+.cc-p-num{justify-content:flex-start;padding:0;position:relative;z-index:1}
+.cc-p-num strong{font-size:28px;letter-spacing:-.02em}
+.cc-wm{display:none}
+.cc-switch{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px;padding:10px 12px;border:1.5px dashed #9fcfd4;border-radius:12px;background:#f3fbfb;font-size:13px;color:#2f5d63}
+.cc-switch>span{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.cc-switch button{border:1px solid #cfe4e6;background:#fff;color:#2f5d63;border-radius:999px;padding:6px 12px;font-size:13px}
+.cc-switch button.on{background:#1595a2;border-color:#1595a2;color:#fff}
+
+/* A: frosted glass icon tile with inner highlight */
+.cc-sa .cc-p .cc-ic{background:linear-gradient(145deg,rgba(255,255,255,.42),rgba(255,255,255,.12));border:1px solid rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 14px rgba(0,0,0,.14);backdrop-filter:blur(6px);color:#fff}
+.cc-sa .cc-p::after{content:'';position:absolute;inset:0;background:radial-gradient(120% 80% at 100% 0%,rgba(255,255,255,.28),transparent 55%);pointer-events:none}
+
+/* B: solid white circular badge, coloured glyph */
+.cc-sb .cc-p .cc-ic{border-radius:50%;background:#fff;color:color-mix(in srgb,var(--c) 85%,#000);box-shadow:0 0 0 4px rgba(255,255,255,.25),0 6px 14px rgba(0,0,0,.18)}
+.cc-sb .cc-p.cc-all .cc-ic{color:#0b5d6b}
+.cc-sb .cc-p::after{content:'';position:absolute;right:-28px;bottom:-38px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.12);pointer-events:none}
+
+/* C: glowing outlined tile + large watermark icon */
+.cc-sc .cc-p .cc-ic{background:rgba(0,0,0,.12);color:#fff;border:1.5px solid rgba(255,255,255,.75);box-shadow:0 0 0 3px rgba(255,255,255,.12),0 0 16px rgba(255,255,255,.35)}
+.cc-sc .cc-wm{display:block;position:absolute;right:-10px;bottom:-14px;color:#fff;opacity:.16;transform:rotate(-12deg);pointer-events:none}
+.cc-sc .cc-wm svg{width:74px;height:74px}
