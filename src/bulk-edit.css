@@ -136,3 +136,9 @@ input.be-input { min-width: 96px; }
 .be-photo-btn { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border: 1px dashed #8fd3cf; border-radius: 9px; background: #f2fbfa; color: #0d6f6a; font: 700 12.5px 'Sarabun', sans-serif; cursor: pointer; white-space: nowrap; }
 .be-photo-btn.be-photo-pick { width: 100%; justify-content: center; }
 .be-photo-btn:hover { background: #e3f6f3; }
+
+/* Keep # / tick / เลขครุภัณฑ์ in view while scrolling the other columns */
+.be-table thead th.be-asset, .be-table tbody td.be-asset { position: sticky; left: var(--be-code-left, 78px); z-index: 1; background: #fff; box-shadow: inset -1px 0 0 #dcecee, 6px 0 8px -6px rgba(16, 68, 82, .18); }
+.be-table thead th.be-asset { z-index: 3; background: #e7f4f3; }
+.be-table tr.be-picked td.be-asset { background: #eef8f7; }
+.be-table tr.be-pickable:not(.be-picked) td.be-asset { background: #fafbfb; }

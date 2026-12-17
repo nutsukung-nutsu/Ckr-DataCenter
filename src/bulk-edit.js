@@ -111,7 +111,7 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
       const on = picked.has(id);
       return `<tr class="cp-row be-pickable ${on ? 'be-picked' : ''} ${n ? 'be-row-changed' : ''}" data-be-row="${esc(id)}"><td class="cp-num">${num}</td><td class="be-pick"><input type="checkbox" data-be-pick="${esc(id)}" ${on ? 'checked' : ''} aria-label="เลือกแถว ${esc(r.asset_code || '')}" /></td><td class="be-asset"><b>${esc(r.asset_code || '—')}</b><small>${esc(r.name || '')}</small></td>${photoCell(id)}<td class="cp-state">${state}</td>${fields.map(f => cell(id, f)).join('')}</tr>`;
     }).join('');
-    return `<div class="cp-table-wrap"><table class="cp-table be-table"><thead><tr><th class="cp-num">#</th><th class="be-pick"><input type="checkbox" data-be-pick-all ${ids.every(id => picked.has(id)) ? 'checked' : ''} aria-label="เลือกทุกแถวที่แสดง" /></th><th>ครุภัณฑ์</th>${photos ? `<th>ภาพ ${ic('camera', 11)}</th>` : ''}<th>ผลการแก้ไข</th>${fields.map(f => `<th>${esc(f.label)} ${ic('pencil', 11)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+    return `<div class="cp-table-wrap"><table class="cp-table be-table"><thead><tr><th class="cp-num">#</th><th class="be-pick"><input type="checkbox" data-be-pick-all ${ids.every(id => picked.has(id)) ? 'checked' : ''} aria-label="เลือกทุกแถวที่แสดง" /></th><th class="be-asset">เลขครุภัณฑ์</th>${photos ? `<th>ภาพ ${ic('camera', 11)}</th>` : ''}<th>ผลการแก้ไข</th>${fields.map(f => `<th>${esc(f.label)} ${ic('pencil', 11)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
   }
   const tab = (key, label, count, tone = '') => `<button type="button" class="cp-tab ${tone} ${filter === key ? 'active' : ''}" data-cp-filter="${key}"><span>${label}</span><b>${count}</b></button>`;
   function bodyHtml() {
@@ -135,7 +135,8 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
       bodyEl.innerHTML = bodyHtml(); footEl.innerHTML = footHtml();
       if (searching !== null) { const box = bodyEl.querySelector('[data-be-search]'); box.focus(); box.setSelectionRange(searching, searching); }
       const next = bodyEl.querySelector('.cp-table-wrap'); if (next && scroll) [next.scrollTop, next.scrollLeft] = scroll;
-      const numHead = bodyEl.querySelector('.be-table th.cp-num'); if (numHead) bodyEl.querySelector('.be-table').style.setProperty('--be-num-w', `${numHead.offsetWidth}px`);
+      const numHead = bodyEl.querySelector('.be-table th.cp-num'), pickHead = bodyEl.querySelector('.be-table th.be-pick');
+      if (numHead) { const t = bodyEl.querySelector('.be-table'); t.style.setProperty('--be-num-w', `${numHead.offsetWidth}px`); t.style.setProperty('--be-code-left', `${numHead.offsetWidth + (pickHead?.offsetWidth || 0)}px`); }
       createIcons({ icons });
     };
     const result = () => ({
