@@ -151,14 +151,37 @@ const RD_TITLE = 'ตัวชี้วัดคุณภาพครุภั�
 // Each axis is a % of that fiscal year's assets meeting one indicator (user picked option A).
 const RD_AXES = ['พร้อมใช้งาน', 'ไม่ต้องซ่อม', 'อายุไม่เกิน 5 ปี', 'มีภาพประกอบ', 'มีผู้รับผิดชอบ', 'มีหมายเลข S/N'];
 function radarPanel(radar, esc) {
-  if (!radar || !radar.allYears.length) return `<section class="rd-wrap">${panel(RD_TITLE, '<div class="dv-empty">ยังไม่มีวันที่จัดซื้อสำหรับสรุป</div>')}</section>`;
+  if (!radar || !radar.allYears.length) return panel(RD_TITLE, '<div class="dv-empty">ยังไม่มีวันที่จัดซื้อสำหรับสรุป</div>', 'rd-panel');
   const { rows, years } = radar;
   const chips = `<div class="rd-years"><span>เลือกปีงบประมาณ (สูงสุด 5 ปี):</span>${radar.allYears.map(y => `<button type="button" class="rd-year ${years.includes(y) ? 'on' : ''}" data-rd-year="${y}">${y}</button>`).join('')}</div>`;
   const nowFY = (() => { const d = new Date(); return d.getFullYear() + 543 + (d.getMonth() >= 9 ? 1 : 0); })();
   const tests = [r => ['กำลังใช้งาน', 'พร้อมใช้งาน / สำรอง'].includes(r.usage), r => r.usage !== 'ซ่อมบำรุง', r => nowFY - r.year < 5, r => r.img, r => r.owner, r => r.sn];
   const series = years.map(y => { const list = rows.filter(r => r.year === y); return { name: `ปีงบ ${y}`, color: RD_COLORS[radar.allYears.indexOf(y) % RD_COLORS.length], total: list.length, values: tests.map(t => (list.length ? 100 * list.filter(t).length / list.length : 0)) }; });
   const body = rows.some(r => years.includes(r.year)) ? radarSvg(RD_AXES, series, esc, { pct: true }) : '<div class="dv-empty">ไม่มีครุภัณฑ์ในปีงบประมาณที่เลือก</div>';
-  return `<section class="rd-wrap">${panel(RD_TITLE, chips + body, 'rd-panel')}</section>`;
+  return panel(RD_TITLE, chips + body, 'rd-panel');
+}
+
+// ---- Asset age bands (pairs with the spider chart) ----
+const AGE_TITLE = 'อายุการใช้งานครุภัณฑ์';
+const AGE_ICONS = ['sparkles', 'shield-check', 'hourglass', 'triangle-alert'];
+function agePanel(ages, esc, icon) {
+  if (!ages || !ages.total) return panel(AGE_TITLE, '<div class="dv-empty">ยังไม่มีวันที่จัดซื้อสำหรับคำนวณอายุ</div>', 'ag-panel');
+  const { bands, known, avg, unknown } = ages;
+  const pct = n => (known ? Math.round(100 * n / known) : 0);
+  const num = n => `<bdi data-num="${n}">${n.toLocaleString('th-TH')}</bdi>`;
+  const avgTxt = known ? avg.toLocaleString('th-TH', { maximumFractionDigits: 1 }) : '-';
+  const foot = `<div class="ag-foot">${unknown ? `ไม่มีวันที่จัดซื้อ ${num(unknown)} รายการ (ไม่นับรวม) · ` : ''}คำนวณจากวันที่ตรวจรับ/จัดซื้อ</div>`;
+  // Gauge: 0-10+ years, needle at the average age (user picked this design).
+  const cx = 160, cy = 150, R = 118, maxY = 10;
+  const pa = y => Math.PI * (1 - Math.min(y, maxY) / maxY);
+  const pt = (y, r) => [(cx + Math.cos(pa(y)) * r).toFixed(1), (cy - Math.sin(pa(y)) * r).toFixed(1)];
+  const lims = [0, 3, 5, 7, maxY];
+  const arcs = bands.map((b, i) => { const [x1, y1] = pt(lims[i], R), [x2, y2] = pt(lims[i + 1], R); return `<path class="ag-g-arc" style="--c:${b.color}" d="M${x1},${y1} A${R},${R} 0 0 1 ${x2},${y2}"/>`; }).join('');
+  const ticks = lims.map(y => { const [x, yy] = pt(y, R + 26); return `<text class="ag-g-tick" x="${x}" y="${yy}" text-anchor="middle">${y === maxY ? '10+' : y}</text>`; }).join('');
+  const [nx, ny] = pt(known ? avg : 0, R - 30);
+  const body = `<div class="ag-e"><div class="ag-gauge"><svg viewBox="0 0 320 180">${arcs}${ticks}<line class="ag-g-needle" x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}"/><circle class="ag-g-hub" cx="${cx}" cy="${cy}" r="9"/></svg><div class="ag-g-c"><strong>${avgTxt}</strong><small>ปี · อายุเฉลี่ย</small></div></div>
+    <div class="ag-tiles">${bands.map((b, i) => `<div class="ag-tile" style="--c:${b.color}"><span class="ag-tile-ic">${icon(AGE_ICONS[i], 16)}</span><div><small>${esc(b.name)}</small><b>${num(b.count)}</b><em>${pct(b.count)}%</em></div></div>`).join('')}</div></div>`;
+  return panel(AGE_TITLE, body + foot, 'ag-panel');
 }
 
 function panel(title, body, extraClass = '', badge = '') {
@@ -190,7 +213,7 @@ export function renderDashboard(ctx) {
   const shownBuildings = sortedBuildings.length > 8 ? [...sortedBuildings.slice(0, 7), { name: 'อาคารอื่น ๆ', count: sortedBuildings.slice(7).reduce((a, b) => a + b.count, 0) }] : sortedBuildings;
   const buildingColumns = shownBuildings.map(b => ({ label: esc(b.name), count: b.count, pick: b.name === 'อาคารอื่น ๆ' ? '' : 'bld', key: esc(b.name) }));
   const grid = `<section class="dva-grid dva-grid-2">${panel('จำแนกตามหมวดหมู่', pieChart(categories, total, esc))}${panel('จำแนกตามสถานะการใช้งาน', rankedBars(usage, esc, icon))}${panel('ครุภัณฑ์จำแนกตามอาคาร', yearColumns(buildingColumns, 'ยังไม่มีข้อมูลอาคาร · เพิ่มอาคารในตั้งค่าระบบ'), 'dva-status-cols')}${panel('จำนวนครุภัณฑ์แยกรายปีงบประมาณ (5 ปีย้อนหลัง)', yearLineChart(ctx.fiscalYears))}</section>`;
-  return `<div class="dv dv-a">${categoryCards(ctx.categoryCounts || {}, total, esc, icon)}${grid}${radarPanel(ctx.radar, esc)}${ctx.assetPanel}</div>`;
+  return `<div class="dv dv-a">${categoryCards(ctx.categoryCounts || {}, total, esc, icon)}${grid}<section class="rd-wrap rd-pair">${radarPanel(ctx.radar, esc)}${agePanel(ctx.ages, esc, icon)}</section>${ctx.assetPanel}</div>`;
 }
 
 export function yearPicker(years, current, esc, opts = {}) {

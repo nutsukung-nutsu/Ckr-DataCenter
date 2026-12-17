@@ -245,3 +245,30 @@
 .rd-card-f{font-size:12.5px;color:#5c7377}
 .rd-card-f b{color:#1f3b40}
 @media (max-width:900px){.rd2{grid-template-columns:1fr}.rd-side{flex-direction:row;flex-wrap:wrap}.rd-card{flex:1 1 180px}}
+
+/* spider + age pair */
+.rd-pair{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.rd-pair>.dv-panel{margin:0;height:100%}
+.rd-pair .rd2{grid-template-columns:1fr}
+.rd-pair .rd-side{flex-direction:row;flex-wrap:wrap}
+.rd-pair .rd-card{flex:1 1 150px}
+@media (max-width:1100px){.rd-pair{grid-template-columns:1fr}}
+.ag-panel .dv-panel-body{display:flex;flex-direction:column;height:100%}
+.ag-foot{margin-top:auto;padding-top:12px;font-size:12.5px;color:#7d979b;text-align:right}
+/* E gauge */
+.ag-e{display:flex;flex-direction:column;align-items:center;gap:18px;flex:1;justify-content:center}
+.ag-gauge{position:relative;width:min(360px,100%)}
+.ag-gauge svg{width:100%;display:block;overflow:visible}
+.ag-g-arc{fill:none;stroke:var(--c);stroke-width:26}
+.ag-g-tick{font:700 12px 'Sarabun',sans-serif;fill:#7d979b}
+.ag-g-needle{stroke:#1f3b40;stroke-width:5;stroke-linecap:round}
+.ag-g-hub{fill:#1f3b40;stroke:#fff;stroke-width:3}
+.ag-g-c{position:absolute;left:0;right:0;bottom:-6px;text-align:center;transform:translateY(100%)}
+.ag-g-c strong{font-size:34px;color:#0b5d6b;line-height:1;display:block}
+.ag-g-c small{color:#5c7377;font-size:12.5px}
+.ag-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:52px}
+.ag-tile{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#fff;border:1px solid #e3eef0;box-shadow:0 4px 12px rgba(11,93,107,.06)}
+.ag-tile-ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 14%,#fff);flex:none}
+.ag-tile small{display:block;color:#5c7377;font-size:12.5px;font-weight:600}
+.ag-tile b{font-size:20px;color:var(--c)}
+.ag-tile em{font-style:normal;font-size:12px;color:#7d979b;margin-left:6px}
