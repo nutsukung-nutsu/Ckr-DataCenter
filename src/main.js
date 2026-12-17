@@ -12,7 +12,6 @@ import './login.css';
 import './asset-form.css';
 import './asset-table.css';
 import './settings-categories.css';
-import './nav-categories.css';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -567,36 +566,15 @@ async function handleLogin(event) {
   await initializeSession(data.session);
 }
 
-// Registry dropdown: one row per category (duplicates like "อื่น ๆ..." merged), "อื่น ๆ" always last.
-const NAV_STYLE = (() => { const v = new URLSearchParams(location.search).get('nav'); return ['a', 'b', 'c', 'd', 'e', 'f'].includes(v) ? v : 'd'; })();
-const NAV_FALLBACK_COLORS = ['#1595a2', '#2b8fd6', '#5a62c8', '#7c6ee6', '#d0567f', '#e5a23a', '#e8743b', '#2fb37a'];
+// Registry dropdown: one row per category (duplicates like "อื่น ๆ..." merged, counted together), "อื่น ๆ" always last.
 function navCategoryList() {
   const groups = new Map();
   assetCategories.forEach(category => { const key = catKey(category); if (key && !groups.has(key)) groups.set(key, category); });
   const counts = new Map();
   assets.forEach(asset => { const key = catKey(asset.category); counts.set(key, (counts.get(key) || 0) + 1); });
   const keys = [...groups.keys()].sort((a, b) => Number(isOtherOption(a)) - Number(isOtherOption(b)));
-  const max = Math.max(1, ...keys.map(key => counts.get(key) || 0));
   const activeKey = view === 'assets' && categoryFilter !== 'ทั้งหมด' ? catKey(categoryFilter) : '';
-  const rows = keys.map((key, i) => {
-    const other = isOtherOption(key);
-    const hit = CATEGORY_CARDS.find(([name]) => name === (other ? 'อื่น ๆ' : key));
-    const color = hit ? hit[2] : NAV_FALLBACK_COLORS[i % NAV_FALLBACK_COLORS.length];
-    const ic = hit ? hit[1] : (/คอมพิวเตอร์|โน้ตบุ๊ก/.test(key) ? 'laptop' : 'package');
-    const n = counts.get(key) || 0;
-    const label = other ? 'ครุภัณฑ์อื่น ๆ' : `ครุภัณฑ์${key}`;
-    const html = `<button data-category="${escapeHtml(groups.get(key))}" data-find="${escapeHtml(label)}" class="nav-subitem nvc-item ${n ? '' : 'is-empty'} ${activeKey === key ? 'active' : ''}" style="--c:${color};--w:${Math.round(n / max * 100)}%"><b class="nvc-ic">${icon(ic, 15)}</b><span>${escapeHtml(label)}</span><small>${n.toLocaleString('th-TH')}</small><em class="nvc-bar" aria-hidden="true"></em></button>`;
-    return { html, n, other, active: activeKey === key };
-  });
-  const sep = '<i class="nvc-sep" aria-hidden="true"></i>';
-  if (NAV_STYLE === 'f') {
-    const main = rows.filter(r => !r.other && r.n);
-    const empty = rows.filter(r => !r.other && !r.n);
-    const others = rows.filter(r => r.other);
-    return `<div class="nav-sublist nvc nvc-f" aria-label="แยกตามหมวดหมู่"><label class="nvc-find">${icon('search', 15)}<input type="search" placeholder="ค้นหาหมวดหมู่…" aria-label="ค้นหาหมวดหมู่ครุภัณฑ์" /></label>${main.map(r => r.html).join('')}${empty.length ? `<details class="nvc-empty" ${empty.some(r => r.active) ? 'open' : ''}><summary>${icon('chevron-right', 14)}<span>หมวดที่ยังไม่มีรายการ</span><small>${empty.length}</small></summary>${empty.map(r => r.html).join('')}</details>` : ''}${others.length ? sep + others.map(r => r.html).join('') : ''}<p class="nvc-none">ไม่พบหมวดหมู่ที่ค้นหา</p></div>`;
-  }
-  const list = rows.map(r => (r.other && rows.length > 1 ? sep : '') + r.html).join('');
-  return `<div class="nav-sublist nvc nvc-${NAV_STYLE}" aria-label="แยกตามหมวดหมู่">${list}</div>`;
+  return `<div class="nav-sublist" aria-label="แยกตามหมวดหมู่">${keys.map(key => `<button data-category="${escapeHtml(groups.get(key))}" class="nav-subitem nav-dash ${activeKey === key ? 'active' : ''}"><span>${escapeHtml(isOtherOption(key) ? 'ครุภัณฑ์อื่น ๆ' : `ครุภัณฑ์${key}`)}</span><small>${counts.get(key) || 0}</small></button>`).join('')}</div>`;
 }
 
 function navDropdown(key, label, active, panelHtml) {
@@ -613,7 +591,6 @@ function renderApp() {
   const goToView = (nextView, label) => { animateMenuChange = view !== nextView; view = nextView; activeNav = label; if (view === 'assets' || view === 'dashboard') categoryFilter = 'ทั้งหมด'; openDropdown = ''; mobileMenuOpen = false; renderApp(); };
   document.querySelectorAll('.nav-item[data-view]').forEach(button => { button.title = button.querySelector('span')?.textContent || ''; button.addEventListener('click', () => goToView(button.dataset.view, button.querySelector('span').textContent)); });
   document.querySelectorAll('.nav-dropdown > .nav-parent').forEach(button => button.addEventListener('click', event => { event.stopPropagation(); const key = button.dataset.dropdown; const willOpen = openDropdown !== key; closeDropdowns(); if (!willOpen) return; openDropdown = key; button.parentElement.classList.add('open'); button.setAttribute('aria-expanded', 'true'); }));
-  document.querySelector('.nvc-find input')?.addEventListener('input', event => { const q = event.target.value.trim(); const list = event.target.closest('.nvc'); let shown = 0; list.querySelectorAll('.nvc-item').forEach(item => { const hit = !q || item.dataset.find.includes(q); item.hidden = !hit; if (hit) shown++; }); list.classList.toggle('is-searching', !!q); const fold = list.querySelector('.nvc-empty'); if (fold && q) fold.open = true; list.classList.toggle('no-hit', !shown); });
   document.querySelectorAll('.nav-subitem').forEach(button => button.addEventListener('click', () => { if (button.dataset.view) { goToView(button.dataset.view, button.querySelector('span').textContent); return; } if (button.dataset.module) { animateMenuChange = view !== button.dataset.module; view = button.dataset.module; categoryFilter = 'ทั้งหมด'; activeNav = button.dataset.label; } else { animateMenuChange = view !== 'assets' || categoryFilter !== button.dataset.category; view = 'assets'; categoryFilter = button.dataset.category; activeNav = categoryFilter === 'ทั้งหมด' ? 'ทะเบียนครุภัณฑ์' : 'ทะเบียนครุภัณฑ์ · ครุภัณฑ์' + categoryFilter; } openDropdown = ''; mobileMenuOpen = false; renderApp(); }));
   document.querySelector('#logout-button').addEventListener('click', signOut);
   document.querySelector('#profile-button').addEventListener('click', () => { animateMenuChange = view !== 'profile'; view = 'profile'; activeNav = 'ข้อมูลของฉัน'; openDropdown = ''; mobileMenuOpen = false; renderApp(); });
