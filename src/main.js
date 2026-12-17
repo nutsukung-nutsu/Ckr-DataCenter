@@ -338,23 +338,39 @@ async function deleteSystemOption(id) {
   systemOptions = systemOptions.filter(item => String(item.id) !== String(id));
   saveDemoSystemOptions(); applySystemOptions(); renderApp(); toast('ลบรายการตั้งค่าแล้ว');
 }
-async function editSystemOption(id, rawValue, rawAssigneeType) {
+// Renaming a settings value also renames it on every asset that uses it, so old records stay in sync.
+const assetColumnByOptionType = { assignees: 'assignee', departments: 'department', locations: 'location', buildings: 'building', floors: 'floor', asset_types: 'asset_type', asset_categories: 'category' };
+async function renameOnAssets(type, previousValue, value) {
+  const column = assetColumnByOptionType[type];
+  if (!column || previousValue === value) return;
+  const matches = type === 'asset_categories' ? [...new Set([previousValue, normalizeAssetCategory(previousValue), `ครุภัณฑ์${normalizeAssetCategory(previousValue)}`])] : [previousValue];
+  const next = type === 'asset_categories' ? normalizeAssetCategory(value) : value;
+  if (supabase && session?.user) {
+    const { error } = await supabase.from('it_assets').update({ [column]: next }).in(column, matches);
+    if (error) toast(`เปลี่ยนชื่อในรายการครุภัณฑ์ไม่ครบ: ${error.message}`, true);
+  }
+  assets = assets.map(asset => matches.includes(asset[column]) ? { ...asset, [column]: next } : asset);
+  saveDemoAssets();
+}
+async function editSystemOption(id, rawValue, rawAssigneeType, { keepCurrentView = false } = {}) {
   const option = systemOptions.find(item => String(item.id) === String(id));
   const value = String(rawValue || '').trim().replace(/\s+/g, ' ');
   const assigneeType = option?.option_type === 'assignees' ? String(rawAssigneeType || '').trim().replace(/\s+/g, ' ').slice(0, 100) : option?.assignee_type;
   if (!option || !canManageSettings()) return;
   if (!value || value.length > 100) return toast('กรอกชื่อรายการไม่เกิน 100 ตัวอักษร', true);
-  if (systemOptions.some(item => item.id !== option.id && item.option_type === option.option_type && item.value.toLocaleLowerCase() === value.toLocaleLowerCase())) return toast('มีรายการชื่อนี้อยู่แล้ว', true);
+  if (systemOptions.some(item => item.id !== option.id && item.option_type === option.option_type && item.value.toLocaleLowerCase() === value.toLocaleLowerCase())) { toast('มีรายการชื่อนี้อยู่แล้ว', true); return false; }
   if (supabase && session?.user) {
     const { error } = await supabase.from('system_options').update({ value, ...(option.option_type === 'assignees' ? { assignee_type: assigneeType || null } : {}) }).eq('id', id);
-    if (error) return toast(`แก้ไขรายการไม่ได้: ${error.message}`, true);
+    if (error) { toast(`แก้ไขรายการไม่ได้: ${error.message}`, true); return false; }
   }
   const previousValue = option.value;
+  await renameOnAssets(option.option_type, previousValue, value);
   if (option.option_type === 'asset_statuses') {
     assets = assets.map(asset => asset.status === previousValue ? { ...asset, status: value } : asset);
     saveDemoAssets();
   }
-  option.value = value; if (option.option_type === 'assignees') option.assignee_type = assigneeType || null; saveDemoSystemOptions(); applySystemOptions(); renderApp(); toast('แก้ไขรายการตั้งค่าแล้ว');
+  option.value = value; if (option.option_type === 'assignees') option.assignee_type = assigneeType || null; saveDemoSystemOptions(); applySystemOptions(); if (!keepCurrentView) renderApp(); toast('แก้ไขชื่อแล้ว · ครุภัณฑ์ที่ใช้ชื่อเดิมถูกเปลี่ยนตามด้วย');
+  return true;
 }
 // Drag to reorder: grab the grip, or press and hold a row (~0.35 s), then drag up/down. Order is saved to system_options.sort_order.
 function enableReorder(list) {
@@ -884,13 +900,22 @@ function openAssetModal(existing = null) {
     '</div><div class="modal-actions af-foot"><button type="button" class="button secondary" id="cancel-modal">ยกเลิก</button><button type="submit" class="button primary" id="save-asset">' + (editing ? 'บันทึกการแก้ไข' : 'บันทึกครุภัณฑ์') + '</button></div></form></section>';
   document.body.append(modal); renderIcons();
   const form = modal.querySelector('#asset-form'), imageInput = modal.querySelector('#asset-image'), cameraInput = modal.querySelector('#asset-camera');
+  const editableOptionType = wrapper => wrapper.dataset.searchableSelect === 'assignee' ? 'assignees' : wrapper.dataset.optionType;
+  const optionRecord = (wrapper, value) => {
+    const type = editableOptionType(wrapper); if (!type) return null;
+    const same = option => option.option_type === type && option.is_active !== false && (type === 'asset_categories' ? normalizeAssetCategory(option.value) === value : option.value === value);
+    if (type === 'assignees') { const department = systemOptions.find(option => option.option_type === 'departments' && option.value === form.elements.department.value); return systemOptions.find(option => same(option) && department && String(option.department_id || '') === String(department.id)) || systemOptions.find(same) || null; }
+    if (type === 'asset_types') { const parent = categoryOption(form.elements.category.value); return systemOptions.find(option => same(option) && parent && String(option.department_id || '') === String(parent.id)) || systemOptions.find(same) || null; }
+    return systemOptions.find(same) || null;
+  };
   const drawSearchResults = wrapper => {
     const select = wrapper.querySelector('select'), trigger = wrapper.querySelector('.searchable-select-trigger'), menu = wrapper.querySelector('.searchable-select-menu'), search = wrapper.querySelector('.searchable-select-search'), optionsBox = wrapper.querySelector('.searchable-select-options');
     const queryText = search.value.trim(), query = queryText.toLocaleLowerCase();
     const options = Array.from(select.options).slice(1).filter(option => option.textContent.toLocaleLowerCase().includes(query));
     const optionType = wrapper.dataset.optionType;
     const addButton = queryText && optionType && canManageSettings() && !options.length ? '<button type="button" class="searchable-select-add" data-add-search-option>เพิ่ม “' + escapeHtml(queryText) + '” ลงระบบ</button>' : '';
-    optionsBox.innerHTML = (options.map(option => '<button type="button" role="option" aria-selected="' + (option.value === select.value) + '" data-value="' + escapeHtml(option.value) + '">' + escapeHtml(option.textContent) + '</button>').join('') || '<span class="searchable-select-empty">ไม่พบรายการ</span>') + addButton;
+    const editable = canManageSettings() && editableOptionType(wrapper);
+    optionsBox.innerHTML = (options.map(option => { const pick = '<button type="button" role="option" aria-selected="' + (option.value === select.value) + '" data-value="' + escapeHtml(option.value) + '">' + escapeHtml(option.textContent) + '</button>'; return editable && optionRecord(wrapper, option.value) ? '<div class="ss-row">' + pick + '<button type="button" class="ss-edit" data-edit-value="' + escapeHtml(option.value) + '" title="แก้ไขชื่อ" aria-label="แก้ไขชื่อ ' + escapeHtml(option.textContent) + '">' + icon('pencil', 13) + '</button></div>' : pick; }).join('') || '<span class="searchable-select-empty">ไม่พบรายการ</span>') + addButton;
   };
   const refreshSearchableSelect = (wrapper, resetSearch = true) => {
     const select = wrapper.querySelector('select'), trigger = wrapper.querySelector('.searchable-select-trigger'), search = wrapper.querySelector('.searchable-select-search');
@@ -907,6 +932,31 @@ function openAssetModal(existing = null) {
     trigger.addEventListener('click', () => { modal.querySelectorAll('.searchable-select-menu').forEach(other => { if (other !== menu) { other.hidden = true; other.parentElement.querySelector('.searchable-select-trigger').setAttribute('aria-expanded', 'false'); } }); menu.hidden = !menu.hidden; trigger.setAttribute('aria-expanded', String(!menu.hidden)); if (!menu.hidden) { refreshSearchableSelect(wrapper); search.focus(); } });
     search.addEventListener('input', () => drawSearchResults(wrapper));
     optionsBox.addEventListener('click', async event => {
+      const editButton = event.target.closest('[data-edit-value]');
+      if (editButton) {
+        event.stopPropagation(); // the row is re-rendered, so the modal's outside-click check must not see this click
+        const oldValue = editButton.dataset.editValue, record = optionRecord(wrapper, oldValue), row = editButton.closest('.ss-row');
+        if (!record || !row) return;
+        row.innerHTML = '<div class="ss-edit-form"><input type="text" maxlength="100" value="' + escapeHtml(oldValue) + '" aria-label="ชื่อใหม่" /><button type="button" class="ss-save" title="บันทึก" aria-label="บันทึก">' + icon('check', 14) + '</button><button type="button" class="ss-cancel" title="ยกเลิก" aria-label="ยกเลิก">' + icon('x', 14) + '</button></div>';
+        renderIcons();
+        const input = row.querySelector('input'); input.focus(); input.select();
+        const save = async () => {
+          const next = input.value.trim().replace(/\s+/g, ' ');
+          if (!next || next === oldValue) { drawSearchResults(wrapper); return; }
+          const display = record.option_type === 'asset_categories' ? normalizeAssetCategory(next) : next;
+          const storeValue = record.option_type === 'asset_categories' && /^ครุภัณฑ์/.test(record.value) ? `ครุภัณฑ์${display}` : next;
+          if (!await editSystemOption(record.id, storeValue, record.assignee_type, { keepCurrentView: true })) { input.focus(); return; }
+          const option = [...select.options].find(item => item.value === oldValue);
+          if (option) { option.value = display; option.textContent = display; }
+          if (select.value === oldValue || (option && option.selected)) select.value = display;
+          refreshSearchableSelect(wrapper, false);
+        };
+        row.querySelector('.ss-save').addEventListener('click', event => { event.stopPropagation(); save(); });
+        row.querySelector('.ss-cancel').addEventListener('click', event => { event.stopPropagation(); drawSearchResults(wrapper); });
+        input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); save(); } else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); drawSearchResults(wrapper); } });
+        return;
+      }
+      if (event.target.closest('.ss-edit-form')) { event.stopPropagation(); return; }
       const addButton = event.target.closest('[data-add-search-option]');
       if (addButton) {
         const optionType = wrapper.dataset.optionType, query = search.value.trim();
