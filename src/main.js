@@ -94,6 +94,9 @@ function withoutPrinterColumns(record) {
   return extra ? { ...rest, notes: [rest.notes, extra].filter(Boolean).join(' · ') } : rest;
 }
 function assetTypeOptions() { return catalogs.asset_types?.length ? catalogs.asset_types : defaultCatalogs.asset_types; }
+// Asset types sit under an asset category: system_options.department_id holds the parent category option's id (same self-reference that assignees use for departments).
+function categoryOption(name) { const key = normalizeAssetCategory(name); return key ? systemOptions.find(option => option.option_type === 'asset_categories' && normalizeAssetCategory(option.value) === key) : null; }
+function categoryAssetTypes(name) { const parent = categoryOption(name); return parent ? systemOptions.filter(option => option.option_type === 'asset_types' && option.is_active !== false && String(option.department_id || '') === String(parent.id)).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).map(option => option.value) : []; }
 function normalizeAssetCategory(value) { return String(value || '').trim().replace(/^ครุภัณฑ์\s*/, '').trim(); }
 function applySystemOptions() {
   catalogs = deriveCatalogs(systemOptions); assetCategories = [...new Set(catalogs.asset_categories.map(normalizeAssetCategory).filter(Boolean))];
@@ -142,10 +145,11 @@ async function addSystemOption(type, rawValue, departmentId = null, assigneeType
     return existing;
   }
   if (existing) {
-    if (supabase && session?.user) { const { error } = await supabase.from('system_options').update({ is_active: true }).eq('id', existing.id); if (error) return toast(`เปิดใช้รายการไม่ได้: ${error.message}`, true); }
-    existing.is_active = true;
+    const moveParent = type === 'asset_types' && departmentId ? { department_id: departmentId } : {};
+    if (supabase && session?.user) { const { error } = await supabase.from('system_options').update({ is_active: true, ...moveParent }).eq('id', existing.id); if (error) return toast(`เปิดใช้รายการไม่ได้: ${error.message}`, true); }
+    existing.is_active = true; Object.assign(existing, moveParent);
   } else {
-    const record = { option_type: type, value, is_active: true, sort_order: Math.max(-1, ...systemOptions.filter(option => option.option_type === type).map(option => Number(option.sort_order) || 0)) + 1, ...(type === 'assignees' ? { ...(departmentId ? { department_id: departmentId } : {}), ...(assigneeType ? { assignee_type: assigneeType } : {}) } : {}) };
+    const record = { option_type: type, value, is_active: true, sort_order: Math.max(-1, ...systemOptions.filter(option => option.option_type === type).map(option => Number(option.sort_order) || 0)) + 1, ...(type === 'assignees' ? { ...(departmentId ? { department_id: departmentId } : {}), ...(assigneeType ? { assignee_type: assigneeType } : {}) } : {}), ...(type === 'asset_types' && departmentId ? { department_id: departmentId } : {}) };
     if (supabase && session?.user) {
       const { data, error } = await supabase.from('system_options').upsert({ ...record, created_by: session.user.id }, { onConflict: 'option_type,value' }).select().single();
       if (error) {
@@ -337,11 +341,20 @@ async function editSystemOption(id, rawValue, rawAssigneeType) {
   }
   option.value = value; if (option.option_type === 'assignees') option.assignee_type = assigneeType || null; saveDemoSystemOptions(); applySystemOptions(); renderApp(); toast('แก้ไขรายการตั้งค่าแล้ว');
 }
+async function moveAssetType(id, categoryId) {
+  const option = systemOptions.find(item => String(item.id) === String(id));
+  if (!option || !canManageSettings()) return;
+  if (supabase && session?.user) {
+    const { error } = await supabase.from('system_options').update({ department_id: categoryId }).eq('id', id);
+    if (error) return toast(`ย้ายประเภทอุปกรณ์ไม่ได้: ${error.message}`, true);
+  }
+  option.department_id = categoryId; saveDemoSystemOptions(); applySystemOptions(); renderApp(); toast('ย้ายประเภทอุปกรณ์เข้าหมวดแล้ว');
+}
 async function renderSettings(content) {
   const canEdit = canManageSettings();
 
   const tabGroups = {
-    assets: { label: 'ครุภัณฑ์', icon: 'boxes', description: 'หมวดหมู่ ประเภทอุปกรณ์ และสถานะที่ใช้ในทะเบียนครุภัณฑ์', types: ['asset_categories', 'asset_types', 'asset_statuses'] },
+    assets: { label: 'ครุภัณฑ์', icon: 'boxes', description: 'หมวดหมู่ (พร้อมประเภทอุปกรณ์ในแต่ละหมวด) และสถานะที่ใช้ในทะเบียนครุภัณฑ์', types: ['asset_categories', 'asset_statuses'] },
     places: { label: 'สถานที่และหน่วยงาน', icon: 'map-pin', description: 'กำหนดผู้รับผิดชอบภายในหน่วยงาน พร้อมสถานที่ อาคาร และชั้น', types: ['departments', 'locations', 'buildings', 'floors'] },
     materials: { label: 'คลังวัสดุ', icon: 'warehouse', description: 'หมวดวัสดุ ประเภทหมึก และหน่วยนับ', types: ['material_categories', 'ink_types', 'material_units'] }
   };
@@ -350,6 +363,18 @@ async function renderSettings(content) {
     const [, title, description] = catalogGroups.find(group => group[0] === type);
     const options = systemOptions.filter(option => option.option_type === type);
     const optionRow = option => `<div class="catalog-option ${option.is_active === false ? 'inactive' : ''}" data-catalog-row="${escapeHtml(option.id)}"><span class="catalog-option-value">${escapeHtml(option.value)}${type === 'assignees' && option.assignee_type ? `<small class="assignee-type-tag">${escapeHtml(option.assignee_type)}</small>` : ''}</span>${canEdit ? `<div class="catalog-option-actions"><button type="button" class="catalog-edit" data-option-id="${escapeHtml(option.id)}">แก้ไข</button><button type="button" class="catalog-delete" data-option-id="${escapeHtml(option.id)}" aria-label="ลบ ${escapeHtml(option.value)}">ลบ</button></div>` : ''}</div>`;
+    if (type === 'asset_categories') {
+      const typeOptions = systemOptions.filter(option => option.option_type === 'asset_types');
+      const typeRow = item => `<div class="catalog-option ${item.is_active === false ? 'inactive' : ''}" data-catalog-row="${escapeHtml(item.id)}"><span class="catalog-option-value">${escapeHtml(item.value)}${isPrinterType(item.value) ? '<small class="assignee-type-tag">กรอกหมึก/ดรัม</small>' : ''}</span>${canEdit ? `<div class="catalog-option-actions"><button type="button" class="catalog-edit" data-option-id="${escapeHtml(item.id)}">แก้ไข</button><button type="button" class="catalog-delete" data-option-id="${escapeHtml(item.id)}" aria-label="ลบ ${escapeHtml(item.value)}">ลบ</button></div>` : ''}</div>`;
+      const categoriesHtml = options.map(category => {
+        const types = typeOptions.filter(option => String(option.department_id || '') === String(category.id));
+        return `<div class="department-inline-card">${optionRow(category)}<details class="department-assignee-group"><summary><span>จัดการ/เพิ่มประเภทอุปกรณ์</span><small>${types.filter(item => item.is_active !== false).length} ประเภท</small></summary>${canEdit ? `<form class="department-assignee-form category-type-form" data-category-id="${escapeHtml(category.id)}"><input name="value" maxlength="100" placeholder="ชื่อประเภทอุปกรณ์ เช่น เครื่องพิมพ์เลเซอร์" aria-label="ประเภทอุปกรณ์ใน ${escapeHtml(category.value)}" required/><button type="submit" class="button primary">เพิ่ม</button></form>` : ''}<div class="catalog-option-list">${types.map(typeRow).join('') || '<span class="catalog-empty">ยังไม่มีประเภทอุปกรณ์ในหมวดนี้</span>'}</div></details></div>`;
+      }).join('');
+      const orphans = typeOptions.filter(option => !options.some(category => String(category.id) === String(option.department_id || '')));
+      const moveSelect = item => canEdit ? `<select class="type-move" data-option-id="${escapeHtml(item.id)}" aria-label="ย้าย ${escapeHtml(item.value)} ไปหมวดหมู่"><option value="">ย้ายไปหมวด…</option>${options.filter(category => category.is_active !== false).map(category => `<option value="${escapeHtml(category.id)}">${escapeHtml(normalizeAssetCategory(category.value))}</option>`).join('')}</select>` : '';
+      const orphanHtml = orphans.length ? `<details class="department-assignee-group type-orphans" open><summary><span>ประเภทอุปกรณ์ที่ยังไม่อยู่ในหมวดใด</span><small>${orphans.length} ประเภท</small></summary><p class="type-orphans-hint">เลือกหมวดเพื่อย้ายเข้าไป หรือกดลบถ้าไม่ใช้แล้ว</p><div class="catalog-option-list">${orphans.map(item => typeRow(item).replace('<div class="catalog-option-actions">', `<div class="catalog-option-actions">${moveSelect(item)}`)).join('')}</div></details>` : '';
+      return `<article class="panel catalog-card"><div class="catalog-card-heading"><div><h3>${title}</h3><p>เพิ่มประเภทอุปกรณ์ได้ใต้แต่ละหมวดหมู่ · ประเภทที่มีคำว่า “เครื่องพิมพ์” จะให้กรอกหมึกและดรัม</p></div><span class="catalog-count">${options.filter(option => option.is_active !== false).length} หมวด</span></div>${canEdit ? `<form class="catalog-add-form" data-option-type="${type}"><input name="value" maxlength="100" placeholder="เพิ่ม${title}" aria-label="เพิ่ม${title}" /><button type="submit" class="button primary">เพิ่ม</button></form>` : ''}${orphanHtml}<div class="department-inline-list">${categoriesHtml || '<span class="catalog-empty">ยังไม่มีหมวดหมู่ · เพิ่มหมวดหมู่ด้านบน</span>'}</div></article>`;
+    }
     if (type === 'departments') {
       const assigneeOptions = systemOptions.filter(option => option.option_type === 'assignees');
       const departments = options.map(department => {
@@ -366,6 +391,8 @@ async function renderSettings(content) {
   content.querySelector('#manage-users')?.addEventListener('click', () => { view = 'users'; activeNav = 'จัดการผู้ใช้'; renderApp(); });
   content.querySelectorAll('.catalog-add-form').forEach(form => form.addEventListener('submit', async event => { event.preventDefault(); await addSystemOption(form.dataset.optionType, new FormData(form).get('value')); }));
   content.querySelectorAll('.department-assignee-form').forEach(form => form.addEventListener('submit', async event => { event.preventDefault(); const fields = new FormData(form); await addSystemOption('assignees', fields.get('value'), form.dataset.departmentId, fields.get('assigneeType')); }));
+  content.querySelectorAll('.category-type-form').forEach(form => form.addEventListener('submit', async event => { event.preventDefault(); await addSystemOption('asset_types', new FormData(form).get('value'), form.dataset.categoryId); }));
+  content.querySelectorAll('.type-move').forEach(select => select.addEventListener('change', () => { if (select.value) moveAssetType(select.dataset.optionId, select.value); }));
   content.querySelectorAll('.catalog-import-button').forEach(button => button.addEventListener('click', () => content.querySelector(`[data-catalog-file="${button.dataset.importType}"]`)?.click()));
   content.querySelectorAll('.catalog-template-button').forEach(button => button.addEventListener('click', () => downloadCatalogCsvTemplate(button.dataset.templateType)));
   content.querySelectorAll('[data-catalog-file]').forEach(input => input.addEventListener('change', async () => { const file = input.files?.[0]; input.value = ''; if (file) await importCatalogCsv(input.dataset.catalogFile, file); }));
@@ -731,7 +758,7 @@ function openAssetModal(existing = null) {
   const floors = selectOptions(catalogs.floors, catalogs.floors.length ? 'เลือกชั้น' : 'เพิ่มชั้นในตั้งค่าระบบ');
   const buildings = selectOptions(catalogs.buildings, catalogs.buildings.length ? 'เลือกอาคาร' : 'เพิ่มอาคารในตั้งค่าระบบ');
   const assignees = selectOptions([], 'เลือกหน่วยงานก่อน');
-  const assetTypes = selectOptions(assetTypeOptions(), 'เลือกประเภทอุปกรณ์');
+  const assetTypes = selectOptions([], 'เลือกหมวดหมู่ก่อน');
   const optionTypeByField = { category: 'asset_categories', asset_type: 'asset_types', status: 'asset_statuses', location: 'locations', department: 'departments', floor: 'floors', building: 'buildings' };
   const searchableSelect = (name, options, placeholder, disabled = false) => '<div class="searchable-select" data-searchable-select="' + name + '" data-option-type="' + (optionTypeByField[name] || '') + '"><select name="' + name + '"' + (disabled ? ' disabled' : '') + '>' + options + '</select><button type="button" class="searchable-select-trigger" aria-haspopup="listbox" aria-expanded="false"' + (disabled ? ' disabled' : '') + '><span>' + placeholder + '</span><span aria-hidden="true">⌄</span></button><div class="searchable-select-menu" hidden><input type="search" class="searchable-select-search" placeholder="ค้นหา..." aria-label="ค้นหา' + placeholder + '" autocomplete="off"><div class="searchable-select-options" role="listbox"></div></div></div>';
   modal.innerHTML = '<section class="asset-modal af" role="dialog" aria-modal="true" aria-labelledby="af-title"><header class="af-head"><div class="af-head-icon">' + icon('package-plus', 22) + '</div><div class="af-head-text"><span class="section-kicker">ASSET REGISTRY</span><h2 id="af-title">' + (editing ? 'แก้ไขครุภัณฑ์' : 'เพิ่มครุภัณฑ์ใหม่') + '</h2><p>กรอกข้อมูลให้ครบเพื่อบันทึกเข้าทะเบียนครุภัณฑ์</p></div><button type="button" class="icon-button af-close" id="close-modal" aria-label="ปิด">×</button></header>' +
@@ -740,7 +767,7 @@ function openAssetModal(existing = null) {
     '<div class="field">' + fieldLabel('barcode', 'เลขครุภัณฑ์', 'blue') + '<input name="asset_code" placeholder="เช่น 7440-001-001/1" /></div>' +
     '<div class="field">' + fieldLabel('package', 'ชื่อผลิตภัณฑ์', 'violet') + '<input name="name" placeholder="ชื่อผลิตภัณฑ์" /></div>' +
     '<div class="field">' + fieldLabel('tags', 'หมวดหมู่ครุภัณฑ์', 'amber') + searchableSelect('category', categories, 'เลือกหมวดหมู่ครุภัณฑ์') + '</div>' +
-    '<div class="field">' + fieldLabel('cpu', 'ประเภทอุปกรณ์', 'violet') + searchableSelect('asset_type', assetTypes, 'เลือกประเภทอุปกรณ์') + '</div>' +
+    '<div class="field">' + fieldLabel('cpu', 'ประเภทอุปกรณ์', 'violet') + searchableSelect('asset_type', assetTypes, 'เลือกหมวดหมู่ก่อน', true) + '<small class="field-hint asset-type-hint">ประเภทอุปกรณ์จะแสดงตามหมวดหมู่ที่เลือก</small></div>' +
     '<div class="field">' + fieldLabel('hard-drive', 'หมายเลขเครื่อง (S/N)') + '<input name="serial_number" placeholder="เช่น SN-1234567890" autocomplete="off" /></div>' +
     '<div class="field">' + fieldLabel('calendar-range', 'ปีงบประมาณ', 'violet') + '<input name="fiscal_year" type="number" min="2500" max="3000" placeholder="เช่น 2569" /></div>' +
     '<div class="field">' + fieldLabel('calendar-days', 'วันที่ได้รับ', 'blue') + '<input name="received_date" type="date" /></div>' +
@@ -793,10 +820,11 @@ function openAssetModal(existing = null) {
         const optionType = wrapper.dataset.optionType, query = search.value.trim();
         if (!query || !optionType) return;
         addButton.disabled = true;
-        const saved = await addSystemOption(optionType, query, null, '', { keepCurrentView: true });
+        const parentId = optionType === 'asset_types' ? categoryOption(form.elements.category.value)?.id || null : null;
+        const saved = await addSystemOption(optionType, query, parentId, '', { keepCurrentView: true });
         if (!saved) { addButton.disabled = false; return; }
         const placeholder = select.options[0]?.textContent || 'เลือก';
-        const values = optionType === 'asset_categories' ? assetCategories : optionType === 'asset_statuses' ? catalogs.asset_statuses : catalogs[optionType];
+        const values = optionType === 'asset_categories' ? assetCategories : optionType === 'asset_statuses' ? catalogs.asset_statuses : optionType === 'asset_types' ? categoryAssetTypes(form.elements.category.value) : catalogs[optionType];
         const selectedValue = optionType === 'asset_categories' ? normalizeAssetCategory(saved.value) : saved.value;
         select.innerHTML = selectOptions([...new Set([...(values || []), selectedValue])], placeholder);
         select.value = selectedValue;
@@ -828,6 +856,18 @@ function openAssetModal(existing = null) {
     renderAssigneeOptions();
   };
   form.elements.department.addEventListener('change', updateAssigneeOptions);
+  const updateAssetTypeOptions = () => {
+    const select = form.elements.asset_type, previous = select.value, category = form.elements.category.value;
+    const types = categoryAssetTypes(category);
+    select.innerHTML = selectOptions(types, !category ? 'เลือกหมวดหมู่ก่อน' : types.length ? 'เลือกประเภทอุปกรณ์' : 'ยังไม่มีประเภทในหมวดนี้');
+    select.disabled = !category || (!types.length && !canManageSettings());
+    if (previous && types.includes(previous)) select.value = previous;
+    refreshSearchableSelect(select.closest('.searchable-select'));
+    select.dispatchEvent(new Event('change'));
+    const hint = form.querySelector('.asset-type-hint');
+    hint.textContent = !category ? 'ประเภทอุปกรณ์จะแสดงตามหมวดหมู่ที่เลือก' : types.length ? `${types.length} ประเภทในหมวดนี้` : canManageSettings() ? 'ยังไม่มีประเภท · พิมพ์ค้นหาแล้วกด “เพิ่มลงระบบ” ได้' : 'ยังไม่มีประเภทในหมวดนี้ · ติดต่อผู้ดูแลระบบ';
+  };
+  form.elements.category.addEventListener('change', updateAssetTypeOptions);
   const preview = modal.querySelector('#asset-image-preview'), saveButton = modal.querySelector('#save-asset');
   const selectedImages = [null, null];
   const previewUrls = new Map();
@@ -868,7 +908,7 @@ function openAssetModal(existing = null) {
     const setSelect = (name, value) => {
       const select = form.elements[name]; if (!select || !value) return;
       if (![...select.options].some(o => o.value === value)) select.add(new Option(value, value));
-      select.value = value; select.dispatchEvent(new Event('change', { bubbles: true }));
+      select.disabled = false; select.value = value; select.dispatchEvent(new Event('change', { bubbles: true }));
     };
     ['asset_code', 'name', 'serial_number', 'fiscal_year', 'received_date'].forEach(name => { const v = name === 'received_date' ? (existing.received_date || existing.purchase_date || '') : existing[name]; if (v != null && form.elements[name]) form.elements[name].value = String(v).slice(0, name === 'received_date' ? 10 : undefined); });
     if (existing.fiscal_year) form.elements.fiscal_year.value = existing.fiscal_year;
