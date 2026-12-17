@@ -177,9 +177,9 @@ function agePanel(ages, esc, icon) {
   const pt = (y, r) => [(cx + Math.cos(pa(y)) * r).toFixed(1), (cy - Math.sin(pa(y)) * r).toFixed(1)];
   const lims = [0, 3, 5, 7, maxY];
   const arcs = bands.map((b, i) => { const [x1, y1] = pt(lims[i], R), [x2, y2] = pt(lims[i + 1], R); return `<path class="ag-g-arc" style="--c:${b.color}" d="M${x1},${y1} A${R},${R} 0 0 1 ${x2},${y2}"/>`; }).join('');
-  const ticks = lims.map(y => { const [x, yy] = pt(y, R + 26); return `<text class="ag-g-tick" x="${x}" y="${yy}" text-anchor="middle">${y === maxY ? '10+' : y}</text>`; }).join('');
+  const ticks = lims.map(y => { const end = y === 0 || y === maxY; const [x, yy] = end ? pt(y, R) : pt(y, R + 24); return `<text class="ag-g-tick" x="${x}" y="${end ? +yy + 34 : yy}" text-anchor="middle">${y === maxY ? `${maxY} ปีขึ้นไป` : `${y} ปี`}</text>`; }).join('');
   const [nx, ny] = pt(known ? avg : 0, R - 30);
-  const body = `<div class="ag-e"><div class="ag-gauge"><svg viewBox="0 0 320 180">${arcs}${ticks}<line class="ag-g-needle" x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}"/><circle class="ag-g-hub" cx="${cx}" cy="${cy}" r="9"/></svg><div class="ag-g-c"><strong>${avgTxt}</strong><small>ปี · อายุเฉลี่ย</small></div></div>
+  const body = `<div class="ag-e"><div class="ag-gauge"><svg viewBox="0 0 320 196">${arcs}${ticks}<line class="ag-g-needle" x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}"/><circle class="ag-g-hub" cx="${cx}" cy="${cy}" r="9"/></svg><div class="ag-g-c"><strong>${avgTxt}</strong><small>ปี · อายุเฉลี่ย</small></div></div>
     <div class="ag-tiles">${bands.map((b, i) => `<div class="ag-tile" style="--c:${b.color}"><span class="ag-tile-ic">${icon(AGE_ICONS[i], 16)}</span><div><small>${esc(b.name)}</small><b>${num(b.count)}</b><em>${pct(b.count)}%</em></div></div>`).join('')}</div></div>`;
   return panel(AGE_TITLE, body + foot, 'ag-panel');
 }
