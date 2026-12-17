@@ -163,30 +163,44 @@ function radarPanel(radar, esc) {
 
 // ---- Asset age bands (pairs with the spider chart) ----
 const AGE_TITLE = 'อายุการใช้งานครุภัณฑ์';
-function agePanel(ages, esc) {
+const AGE_ICONS = ['sparkles', 'shield-check', 'hourglass', 'triangle-alert'];
+const AGE_NOTES = ['เครื่องใหม่', 'สภาพดี', 'เริ่มเฝ้าระวัง', 'ควรวางแผนทดแทน'];
+function agePanel(ages, esc, icon) {
   if (!ages || !ages.total) return panel(AGE_TITLE, '<div class="dv-empty">ยังไม่มีวันที่จัดซื้อสำหรับคำนวณอายุ</div>', 'ag-panel');
   const style = ages.style || 'a';
-  const { bands, total, known, avg, unknown } = ages;
+  const { bands, known, avg, unknown } = ages;
   const pct = n => (known ? Math.round(100 * n / known) : 0);
   const num = n => `<bdi data-num="${n}">${n.toLocaleString('th-TH')}</bdi>`;
-  const old = bands[bands.length - 1];
   const avgTxt = known ? avg.toLocaleString('th-TH', { maximumFractionDigits: 1 }) : '-';
-  const foot = `<div class="ag-foot">${unknown ? `<span>ไม่มีวันที่จัดซื้อ ${num(unknown)} รายการ (ไม่นับรวม)</span>` : '<span>คำนวณจากวันที่ตรวจรับ/จัดซื้อ</span>'}</div>`;
+  const foot = `<div class="ag-foot">${unknown ? `ไม่มีวันที่จัดซื้อ ${num(unknown)} รายการ (ไม่นับรวม) · ` : ''}คำนวณจากวันที่ตรวจรับ/จัดซื้อ</div>`;
   let body;
   if (style === 'b') {
-    const R = 74, C = 2 * Math.PI * R; let off = 0;
-    const arcs = bands.map(b => { const len = known ? C * b.count / known : 0; const seg = `<circle class="ag-arc" r="${R}" cx="100" cy="100" style="--c:${b.color}" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"><title>${esc(b.name)}: ${b.count} รายการ</title></circle>`; off += len; return seg; }).join('');
-    body = `<div class="ag-b"><div class="ag-ring"><svg viewBox="0 0 200 200"><circle r="${R}" cx="100" cy="100" class="ag-track"/><g transform="rotate(-90 100 100)">${arcs}</g></svg><div class="ag-ring-c"><strong>${avgTxt}</strong><small>ปี · อายุเฉลี่ย</small></div></div>
-      <ul class="ag-legend">${bands.map(b => `<li style="--c:${b.color}"><i></i><span>${esc(b.name)}</span><b>${num(b.count)}</b><em>${pct(b.count)}%</em></li>`).join('')}</ul></div>`;
+    // Gauge: 0-10+ years, needle at the average age.
+    const cx = 160, cy = 150, R = 118, maxY = 10;
+    const pa = y => Math.PI * (1 - Math.min(y, maxY) / maxY);
+    const pt = (y, r) => [(cx + Math.cos(pa(y)) * r).toFixed(1), (cy - Math.sin(pa(y)) * r).toFixed(1)];
+    const lims = [0, 3, 5, 7, maxY];
+    const arcs = bands.map((b, i) => { const [x1, y1] = pt(lims[i], R), [x2, y2] = pt(lims[i + 1], R); return `<path class="ag-g-arc" style="--c:${b.color}" d="M${x1},${y1} A${R},${R} 0 0 1 ${x2},${y2}"/>`; }).join('');
+    const ticks = lims.map(y => { const [x, yy] = pt(y, R + 26); return `<text class="ag-g-tick" x="${x}" y="${yy}" text-anchor="middle">${y === maxY ? '10+' : y}</text>`; }).join('');
+    const [nx, ny] = pt(known ? avg : 0, R - 30);
+    body = `<div class="ag-e"><div class="ag-gauge"><svg viewBox="0 0 320 180">${arcs}${ticks}<line class="ag-g-needle" x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}"/><circle class="ag-g-hub" cx="${cx}" cy="${cy}" r="9"/></svg><div class="ag-g-c"><strong>${avgTxt}</strong><small>ปี · อายุเฉลี่ย</small></div></div>
+      <div class="ag-tiles">${bands.map((b, i) => `<div class="ag-tile" style="--c:${b.color}"><span class="ag-tile-ic">${icon(AGE_ICONS[i], 16)}</span><div><small>${esc(b.name)}</small><b>${num(b.count)}</b><em>${pct(b.count)}%</em></div></div>`).join('')}</div></div>`;
   } else if (style === 'c') {
-    const max = Math.max(1, ...bands.map(b => b.count));
-    body = `<div class="ag-c"><div class="ag-cols">${bands.map(b => `<div class="ag-col" style="--c:${b.color}"><span class="ag-col-v">${num(b.count)}<small>${pct(b.count)}%</small></span><div class="ag-col-bar" style="height:${Math.max(3, 100 * b.count / max)}%"></div><span class="ag-col-l">${esc(b.name)}</span></div>`).join('')}</div>
-      <div class="ag-alert" style="--c:${old.color}"><span class="ag-alert-ic">!</span><div><b>ควรวางแผนจัดหาทดแทน</b><span>อายุ${esc(old.name)} ${num(old.count)} รายการ (${pct(old.count)}%)</span></div></div></div>`;
+    // Waffle: 100 squares, each about 1% of assets.
+    const cells = []; let used = 0;
+    bands.forEach((b, i) => { const n = i === bands.length - 1 ? 100 - used : Math.round(100 * b.count / (known || 1)); for (let k = 0; k < n && used < 100; k += 1, used += 1) cells.push(b); });
+    while (cells.length < 100) cells.push(null);
+    body = `<div class="ag-f"><div class="ag-waffle">${cells.map(b => `<i style="--c:${b ? b.color : '#e6eef0'}"></i>`).join('')}</div>
+      <ul class="ag-wlist">${bands.map((b, i) => `<li style="--c:${b.color}"><i></i><div><b>${esc(b.name)}</b><small>${AGE_NOTES[i]}</small></div><strong>${num(b.count)}<em> · ${pct(b.count)}%</em></strong></li>`).join('')}</ul>
+      <div class="ag-wnote">1 ช่อง ≈ 1% ของครุภัณฑ์ · อายุเฉลี่ย <b>${avgTxt} ปี</b></div></div>`;
   } else {
-    body = `<div class="ag-a"><div class="ag-kpi"><div><small>อายุเฉลี่ย</small><strong>${avgTxt}</strong><span>ปี</span></div><div><small>ครุภัณฑ์ที่มีข้อมูล</small><strong>${num(known)}</strong><span>รายการ</span></div></div>
-      <div class="ag-rows">${bands.map(b => `<div class="ag-row" style="--c:${b.color}"><div class="ag-row-h"><span><i></i>${esc(b.name)}</span><b>${num(b.count)} <small>รายการ · ${pct(b.count)}%</small></b></div><div class="ag-track-h"><div style="width:${pct(b.count)}%"></div></div></div>`).join('')}</div></div>`;
+    // Lifecycle: one 100% stacked bar + icon cards.
+    body = `<div class="ag-d"><div class="ag-life-h"><span>อายุเฉลี่ย</span><strong>${avgTxt}</strong><span>ปี</span></div>
+      <div class="ag-life">${bands.filter(b => b.count).map(b => `<div style="--c:${b.color};flex:${b.count}" title="${esc(b.name)}: ${b.count} รายการ"><span>${pct(b.count)}%</span></div>`).join('')}</div>
+      <div class="ag-life-axis"><span>ใหม่</span><span>เก่า</span></div>
+      <div class="ag-icards">${bands.map((b, i) => `<div class="ag-icard" style="--c:${b.color}"><span class="ag-icard-ic">${icon(AGE_ICONS[i], 18)}</span><small>${esc(b.name)}</small><strong>${num(b.count)}<em>รายการ</em></strong><span class="ag-icard-n">${AGE_NOTES[i]}</span></div>`).join('')}</div></div>`;
   }
-  const sw = `<div class="ag-switch">${[['a', 'A · แถบแนวนอน'], ['b', 'B · วงแหวน'], ['c', 'C · แท่งแนวตั้ง']].map(([k, l]) => `<a href="?age=${k}" class="${k === style ? 'on' : ''}">${l}</a>`).join('')}</div>`;
+  const sw = `<div class="ag-switch">${[['a', 'D · แถบวงจรชีวิต'], ['b', 'E · เกจวัด'], ['c', 'F · ตารางจุด']].map(([k, l]) => `<a href="?age=${k}" class="${k === style ? 'on' : ''}">${l}</a>`).join('')}</div>`;
   return panel(AGE_TITLE, sw + body + foot, `ag-panel ag-${style}`);
 }
 
@@ -219,7 +233,7 @@ export function renderDashboard(ctx) {
   const shownBuildings = sortedBuildings.length > 8 ? [...sortedBuildings.slice(0, 7), { name: 'อาคารอื่น ๆ', count: sortedBuildings.slice(7).reduce((a, b) => a + b.count, 0) }] : sortedBuildings;
   const buildingColumns = shownBuildings.map(b => ({ label: esc(b.name), count: b.count, pick: b.name === 'อาคารอื่น ๆ' ? '' : 'bld', key: esc(b.name) }));
   const grid = `<section class="dva-grid dva-grid-2">${panel('จำแนกตามหมวดหมู่', pieChart(categories, total, esc))}${panel('จำแนกตามสถานะการใช้งาน', rankedBars(usage, esc, icon))}${panel('ครุภัณฑ์จำแนกตามอาคาร', yearColumns(buildingColumns, 'ยังไม่มีข้อมูลอาคาร · เพิ่มอาคารในตั้งค่าระบบ'), 'dva-status-cols')}${panel('จำนวนครุภัณฑ์แยกรายปีงบประมาณ (5 ปีย้อนหลัง)', yearLineChart(ctx.fiscalYears))}</section>`;
-  return `<div class="dv dv-a">${categoryCards(ctx.categoryCounts || {}, total, esc, icon)}${grid}<section class="rd-wrap rd-pair">${radarPanel(ctx.radar, esc)}${agePanel(ctx.ages, esc)}</section>${ctx.assetPanel}</div>`;
+  return `<div class="dv dv-a">${categoryCards(ctx.categoryCounts || {}, total, esc, icon)}${grid}<section class="rd-wrap rd-pair">${radarPanel(ctx.radar, esc)}${agePanel(ctx.ages, esc, icon)}</section>${ctx.assetPanel}</div>`;
 }
 
 export function yearPicker(years, current, esc, opts = {}) {
