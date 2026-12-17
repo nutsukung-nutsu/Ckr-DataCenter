@@ -160,3 +160,7 @@ body .status-pill.muted{background:#5f7080;color:#fff}
 .ins-inline .ins-label:first-of-type{margin-top:10px}
 .ins-inline-foot{display:flex;justify-content:flex-end;margin-top:10px}
 @media (max-width:700px){.ins-results{grid-template-columns:1fr 1fr}.ins-checks{grid-template-columns:1fr}.ins-last{flex-wrap:wrap}}
+.ins-results{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.ins-sync{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:#36585f;cursor:pointer}
+.ins-sync input{accent-color:#14958f;width:16px;height:16px}
+@media (max-width:700px){.ins-results{grid-template-columns:1fr 1fr}.ins-pop [data-save]{white-space:nowrap}}
