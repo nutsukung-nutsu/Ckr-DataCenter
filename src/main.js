@@ -12,6 +12,7 @@ import './login.css';
 import './asset-form.css';
 import './asset-table.css';
 import './settings-categories.css';
+import './wide-layout.css';
 import { csvPreview } from './csv-preview.js';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -830,9 +831,12 @@ function bindDonutTip(dv) {
     if (tip.classList.contains('show')) return;
     tip.classList.add('show');
     // Fixed position near the pointer, so the panel's overflow never clips it.
-    const x = Math.min(event.clientX + 16, innerWidth - tip.offsetWidth - 10);
-    const y = event.clientY + 16 + tip.offsetHeight > innerHeight - 10 ? event.clientY - tip.offsetHeight - 12 : event.clientY + 16;
-    tip.style.left = `${Math.max(10, x)}px`; tip.style.top = `${Math.max(10, y)}px`;
+    // On desktop the root has CSS zoom (wide-layout.css): pointer coords are screen px, style px get multiplied by the zoom.
+    const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    const w = tip.offsetWidth * z, h = tip.offsetHeight * z;
+    const x = Math.min(event.clientX + 16, innerWidth - w - 10);
+    const y = event.clientY + 16 + h > innerHeight - 10 ? event.clientY - h - 12 : event.clientY + 16;
+    tip.style.left = `${Math.max(10, x) / z}px`; tip.style.top = `${Math.max(10, y) / z}px`;
   });
   dv.addEventListener('mouseout', event => {
     if (!event.target.closest('.dn [data-slice], .dn-tip')) return;
