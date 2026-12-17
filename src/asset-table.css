@@ -178,3 +178,13 @@ body .status-pill.muted{background:#5f7080;color:#fff}
 .axh-list li svg{flex:none;margin-top:3px;color:#0f9d58}
 .axh-table th{text-align:center}
 .axh-note svg{flex:none;color:#b26a00}
+
+/* history pop-up: month / fiscal-year filters */
+.axh-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 16px;padding:12px;border-radius:14px;background:linear-gradient(135deg,#f3fbfa,#eaf6f4);border:1px solid #d7ece9}
+.axh-f{display:flex;align-items:center;gap:8px;padding:4px 6px 4px 12px;border-radius:999px;background:#fff;border:1px solid #d7ece9;box-shadow:0 1px 3px rgba(15,60,58,.06);color:#0f8d84;font-size:13px}
+.axh-f span{font-weight:700;color:#123f47;white-space:nowrap}
+.axh-f select{border:0;background:#f1faf8;border-radius:999px;padding:6px 28px 6px 12px;font:inherit;font-weight:600;color:#0b6f68;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230f8d84' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+.axh-f select:focus-visible{outline:2px solid #14938a;outline-offset:1px}
+.axh-f-clear{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:#b0414a;font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:6px 8px;border-radius:999px}
+.axh-f-clear:hover{background:#fdecee}
+@media (max-width:640px){.axh-f{flex:1 1 100%}.axh-f select{flex:1}}

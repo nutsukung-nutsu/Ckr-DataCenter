@@ -1359,10 +1359,10 @@ function historyChangeHtml(c) {
   return `<span class="axh-chg"><b>${escapeHtml(c.label)}</b> <s>${escapeHtml(c.from)}</s> ${icon('arrow-right', 12)} <ins>${escapeHtml(c.to)}</ins></span>`;
 }
 const HISTORY_ACTIONS = { inspect: ['ตรวจสอบ', 'is-chk', 'clipboard-check'], insert: ['เพิ่มข้อมูล', 'is-new', 'file-plus-2'], update: ['แก้ไข', 'is-upd', 'pencil'], delete: ['ลบ', 'is-del', 'trash-2'] };
-function assetHistoryHtml(rows) {
+function assetHistoryHtml(rows, filteredView = false) {
   const list = rows.filter(h => historyChanges(h).length);
-  const title = `<h3>${icon('list-checks', 15)} ประวัติการแก้ไขทั้งหมด <small>${list.length} ครั้ง</small></h3>`;
-  if (!list.length) return `<div class="axh-sec">${title}<div class="axh-empty">ยังไม่มีประวัติการแก้ไข (เริ่มเก็บตั้งแต่ 17 ธ.ค. 2569)</div></div>`;
+  const title = `<h3>${icon('list-checks', 15)} ${filteredView ? 'ประวัติในช่วงที่เลือก' : 'ประวัติการแก้ไขทั้งหมด'} <small>${list.length} ครั้ง</small></h3>`;
+  if (!list.length) return `<div class="axh-sec">${title}<div class="axh-empty">${filteredView ? 'ไม่มีประวัติในช่วงที่เลือก' : 'ยังไม่มีประวัติการแก้ไข (เริ่มเก็บตั้งแต่ 17 ธ.ค. 2569)'}</div></div>`;
   const when = h => thaiDateTime(h.changed_at);
   const act = h => HISTORY_ACTIONS[h.action] || HISTORY_ACTIONS.update;
   return `<div class="axh-sec">${title}<div class="axh-wrap"><table class="axh-table"><thead><tr><th>วันที่ · เวลา</th><th>ผู้บันทึก</th><th>การดำเนินการ</th><th>รายละเอียด</th></tr></thead><tbody>${list.map(h => `<tr><td><b>${when(h).date}</b><small>${when(h).time}</small></td><td>${escapeHtml(h.changed_by_name || 'ไม่ทราบชื่อ')}</td><td><span class="axh-act ${act(h)[1]}">${act(h)[0]}</span></td><td><div class="axh-chgs">${historyChanges(h).map(historyChangeHtml).join('')}</div></td></tr>`).join('')}</tbody></table></div></div>`;
@@ -1373,10 +1373,30 @@ const demoHistory = a => [
   { action: 'update', changed_at: '2026-12-02T07:45:00Z', changed_by_name: 'เจ้าหน้าที่ไอที ตัวอย่าง', changes: { location: { old: 'ห้องธุรการ', new: a.location || 'ห้องงานเทคโนโลยีสารสนเทศ' }, floor: { old: 'ชั้น 1', new: a.floor || 'ชั้น 3' } } },
   { action: 'insert', changed_at: '2025-07-07T02:12:00Z', changed_by_name: 'นายอภิสิทธิ์ สุทธิศาล', changes: {} },
 ];
+const THAI_FULL_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+function historyPeriod(value) { // Bangkok month + Thai fiscal year (1 ต.ค. – 30 ก.ย.)
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', year: 'numeric', month: 'numeric' }).formatToParts(new Date(value)).map(x => [x.type, x.value]));
+  const y = Number(p.year) + 543, m = Number(p.month) - 1;
+  return { month: `${y}-${String(m + 1).padStart(2, '0')}`, monthLabel: `${THAI_FULL_MONTHS[m]} ${y}`, fy: String(m >= 9 ? y + 1 : y) };
+}
+function historyFilterHtml(rows, f) {
+  const list = rows.filter(h => historyChanges(h).length && h.changed_at).map(h => historyPeriod(h.changed_at));
+  const fys = [...new Set(list.map(p => p.fy))].sort((x, y) => y - x);
+  const months = [...new Map(list.filter(p => !f.fy || p.fy === f.fy).map(p => [p.month, p.monthLabel])).entries()].sort((x, y) => y[0].localeCompare(x[0]));
+  const opt = (v, l, cur) => `<option value="${escapeHtml(v)}" ${v === cur ? 'selected' : ''}>${escapeHtml(l)}</option>`;
+  return `<div class="axh-filters"><label class="axh-f">${icon('calendar-range', 15)}<span>ปีงบประมาณ</span><select data-axh-f="fy">${opt('', 'ทุกปีงบประมาณ', f.fy)}${fys.map(y => opt(y, 'ปีงบประมาณ ' + y, f.fy)).join('')}</select></label><label class="axh-f">${icon('calendar-days', 15)}<span>เดือน</span><select data-axh-f="month">${opt('', 'ทุกเดือน', f.month)}${months.map(([v, l]) => opt(v, l, f.month)).join('')}</select></label>${f.fy || f.month ? `<button type="button" class="axh-f-clear" data-axh-clear>${icon('x', 14)} ล้างตัวกรอง</button>` : ''}</div>`;
+}
 function openAssetHistoryPopup(a, rows) {
   const pop = document.createElement('div'); pop.className = 'modal-backdrop axh-backdrop';
-  pop.innerHTML = `<section class="asset-modal af axh-pop" role="dialog" aria-modal="true" aria-labelledby="axh-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('history', 22)}</div><div class="axd-head-text"><h2 id="axh-title">ประวัติการบันทึกข้อมูล</h2><p>${escapeHtml(a.name || '—')} · ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body">${assetHistoryHtml(rows)}</div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ปิด</button></div></section>`;
+  const f = { fy: '', month: '' };
+  const filtered = () => rows.filter(h => { if (!f.fy && !f.month) return true; if (!h.changed_at) return false; const p = historyPeriod(h.changed_at); return (!f.fy || p.fy === f.fy) && (!f.month || p.month === f.month); });
+  const bodyHtml = () => historyFilterHtml(rows, f) + assetHistoryHtml(filtered(), Boolean(f.fy || f.month));
+  pop.innerHTML = `<section class="asset-modal af axh-pop" role="dialog" aria-modal="true" aria-labelledby="axh-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('history', 22)}</div><div class="axd-head-text"><h2 id="axh-title">ประวัติการบันทึกข้อมูล</h2><p>${escapeHtml(a.name || '—')} · ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body">${bodyHtml()}</div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ปิด</button></div></section>`;
   document.body.appendChild(pop); renderIcons();
+  const body = pop.querySelector('.af-body');
+  const repaint = focusKey => { body.innerHTML = bodyHtml(); renderIcons(); if (focusKey) body.querySelector(`[data-axh-f="${focusKey}"]`)?.focus(); };
+  body.addEventListener('change', e => { const k = e.target.dataset?.axhF; if (!k) return; f[k] = e.target.value; if (k === 'fy' && f.fy && f.month) { const [y, m] = f.month.split('-').map(Number); if (String(m >= 10 ? y + 1 : y) !== f.fy) f.month = ''; } repaint(k); });
+  body.addEventListener('click', e => { if (e.target.closest('[data-axh-clear]')) { f.fy = ''; f.month = ''; repaint(); } });
   const close = () => pop.remove();
   pop.addEventListener('click', e => { if (e.target === pop || e.target.closest('[data-close]')) close(); });
   const onKey = e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); document.removeEventListener('keydown', onKey, true); } };
