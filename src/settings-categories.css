@@ -58,3 +58,28 @@
 .ck-dragging{position:relative;z-index:2;opacity:.95;background:#fff!important;border-color:var(--c,#1fa497)!important;box-shadow:0 8px 22px rgba(17,80,90,.18)!important;transform:scale(1.01);cursor:grabbing}
 .ck-type-rows .catalog-option{display:flex;align-items:center}
 .ck-type-rows .catalog-option-value{flex:1;min-width:0;justify-content:flex-start;text-align:left}
+
+/* ---------- Departments & assignees card ---------- */
+.dp-card{grid-column:1/-1}
+.dp-tools{display:flex;flex-wrap:wrap;gap:8px 16px;margin:4px 0 14px;padding:10px 12px;border-radius:12px;background:#f5f9fa;border:1px solid #e3edef}
+.dp-tool{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dp-tool>span{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:#33525a;font-size:13px}
+.dp-tool button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid #d3e4e7;border-radius:8px;background:#fff;color:#1d6f78;font:500 13px 'Sarabun',sans-serif;cursor:pointer;white-space:nowrap}
+.dp-tool button:hover{background:#eaf6f5;border-color:#9fd3cf}
+@media (min-width:761px){.dp-split{grid-template-columns:320px minmax(0,1fr)}}
+.dp-add-person input{height:38px;padding:0 11px;border:1px solid #dce8ea;border-radius:9px;background:#fff;color:#27485b;font:400 14px 'Sarabun',sans-serif}
+.dp-add-person .button{height:38px;display:inline-flex;align-items:center;gap:6px}
+.dp-avatar{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;background:var(--c,#1595a2)}
+.dp-person{gap:10px}
+.dp-person .catalog-option-value{display:flex;align-items:center;gap:8px;flex:1;justify-content:flex-start;flex-wrap:wrap}
+.dp-name{font-weight:500;color:#1b2b30}
+.dp-add-person{display:grid;grid-template-columns:1.4fr 1fr auto;gap:8px;margin:12px 0}
+.dp-add-person input{min-width:0}
+.dp-people{display:flex;flex-direction:column;gap:6px}
+/* A: two-pane */
+.dp-a .ck-split-panel{min-height:320px}
+@media (max-width:760px){
+  .dp-add-person{grid-template-columns:1fr}
+}
+
+.dp-card .ck-count{white-space:nowrap}
