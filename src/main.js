@@ -1396,48 +1396,32 @@ async function loadAssetHistory(a, box, modal) {
   box.querySelector('.axh-open').onclick = open;
   modal?.querySelectorAll('.axa-card').forEach(card => { card.classList.add('is-clickable'); card.title = 'คลิกเพื่อดูประวัติทั้งหมด'; card.onclick = open; });
 }
-const INSPECT_RESULT_SETS = {
-  1: [['พร้อมใช้งาน', 'is-ok'], ['กำลังใช้งาน', 'is-ok'], ['ชำรุด', 'is-bad'], ['กำลังซ่อมบำรุง', 'is-warn'], ['ไม่พบครุภัณฑ์', 'is-bad'], ['อื่น ๆ', 'is-other']],
-  2: [['ใช้งานได้', 'is-ok'], ['ชำรุด', 'is-warn'], ['เสื่อมสภาพ', 'is-warn'], ['สูญไป', 'is-bad'], ['ไม่จำเป็นต้องใช้', 'is-other']],
-};
-const inspectResultSet = () => new URLSearchParams(location.search).get('res') || '1';
-function inspectResults() {
-  if (inspectResultSet() === '3') return [...(catalogs.asset_statuses || []).map(st => [st, { good: 'is-ok', warning: 'is-warn', purple: 'is-other' }[statusClass(st)] || 'is-bad']), ['ไม่พบครุภัณฑ์', 'is-bad']];
-  return INSPECT_RESULT_SETS[inspectResultSet()] || INSPECT_RESULT_SETS[1];
-}
+const INSPECT_RESULTS = [['พร้อมใช้งาน', 'is-ok'], ['กำลังใช้งาน', 'is-ok'], ['เครื่องสำรอง', 'is-ok'], ['ชำรุด', 'is-bad'], ['ซ่อมบำรุง', 'is-warn'], ['รอแทงจำหน่าย', 'is-warn'], ['แทงจำหน่ายแล้ว', 'is-other']];
+const INSPECT_OTHER = '__other__';
 const INSPECT_CHECKS = { exterior: 'สภาพภายนอกปกติ', working: 'เปิดใช้งานได้', location: 'อยู่ตำแหน่งตามทะเบียน', label: 'ป้ายเลขครุภัณฑ์ครบ' };
 const demoInspections = {};
-function inspectTone(r) { const all = [...Object.values(INSPECT_RESULT_SETS).flat(), ...inspectResults()]; return (all.find(([n]) => n === r) || [, r === 'ปกติ' ? 'is-ok' : 'is-other'])[1]; }
+function inspectTone(r) { return (INSPECT_RESULTS.find(([n]) => n === r) || [, 'is-other'])[1]; }
 function inspectFormHtml(style, current) {
-  const list = inspectResults();
-  const pick = inspectResultSet() === '3' && list.some(([n]) => n === current) ? current : list[0][0];
-  const results = `<div class="ins-results" role="radiogroup" aria-label="ผลการตรวจสอบ">${list.map(([r, tone]) => `<label class="ins-chip ${tone}"><input type="radio" name="ins-result" value="${escapeHtml(r)}" ${r === pick ? 'checked' : ''} /><span>${escapeHtml(r)}</span></label>`).join('')}</div><input type="text" class="ins-other" maxlength="80" placeholder="ระบุผลการตรวจสอบ" hidden />${inspectResultSet() === '3' ? `<label class="ins-sync"><input type="checkbox" name="ins-sync" checked /> เปลี่ยนสถานะครุภัณฑ์ตามผลตรวจด้วย</label>` : ''}`;
+  const pick = INSPECT_RESULTS.some(([n]) => n === current) ? current : INSPECT_RESULTS[0][0];
+  const results = `<div class="ins-results" role="radiogroup" aria-label="ผลการตรวจสอบ">${INSPECT_RESULTS.map(([r, tone]) => `<label class="ins-chip ${tone}"><input type="radio" name="ins-result" value="${escapeHtml(r)}" ${r === pick ? 'checked' : ''} /><span>${escapeHtml(r)}</span></label>`).join('')}<label class="ins-chip is-other is-add"><input type="radio" name="ins-result" value="${INSPECT_OTHER}" /><span>${icon('plus', 14)} เพิ่มผลตรวจเอง</span></label></div><input type="text" class="ins-other" maxlength="80" placeholder="พิมพ์ผลการตรวจสอบ เช่น ส่งคืนผู้ขาย" hidden />`;
   const checks = style === 'c' ? `<div class="ins-label">รายการตรวจ</div><div class="ins-checks">${Object.entries(INSPECT_CHECKS).map(([k, v]) => `<label><input type="checkbox" name="ins-check" value="${k}" checked /> ${escapeHtml(v)}</label>`).join('')}</div><div class="ins-add"><input type="text" class="ins-add-input" maxlength="80" placeholder="พิมพ์รายการตรวจเพิ่มเอง เช่น แบตเตอรี่เก็บไฟได้" /><button type="button" class="button secondary ins-add-btn">${icon('plus', 15)} เพิ่มรายการ</button></div>` : '';
   return `<div class="ins-label">ผลการตรวจสอบ <i>*</i></div>${results}${checks}<div class="ins-label">หมายเหตุการตรวจสอบ</div><textarea class="ins-note" rows="3" maxlength="2000" placeholder="เช่น หน้าจอมีรอยขีดข่วน, ย้ายไปห้อง 302 แล้ว"></textarea>`;
 }
 async function saveInspection(a, root, style) {
   const picked = root.querySelector('input[name="ins-result"]:checked')?.value;
   const otherText = root.querySelector('.ins-other')?.value.trim();
-  const result = picked === 'อื่น ๆ' && otherText ? otherText : picked;
+  const result = picked === INSPECT_OTHER ? otherText : picked;
   const note = root.querySelector('.ins-note').value.trim();
   const checks = style === 'c' ? Object.fromEntries([...root.querySelectorAll('input[name="ins-check"]')].map(c => [c.value.replace(/^custom:/, ''), c.checked])) : {};
-  if (!result) { toast('กรุณาเลือกผลการตรวจสอบ', true); return false; }
-  if (!supabase) { (demoInspections[a.id] ||= []).unshift({ action: 'inspect', changed_at: new Date().toISOString(), changed_by_name: session?.user?.email || 'ผู้ใช้ตัวอย่าง', changes: { result, note, checks } }); await syncInspectStatus(a, root, result); toast('บันทึกการตรวจสอบเรียบร้อย'); return true; }
+  if (!result) { toast(picked === INSPECT_OTHER ? 'กรุณาพิมพ์ผลการตรวจสอบ' : 'กรุณาเลือกผลการตรวจสอบ', true); root.querySelector('.ins-other:not([hidden])')?.focus(); return false; }
+  if (!supabase) { (demoInspections[a.id] ||= []).unshift({ action: 'inspect', changed_at: new Date().toISOString(), changed_by_name: session?.user?.email || 'ผู้ใช้ตัวอย่าง', changes: { result, note, checks } }); toast('บันทึกการตรวจสอบเรียบร้อย'); return true; }
   const { error } = await supabase.rpc('record_asset_inspection', { p_asset_id: a.id, p_result: result, p_note: note || null, p_checks: checks });
   if (error) { toast(/record_asset_inspection|schema cache/.test(error.message) ? 'ยังไม่ได้รัน SQL สำหรับการตรวจสอบใน Supabase' : 'บันทึกไม่สำเร็จ: ' + error.message, true); return false; }
-  await syncInspectStatus(a, root, result);
   toast('บันทึกการตรวจสอบเรียบร้อย'); return true;
-}
-async function syncInspectStatus(a, root, result) {
-  if (!root.querySelector('input[name="ins-sync"]')?.checked || result === a.status || !(catalogs.asset_statuses || []).includes(result)) return;
-  if (!supabase) { a.status = result; const i = assets.findIndex(x => String(x.id) === String(a.id)); if (i >= 0) { assets[i].status = result; saveDemoAssets(); } return; }
-  const { data, error } = await supabase.from('it_assets').update({ status: result }).eq('id', a.id).select().single();
-  if (error) { toast('บันทึกผลตรวจแล้ว แต่เปลี่ยนสถานะไม่สำเร็จ: ' + error.message, true); return; }
-  Object.assign(a, data); const i = assets.findIndex(x => String(x.id) === String(a.id)); if (i >= 0) assets[i] = { ...assets[i], ...data };
 }
 function bindInspectForm(root) {
   const other = root.querySelector('.ins-other');
-  const syncOther = () => { if (other) { other.hidden = root.querySelector('input[name="ins-result"]:checked')?.value !== 'อื่น ๆ'; if (!other.hidden) other.focus(); } };
+  const syncOther = () => { if (other) { other.hidden = root.querySelector('input[name="ins-result"]:checked')?.value !== INSPECT_OTHER; if (!other.hidden) other.focus(); } };
   root.querySelectorAll('input[name="ins-result"]').forEach(r => r.addEventListener('change', syncOther));
   const input = root.querySelector('.ins-add-input'), list = root.querySelector('.ins-checks');
   const add = () => {
