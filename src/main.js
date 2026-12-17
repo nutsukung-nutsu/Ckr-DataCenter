@@ -12,6 +12,7 @@ import './login.css';
 import './asset-form.css';
 import './asset-table.css';
 import './settings-categories.css';
+import { csvPreview } from './csv-preview.js';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -247,26 +248,31 @@ function catalogCsvRows(text, type) {
     dataRows = column >= 0 ? rows.slice(1) : rows;
     valueColumn = column >= 0 ? column : 0;
   }
+  const previewRows = [];
+  const previewHeaders = dataRows === rows ? ['รายการ'] : rows[0];
+  const usedColumns = new Set([valueColumn, departmentColumn, typeColumn].filter(index => index >= 0));
   for (const item of dataRows) {
     const value = String(item[valueColumn] || '').trim().replace(/\s+/g, ' ');
-    if (!value || value.length > 100) { if (value) invalidCount += 1; continue; }
+    const preview = { cells: item, status: 'new' }; previewRows.push(preview);
+    const skip = reason => { preview.status = 'skip'; preview.reason = reason; };
+    if (!value || value.length > 100) { if (value) invalidCount += 1; skip(value ? 'ชื่อยาวเกิน 100 ตัวอักษร' : 'ไม่มีชื่อรายการ'); continue; }
     const normalized = value.toLocaleLowerCase();
-    if (seen.has(normalized)) { duplicateCount += 1; continue; }
+    if (seen.has(normalized)) { duplicateCount += 1; skip('ซ้ำกับแถวก่อนหน้าในไฟล์'); continue; }
     let departmentId = null, assigneeType = '';
     if (type === 'assignees') {
       const departmentName = String(item[departmentColumn] || '').trim();
       const department = systemOptions.find(option => option.option_type === 'departments' && option.is_active !== false && option.value.toLocaleLowerCase() === departmentName.toLocaleLowerCase());
-      if (!department) { invalidCount += 1; continue; }
+      if (!department) { invalidCount += 1; skip(departmentName ? `ไม่พบหน่วยงาน “${departmentName}” ในตั้งค่าระบบ` : 'ไม่ระบุหน่วยงาน'); continue; }
       departmentId = department.id;
       assigneeType = typeColumn >= 0 ? String(item[typeColumn] || '').trim().replace(/\s+/g, ' ').slice(0, 100) : '';
     } else if (type === 'asset_types') {
       const category = categoryOption(item[departmentColumn]);
-      if (!category || category.is_active === false) { invalidCount += 1; continue; }
+      if (!category || category.is_active === false) { invalidCount += 1; const categoryName = String(item[departmentColumn] || '').trim(); skip(categoryName ? `ไม่พบหมวดหมู่ “${categoryName}” ในตั้งค่าระบบ` : 'ไม่ระบุหมวดหมู่'); continue; }
       departmentId = category.id;
     }
-    seen.add(normalized); entries.push({ value, departmentId, assigneeType });
+    seen.add(normalized); entries.push({ value, departmentId, assigneeType, preview });
   }
-  return { entries, invalidCount, duplicateCount, missingColumns: false };
+  return { entries, invalidCount, duplicateCount, missingColumns: false, previewRows, previewHeaders, usedColumns };
 }
 function downloadCatalogCsvTemplate(type) {
   if (!catalogCsvTypes.has(type)) return;
@@ -279,9 +285,9 @@ async function importCatalogCsv(type, file) {
   if (!catalogCsvTypes.has(type) || !file || !canImportCatalog(type)) return;
   if (file.size > 2 * 1024 * 1024) return toast('ไฟล์ CSV ต้องมีขนาดไม่เกิน 2 MB', true);
   if (!await refreshSystemOptionType(type)) return;
-  const { entries, invalidCount, duplicateCount, missingColumns } = catalogCsvRows(await file.text(), type);
+  const { entries, invalidCount, duplicateCount, missingColumns, previewRows, previewHeaders, usedColumns } = catalogCsvRows(await file.text(), type);
   if (missingColumns) return toast(type === 'asset_types' ? 'ใช้แบบฟอร์มประเภทอุปกรณ์ CSV ซึ่งมีคอลัมน์ หมวดหมู่ครุภัณฑ์ และประเภทอุปกรณ์' : 'ใช้แบบฟอร์มผู้รับผิดชอบ CSV ซึ่งมีคอลัมน์ หน่วยงาน, ชื่อผู้รับผิดชอบ และประเภท', true);
-  if (!entries.length) return toast(type === 'asset_types' ? 'ไม่พบประเภทอุปกรณ์ที่นำเข้าได้ · ตรวจสอบชื่อหมวดหมู่ในไฟล์ให้ตรงกับตั้งค่าระบบ' : type === 'assignees' ? 'ไม่พบผู้รับผิดชอบที่นำเข้าได้ · ตรวจสอบชื่อหน่วยงานในไฟล์ให้ตรงกับตั้งค่าระบบ' : 'ไม่พบรายการที่นำเข้าได้ · ใช้คอลัมน์ value หรือชื่อรายการ', true);
+  if (!entries.length && !previewRows.length) return toast(type === 'asset_types' ? 'ไม่พบประเภทอุปกรณ์ที่นำเข้าได้ · ตรวจสอบชื่อหมวดหมู่ในไฟล์ให้ตรงกับตั้งค่าระบบ' : type === 'assignees' ? 'ไม่พบผู้รับผิดชอบที่นำเข้าได้ · ตรวจสอบชื่อหน่วยงานในไฟล์ให้ตรงกับตั้งค่าระบบ' : 'ไม่พบรายการที่นำเข้าได้ · ใช้คอลัมน์ value หรือชื่อรายการ', true);
   const existingByValue = new Map(systemOptions.filter(option => option.option_type === type).map(option => [option.value.toLocaleLowerCase(), option]));
   let alreadyActiveCount = 0;
   const pending = [], toReactivate = [];
@@ -289,12 +295,14 @@ async function importCatalogCsv(type, file) {
     const { value } = entry;
     const existing = existingByValue.get(value.toLocaleLowerCase());
     if (existing?.is_active !== false && existing) {
-      if (type === 'assignees' && (String(existing.department_id || '') !== String(entry.departmentId || '') || (existing.assignee_type || '') !== entry.assigneeType)) pending.push({ ...entry, existing });
-      else if (type === 'asset_types' && String(existing.department_id || '') !== String(entry.departmentId || '')) pending.push({ ...entry, existing });
-      else alreadyActiveCount += 1;
-    } else if (existing) toReactivate.push({ ...entry, existing });
+      if (type === 'assignees' && (String(existing.department_id || '') !== String(entry.departmentId || '') || (existing.assignee_type || '') !== entry.assigneeType)) { pending.push({ ...entry, existing }); Object.assign(entry.preview, { status: 'update', note: 'มีชื่อนี้แล้ว · จะปรับหน่วยงาน/ประเภทตามไฟล์' }); }
+      else if (type === 'asset_types' && String(existing.department_id || '') !== String(entry.departmentId || '')) { pending.push({ ...entry, existing }); Object.assign(entry.preview, { status: 'update', note: 'มีประเภทนี้แล้ว · จะย้ายไปหมวดตามไฟล์' }); }
+      else { alreadyActiveCount += 1; Object.assign(entry.preview, { status: 'skip', reason: 'มีรายการนี้ในระบบแล้ว' }); }
+    } else if (existing) { toReactivate.push({ ...entry, existing }); Object.assign(entry.preview, { status: 'update', note: 'เคยลบ/ปิดไว้ · จะเปิดใช้อีกครั้ง' }); }
     else pending.push(entry);
   }
+  const catalogTitles = { assignees: 'ผู้รับผิดชอบ', asset_types: 'ประเภทอุปกรณ์', departments: 'หน่วยงาน', locations: 'สถานที่', buildings: 'อาคาร', floors: 'ชั้น' };
+  if (!await csvPreview({ title: `นำเข้า${catalogTitles[type] || 'รายการ'}จากไฟล์ CSV`, fileName: file.name, headers: previewHeaders, rows: previewRows, usedColumns })) return;
   if (!pending.length && !toReactivate.length) {
     renderApp(); return toast(`รายการในไฟล์มีอยู่แล้ว ${alreadyActiveCount} รายการ · อัปเดตหน้าจอแล้ว`, true);
   }
@@ -1314,21 +1322,30 @@ async function importAssetsCsv(file) {
     const knownStatuses = new Set(statusMetrics.flatMap(metric => metric.matches));
     const currentCodes = new Set(assets.map(asset => String(asset.asset_code || '').trim().toLowerCase()).filter(Boolean));
     const batchCodes = new Set(); const pending = []; let skipped = 0, missingPrinterSupplies = 0;
+    const previewRows = [];
     for (const cells of rows.slice(1)) {
       const value = key => indexes[key] >= 0 ? String(cells[indexes[key]] ?? '').trim() : '';
       const name = value('name'); const assetCode = value('asset_code');
-      if (!name || (assetCode && (currentCodes.has(assetCode.toLowerCase()) || batchCodes.has(assetCode.toLowerCase())))) { skipped++; continue; }
+      const skip = reason => { skipped++; previewRows.push({ cells, status: 'skip', reason }); };
+      if (!name) { skip('ไม่มีชื่อผลิตภัณฑ์'); continue; }
+      if (assetCode && currentCodes.has(assetCode.toLowerCase())) { skip('เลขครุภัณฑ์นี้มีในระบบแล้ว'); continue; }
+      if (assetCode && batchCodes.has(assetCode.toLowerCase())) { skip('เลขครุภัณฑ์ซ้ำกับแถวก่อนหน้าในไฟล์'); continue; }
       if (assetCode) batchCodes.add(assetCode.toLowerCase());
       const date = parseCsvDate(value('received_date'));
       const fiscalYearText = value('fiscal_year');
       const fiscalYear = fiscalYearText ? Number(fiscalYearText.replace(/[^0-9]/g, '')) : date ? Number(thaiFiscalYear(date)) : null;
       const statusText = value('status');
       const assetType = value('asset_type'), inkModel = value('ink_model'), drumModel = value('drum_model');
-      if (isPrinterType(assetType) && (!inkModel || !drumModel)) { skipped++; missingPrinterSupplies++; if (assetCode) batchCodes.delete(assetCode.toLowerCase()); continue; }
-      if (value('received_date') && !date || fiscalYearText && !Number.isFinite(fiscalYear) || statusText && !knownStatuses.has(statusText)) { skipped++; if (assetCode) batchCodes.delete(assetCode.toLowerCase()); continue; }
+      if (isPrinterType(assetType) && (!inkModel || !drumModel)) { skip(`เครื่องพิมพ์ต้องระบุ${!inkModel && !drumModel ? 'หมึกและดรัม' : !inkModel ? 'หมึก' : 'ดรัม'}`); missingPrinterSupplies++; if (assetCode) batchCodes.delete(assetCode.toLowerCase()); continue; }
+      const invalid = value('received_date') && !date ? `วันที่ได้รับ “${value('received_date')}” อ่านไม่ได้` : fiscalYearText && !Number.isFinite(fiscalYear) ? `ปีงบประมาณ “${fiscalYearText}” ไม่ถูกต้อง` : statusText && !knownStatuses.has(statusText) ? `สถานะ “${statusText}” ไม่มีในระบบ` : '';
+      if (invalid) { skip(invalid); if (assetCode) batchCodes.delete(assetCode.toLowerCase()); continue; }
+      const categoryText = value('category');
+      previewRows.push({ cells, status: 'new', note: !categoryText ? 'ไม่ระบุหมวดหมู่ · จะบันทึกเป็น อื่น ๆ' : !categoryOption(categoryText) ? `หมวดหมู่ “${categoryText}” ยังไม่มีในตั้งค่าระบบ` : '' });
       pending.push({ asset_code: assetCode || null, name, category: value('category') || 'อื่น ๆ', received_date: date, purchase_date: date, fiscal_year: fiscalYear, location: value('location') || null, department: value('department') || null, floor: value('floor') || null, building: value('building') || null, assignee: value('assignee') || null, status: statusText || 'พร้อมใช้งาน', image_path: value('image_path') || null, brand: value('brand') || null, serial_number: value('serial_number') || null, asset_type: assetType || null, ink_model: inkModel || null, drum_model: drumModel || null, notes: value('details') || null });
     }
     const printerNote = missingPrinterSupplies ? ` (เครื่องพิมพ์ที่ไม่มีข้อมูลหมึก/ดรัม ${missingPrinterSupplies} แถว)` : '';
+    const usedColumns = new Set(Object.values(indexes).filter(index => index >= 0));
+    if (!await csvPreview({ title: 'นำเข้าครุภัณฑ์จากไฟล์ CSV', fileName: file.name, headers: rows[0], rows: previewRows, usedColumns, confirmLabel: 'นำเข้า' })) return;
     if (!pending.length) return toast(`ไม่มีรายการใหม่ให้นำเข้า · ข้าม ${skipped} แถว${printerNote}`, true);
     if (supabase && session?.user) {
       const records = pending.map(record => ({ ...record, created_by: session.user.id }));
