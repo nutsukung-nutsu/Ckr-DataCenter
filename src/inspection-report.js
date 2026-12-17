@@ -13,7 +13,7 @@ function bkk(d) { // Date → {y, m, d, hh, mm} in Asia/Bangkok
 }
 const fyOf = t => (t.m >= 9 ? t.y + 1 : t.y); // ค.ศ. fiscal year
 const thDate = d => { const t = bkk(d); return `${t.d} ${SHORT[t.m]} ${t.y + 543}`; };
-const thDateTime = d => { const t = bkk(d); return `${t.d} ${SHORT[t.m]} ${t.y + 543} · ${t.hh}:${t.mm} น.`; };
+const thDateTime = d => { const t = bkk(d); return `${t.d} ${SHORT[t.m]} ${t.y + 543} · เวลา ${t.hh}:${t.mm} น.`; };
 
 function periodRange() {
   if (state.mode === 'month') { const [y, m] = state.month; return [new Date(Date.UTC(y, m, 1) - 7 * 3600e3), new Date(Date.UTC(y, m + 1, 1) - 7 * 3600e3)]; }

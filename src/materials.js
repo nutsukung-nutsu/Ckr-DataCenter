@@ -36,7 +36,7 @@ function saveLocal() {
   localStorage.setItem(MOVEMENT_KEY, JSON.stringify(movements));
 }
 const amount = value => new Intl.NumberFormat('th-TH', { maximumFractionDigits: 3 }).format(Number(value) || 0);
-const stamp = value => value ? new Date(value).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+const stamp = value => value ? `${new Date(value).toLocaleDateString('th-TH', { dateStyle: 'medium' })} เวลา ${new Date(value).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` : '—';
 const canManage = ({ supabase, userRole }) => can('manageMaterials', userRole, Boolean(supabase));
 const lowStock = item => Number(item.quantity) <= Number(item.minimum_quantity);
 const categoryNames = () => [...new Set([...materials.map(item => item.category).filter(Boolean), ...(activeContext?.catalogs?.material_categories || [])])].sort((a, b) => a.localeCompare(b, 'th'));

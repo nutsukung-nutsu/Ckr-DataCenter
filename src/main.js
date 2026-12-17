@@ -57,7 +57,7 @@ let animateMenuChange = false;
 let openDropdown = '';
 let mobileMenuOpen = false;
 const thaiDateLabel = (date = new Date()) => date.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const thaiTimeLabel = (date = new Date()) => `${date.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} น.`;
+const thaiTimeLabel = (date = new Date()) => `เวลา ${date.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} น.`;
 setInterval(() => { const time = document.querySelector('#header-time'); if (!time) return; const now = new Date(); time.textContent = thaiTimeLabel(now); const date = document.querySelector('#header-date'); if (date) date.textContent = thaiDateLabel(now); }, 1000);
 const closeDropdowns = () => { openDropdown = ''; document.querySelectorAll('.nav-dropdown.open').forEach(dropdown => { dropdown.classList.remove('open'); dropdown.querySelector('.nav-parent')?.setAttribute('aria-expanded', 'false'); }); };
 document.addEventListener('click', event => { if (!openDropdown || event.target.closest?.('.nav-dropdown')) return; closeDropdowns(); });
@@ -1323,7 +1323,7 @@ const THAI_SHORT_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.',
 function thaiDateTime(value) {
   const d = value ? new Date(value) : null; if (!d || isNaN(d)) return '';
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
-  return { date: `${Number(parts.day)} ${THAI_SHORT_MONTHS[Number(parts.month) - 1]} ${Number(parts.year) + 543}`, time: `${parts.hour}:${parts.minute} น.` };
+  return { date: `${Number(parts.day)} ${THAI_SHORT_MONTHS[Number(parts.month) - 1]} ${Number(parts.year) + 543}`, time: `เวลา ${parts.hour}:${parts.minute} น.` };
 }
 function assetAudit(a) {
   const created = thaiDateTime(a.created_at), updated = thaiDateTime(a.updated_at);
@@ -1336,7 +1336,7 @@ function assetAuditHtml(a) {
   const { created, updated, createdBy, updatedBy } = assetAudit(a);
   if (!created) return '';
   const initial = n => n === 'ไม่ทราบชื่อ' ? '?' : escapeHtml((n || '?').replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().replace(/^[เแโใไ]/, '').charAt(0) || '?');
-  const card = (cls, ic, title, name, t, empty) => `<div class="axa-card ${cls}"><div class="axa-card-top">${icon(ic, 15)} ${title}</div>${t ? `<div class="axa-who"><i>${initial(name)}</i><div><b>${escapeHtml(name)}</b><small>${t.date} เวลา ${t.time}</small></div></div>` : `<div class="axa-empty">${empty}</div>`}</div>`;
+  const card = (cls, ic, title, name, t, empty) => `<div class="axa-card ${cls}"><div class="axa-card-top">${icon(ic, 15)} ${title}</div>${t ? `<div class="axa-who"><i>${initial(name)}</i><div><b>${escapeHtml(name)}</b><small>${t.date} ${t.time}</small></div></div>` : `<div class="axa-empty">${empty}</div>`}</div>`;
   return `<div class="axa-sec"><h3>${icon('clock', 15)} ประวัติการบันทึกข้อมูล</h3><div class="axa-cards">${card('is-new', 'file-plus-2', 'ลงข้อมูลครั้งแรก', createdBy, created)}${card('is-upd', 'history', 'อัปเดตล่าสุด', updatedBy, updated, 'ยังไม่มีการอัปเดต')}</div></div>`;
 }
 const HISTORY_FIELD_LABELS = { asset_code: 'เลขครุภัณฑ์', name: 'ชื่อผลิตภัณฑ์', category: 'หมวดหมู่', asset_type: 'ประเภทอุปกรณ์', serial_number: 'S/N', brand: 'ยี่ห้อ/รุ่น', fiscal_year: 'ปีงบประมาณ', received_date: 'วันที่ได้รับ', purchase_date: 'วันที่จัดซื้อ', department: 'หน่วยงาน', assignee: 'ผู้รับผิดชอบ', building: 'อาคาร', floor: 'ชั้น', location: 'สถานที่', status: 'สถานะ', notes: 'หมายเหตุ', ink_model: 'หมึก', drum_model: 'ดรัม', image_paths: 'รูปภาพ' };
@@ -1359,13 +1359,33 @@ function historyChangeHtml(c) {
   return `<span class="axh-chg"><b>${escapeHtml(c.label)}</b> <s>${escapeHtml(c.from)}</s> ${icon('arrow-right', 12)} <ins>${escapeHtml(c.to)}</ins></span>`;
 }
 const HISTORY_ACTIONS = { inspect: ['ตรวจสอบ', 'is-chk', 'clipboard-check'], insert: ['เพิ่มข้อมูล', 'is-new', 'file-plus-2'], update: ['แก้ไข', 'is-upd', 'pencil'], delete: ['ลบ', 'is-del', 'trash-2'] };
-function assetHistoryHtml(rows, filteredView = false) {
+const HISTORY_VARIANT = (() => { const v = new URLSearchParams(location.search).get('hx'); return ['a', 'b', 'c'].includes(v) ? v : 'a'; })();
+function historySummaryChips(list) {
+  return list.map(c => `<span class="axh-chip">${escapeHtml(c.label ? (c.label === 'ผลตรวจ' ? `ผลตรวจ: ${c.text}` : c.label) : c.text)}</span>`).join('');
+}
+function assetHistoryHtml(rows, filteredView = false, expandAll = false) {
   const list = rows.filter(h => historyChanges(h).length);
-  const title = `<h3>${icon('list-checks', 15)} ${filteredView ? 'ประวัติในช่วงที่เลือก' : 'ประวัติการแก้ไขทั้งหมด'} <small>${list.length} ครั้ง</small></h3>`;
+  const v = HISTORY_VARIANT;
+  const canToggle = h => { const c = historyChanges(h); return c.length > 1 || c.some(x => x.items || x.from); };
+  const anyToggle = list.some(canToggle);
+  const allBtn = anyToggle ? `<button type="button" class="axh-all ${v === 'c' ? 'is-switch' : ''} ${expandAll ? 'is-on' : ''}" data-axh-all aria-pressed="${expandAll}">${v === 'c' ? '<i class="axh-sw"><i></i></i>' : icon(expandAll ? 'chevrons-down-up' : 'chevrons-up-down', 15)}<span>${v === 'c' ? 'แสดงรายละเอียดทั้งหมด' : expandAll ? 'ย่อทั้งหมด' : 'แสดงรายละเอียดทั้งหมด'}</span></button>` : '';
+  const title = `<div class="axh-headrow"><h3>${icon('list-checks', 15)} ${filteredView ? 'ประวัติในช่วงที่เลือก' : 'ประวัติการแก้ไขทั้งหมด'} <small>${list.length} ครั้ง</small></h3>${allBtn}</div>`;
   if (!list.length) return `<div class="axh-sec">${title}<div class="axh-empty">${filteredView ? 'ไม่มีประวัติในช่วงที่เลือก' : 'ยังไม่มีประวัติการแก้ไข (เริ่มเก็บตั้งแต่ 17 ธ.ค. 2569)'}</div></div>`;
   const when = h => thaiDateTime(h.changed_at);
   const act = h => HISTORY_ACTIONS[h.action] || HISTORY_ACTIONS.update;
-  return `<div class="axh-sec">${title}<div class="axh-wrap"><table class="axh-table"><thead><tr><th>วันที่ · เวลา</th><th>ผู้บันทึก</th><th>การดำเนินการ</th><th>รายละเอียด</th></tr></thead><tbody>${list.map(h => `<tr><td><b>${when(h).date}</b><small>${when(h).time}</small></td><td>${escapeHtml(h.changed_by_name || 'ไม่ทราบชื่อ')}</td><td><span class="axh-act ${act(h)[1]}">${act(h)[0]}</span></td><td><div class="axh-chgs">${historyChanges(h).map(historyChangeHtml).join('')}</div></td></tr>`).join('')}</tbody></table></div></div>`;
+  const open = h => expandAll || !canToggle(h);
+  const full = h => `<div class="axh-chgs">${historyChanges(h).map(historyChangeHtml).join('')}</div>`;
+  if (v === 'c') {
+    return `<div class="axh-sec axh-v-c">${title}<div class="axh-wrap axh-tl">${list.map(h => { const t = canToggle(h); return `<article class="axh-card axh-row ${open(h) ? 'is-open' : ''} ${t ? 'can-toggle' : ''}" ${t ? 'data-axh-row tabindex="0" role="button" aria-expanded="' + open(h) + '"' : ''}><i class="axh-dot ${act(h)[1]}">${icon(act(h)[2], 13)}</i><div class="axh-card-main"><div class="axh-card-top"><b>${when(h).date}</b><small>${when(h).time}</small><span class="axh-by">${icon('user-round', 13)} ${escapeHtml(h.changed_by_name || 'ไม่ทราบชื่อ')}</span><span class="axh-act ${act(h)[1]}">${act(h)[0]}</span>${t ? `<i class="axh-chev">${icon('chevron-down', 16)}</i>` : ''}</div><div class="axh-sum">${historySummaryChips(historyChanges(h))}</div><div class="axh-detail">${full(h)}</div></div></article>`; }).join('')}</div></div>`;
+  }
+  const detailCell = h => {
+    const ch = historyChanges(h); const t = canToggle(h);
+    if (v === 'a') return `<div class="axh-sum">${historySummaryChips(ch)}</div><div class="axh-detail">${full(h)}</div>`;
+    const more = ch.length - 1;
+    return `<div class="axh-sum"><div class="axh-chgs">${historyChangeHtml(ch[0].items ? { label: ch[0].label, text: ch[0].items.length + ' รายการ' } : ch[0])}</div>${t ? `<button type="button" class="axh-more" data-axh-row>${icon('plus', 13)} ${more > 0 ? `ดูอีก ${more} รายการ` : 'ดูรายละเอียด'}</button>` : ''}</div><div class="axh-detail">${full(h)}${t ? `<button type="button" class="axh-more is-less" data-axh-row>${icon('minus', 13)} ย่อ</button>` : ''}</div>`;
+  };
+  const toggleCell = h => v === 'a' ? `<td class="axh-tg">${canToggle(h) ? `<button type="button" class="axh-tg-btn" data-axh-row aria-label="แสดง/ซ่อนรายละเอียด" title="แสดง/ซ่อนรายละเอียด">${icon('chevron-down', 16)}</button>` : ''}</td>` : '';
+  return `<div class="axh-sec axh-v-${v}">${title}<div class="axh-wrap"><table class="axh-table"><thead><tr><th>วันที่ · เวลา</th><th>ผู้บันทึก</th><th>การดำเนินการ</th><th>รายละเอียด</th>${v === 'a' ? '<th class="axh-tg"></th>' : ''}</tr></thead><tbody>${list.map(h => `<tr class="axh-row ${open(h) ? 'is-open' : ''}"><td><b>${when(h).date}</b><small>${when(h).time}</small></td><td>${escapeHtml(h.changed_by_name || 'ไม่ทราบชื่อ')}</td><td><span class="axh-act ${act(h)[1]}">${act(h)[0]}</span></td><td>${detailCell(h)}</td>${toggleCell(h)}</tr>`).join('')}</tbody></table></div></div>`;
 }
 const demoHistory = a => [
   { action: 'update', changed_at: '2026-12-17T08:01:00Z', changed_by_name: 'นายอภิสิทธิ์ สุทธิศาล', changes: { status: { old: 'กำลังใช้งาน', new: 'รอซ่อม' }, notes: { old: null, new: 'จอแสดงผลกะพริบ' } } },
@@ -1388,15 +1408,21 @@ function historyFilterHtml(rows, f) {
 }
 function openAssetHistoryPopup(a, rows) {
   const pop = document.createElement('div'); pop.className = 'modal-backdrop axh-backdrop';
-  const f = { fy: '', month: '' };
+  const f = { fy: '', month: '', all: false };
   const filtered = () => rows.filter(h => { if (!f.fy && !f.month) return true; if (!h.changed_at) return false; const p = historyPeriod(h.changed_at); return (!f.fy || p.fy === f.fy) && (!f.month || p.month === f.month); });
-  const bodyHtml = () => historyFilterHtml(rows, f) + assetHistoryHtml(filtered(), Boolean(f.fy || f.month));
+  const bodyHtml = () => historyFilterHtml(rows, f) + assetHistoryHtml(filtered(), Boolean(f.fy || f.month), f.all);
   pop.innerHTML = `<section class="asset-modal af axh-pop" role="dialog" aria-modal="true" aria-labelledby="axh-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('history', 22)}</div><div class="axd-head-text"><h2 id="axh-title">ประวัติการบันทึกข้อมูล</h2><p>${escapeHtml(a.name || '—')} · ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body">${bodyHtml()}</div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ปิด</button></div></section>`;
   document.body.appendChild(pop); renderIcons();
   const body = pop.querySelector('.af-body');
   const repaint = focusKey => { body.innerHTML = bodyHtml(); renderIcons(); if (focusKey) body.querySelector(`[data-axh-f="${focusKey}"]`)?.focus(); };
   body.addEventListener('change', e => { const k = e.target.dataset?.axhF; if (!k) return; f[k] = e.target.value; if (k === 'fy' && f.fy && f.month) { const [y, m] = f.month.split('-').map(Number); if (String(m >= 10 ? y + 1 : y) !== f.fy) f.month = ''; } repaint(k); });
-  body.addEventListener('click', e => { if (e.target.closest('[data-axh-clear]')) { f.fy = ''; f.month = ''; repaint(); } });
+  body.addEventListener('click', e => {
+    if (e.target.closest('[data-axh-clear]')) { f.fy = ''; f.month = ''; repaint(); return; }
+    if (e.target.closest('[data-axh-all]')) { f.all = !f.all; repaint(); return; }
+    const t = e.target.closest('[data-axh-row]'); if (!t) return;
+    const row = t.closest('.axh-row'); const on = row.classList.toggle('is-open'); if (row.hasAttribute('aria-expanded')) row.setAttribute('aria-expanded', on);
+  });
+  body.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.axh-card[data-axh-row]')) { e.preventDefault(); e.target.click(); } });
   const close = () => pop.remove();
   pop.addEventListener('click', e => { if (e.target === pop || e.target.closest('[data-close]')) close(); });
   const onKey = e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); document.removeEventListener('keydown', onKey, true); } };
@@ -1467,7 +1493,7 @@ function bindInspectForm(root) {
 }
 function openInspectionPopup(a, onSaved) {
   const pop = document.createElement('div'); pop.className = 'modal-backdrop axh-backdrop';
-  pop.innerHTML = `<section class="asset-modal af ins-pop" role="dialog" aria-modal="true" aria-labelledby="ins-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('clipboard-check', 22)}</div><div class="axd-head-text"><h2 id="ins-title">บันทึกการตรวจสอบ</h2><p>${escapeHtml(a.name || '—')} · ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body"><div class="ins-when">${icon('calendar-clock', 15)} ตรวจสอบเมื่อ ${(t => `${t.date} เวลา ${t.time}`)(thaiDateTime(new Date()))} · ${escapeHtml(a.location || 'ไม่ระบุสถานที่')}</div>${inspectFormHtml(a.status)}</div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ยกเลิก</button><button type="button" class="button primary" data-save>${icon('save', 15)} บันทึกการตรวจสอบ</button></div></section>`;
+  pop.innerHTML = `<section class="asset-modal af ins-pop" role="dialog" aria-modal="true" aria-labelledby="ins-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('clipboard-check', 22)}</div><div class="axd-head-text"><h2 id="ins-title">บันทึกการตรวจสอบ</h2><p>${escapeHtml(a.name || '—')} · ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body"><div class="ins-when">${icon('calendar-clock', 15)} ตรวจสอบเมื่อ ${(t => `${t.date} ${t.time}`)(thaiDateTime(new Date()))} · ${escapeHtml(a.location || 'ไม่ระบุสถานที่')}</div>${inspectFormHtml(a.status)}</div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ยกเลิก</button><button type="button" class="button primary" data-save>${icon('save', 15)} บันทึกการตรวจสอบ</button></div></section>`;
   document.body.appendChild(pop); renderIcons(); bindInspectForm(pop);
   const close = () => { pop.remove(); document.removeEventListener('keydown', onKey, true); };
   const onKey = e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); } };
