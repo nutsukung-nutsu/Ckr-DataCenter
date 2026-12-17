@@ -669,13 +669,16 @@ function dashboardYears() { return [...new Set(assets.map(fiscalYear).filter(Boo
 function inDashboardYear(asset) { return (dashboardYear === 'ทั้งหมด' || fiscalYear(asset) === Number(dashboardYear)) && inDashboardDept(asset); }
 function assetDept(asset) { return String(asset.department || '').trim() || 'ไม่ระบุหน่วยงาน'; }
 function inDashboardDept(asset) { return dashboardDept === 'ทั้งหมด' || assetDept(asset) === dashboardDept; }
-const USAGE_MATCHES = { 'กำลังใช้งาน': ['กำลังใช้งาน'], 'พร้อมใช้งาน / สำรอง': ['พร้อมใช้งาน', 'เครื่องสำรอง'], 'ซ่อมบำรุง': ['ซ่อมบำรุง'], 'ใกล้ครบอายุ': ['ใกล้ครบอายุ'], 'รอแทงจำหน่าย': ['รอแทงจำหน่าย'], 'แทงจำหน่ายแล้ว': ['แทงจำหน่าย'] };
+// Status chart rows (user's list, 2026-12-17): row name -> raw asset.status values counted in it.
+const USAGE_MATCHES = { 'พร้อมใช้งาน': ['พร้อมใช้งาน'], 'ใช้งานได้': ['ใช้งานได้', 'ใช้งานปกติ'], 'กำลังใช้งาน': ['กำลังใช้งาน'], 'เครื่องสำรอง': ['เครื่องสำรอง'], 'อยู่ระหว่างยืม-คืน': ['อยู่ระหว่างยืม-คืน', 'อยู่ระหว่างยืม', 'ยืม-คืน', 'ถูกยืม'], 'ซ่อมบำรุง': ['ซ่อมบำรุง', 'รอซ่อม', 'ส่งซ่อม'], 'รอแทงจำหน่าย': ['รอแทงจำหน่าย', 'รอจำหน่าย'], 'แทงจำหน่ายแล้ว': ['แทงจำหน่ายแล้ว', 'แทงจำหน่าย', 'จำหน่ายแล้ว'] };
+const USAGE_ICONS = { 'พร้อมใช้งาน': 'badge-check', 'ใช้งานได้': 'circle-check', 'กำลังใช้งาน': 'monitor-check', 'เครื่องสำรอง': 'package-check', 'อยู่ระหว่างยืม-คืน': 'arrow-left-right', 'ซ่อมบำรุง': 'wrench', 'รอแทงจำหน่าย': 'clock-3', 'แทงจำหน่ายแล้ว': 'archive' };
+const usageGroup = asset => { const st = String(asset.status || '').trim(); return Object.keys(USAGE_MATCHES).find(k => USAGE_MATCHES[k].includes(st)) || ''; };
 const KNOWN_CARD_CATS = new Set(CATEGORY_CARDS.slice(0, -1).map(c => c[0]));
 const catKey = value => normalizeAssetCategory(value).replace(/\.+$/, '').trim();
 function assetBuilding(asset) { return asset.building?.trim() || (asset.location ? buildingName(asset.location) : '') || 'ไม่ระบุอาคาร'; }
 function pickMatches(pick, asset) {
   if (!pick) return true;
-  if (pick.type === 'status') return (USAGE_MATCHES[pick.key] || [pick.key]).some(name => (statusMetrics.find(m => m.name === name)?.matches || [name]).includes(asset.status));
+  if (pick.type === 'status') return USAGE_MATCHES[pick.key] ? usageGroup(asset) === pick.key : String(asset.status || '').trim() === pick.key;
   if (pick.type === 'bld') return assetBuilding(asset) === pick.key;
   const cat = catKey(asset.category);
   if (pick.key === 'อื่น ๆ') return !KNOWN_CARD_CATS.has(cat);
@@ -913,13 +916,14 @@ function buildDashboardCtx(assetPanel) {
   const buildingCounts = new Map((catalogs.buildings || []).map(name => [String(name).trim(), 0]));
   bldAssets.forEach(asset => { const name = assetBuilding(asset); buildingCounts.set(name, (buildingCounts.get(name) || 0) + 1); });
   const countIn = (list, test) => list.filter(test).length;
-  const usageOf = a => Object.keys(USAGE_MATCHES).find(k => pickMatches({ type: 'status', key: k }, a)) || '';
+  const usageOf = usageGroup;
   const rdAll = dashboardYears().slice().sort((a, b) => a - b);
   let rdSel; try { rdSel = JSON.parse(localStorage.getItem('bcn-ckr-rd-years') || '[]').filter(y => rdAll.includes(y)); } catch { rdSel = []; }
   if (!rdSel.length) rdSel = rdAll.slice(-3);
   const radar = { allYears: rdAll, years: rdSel.sort((a, b) => a - b), rows: assets.filter(inDashboardDept).filter(inDashboardPick).map(a => ({ year: fiscalYear(a), cat: KNOWN_CARD_CATS.has(catKey(a.category)) ? catKey(a.category) : 'อื่น ๆ', usage: usageOf(a), img: Boolean(a.image_path || a.image_paths?.length), owner: Boolean(String(a.assignee || '').trim()), sn: Boolean(String(a.serial_number || '').trim()) })) };
   const ages = ageSummary(assets.filter(inDashboardDept).filter(inDashboardPick));
-  return { radar, ages, buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: [...new Map(assetCategories.map(name => [catKey(name), name])).values()].map(name => { const inCat = catAssets.filter(asset => catKey(asset.category) === catKey(name)); return { name: catKey(name), count: inCat.length, icon: categoryIcon(name), items: catTopItems(inCat) }; }), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
+  const usage = Object.keys(USAGE_MATCHES).map(name => ({ name, icon: USAGE_ICONS[name], count: countIn(statusAssets, a => usageGroup(a) === name) }));
+  return { radar, ages, usage, buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: [...new Map(assetCategories.map(name => [catKey(name), name])).values()].map(name => { const inCat = catAssets.filter(asset => catKey(asset.category) === catKey(name)); return { name: catKey(name), count: inCat.length, icon: categoryIcon(name), items: catTopItems(inCat) }; }), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
 }
 
 function pickChip() {
