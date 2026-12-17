@@ -14,6 +14,8 @@ import './asset-table.css';
 import './settings-categories.css';
 import './wide-layout.css';
 import { csvPreview } from './csv-preview.js';
+import { pageSlice, mountFooter } from './table-pager.js';
+import './table-pager.css';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -736,7 +738,9 @@ async function loadAssetThumbnails() {
 
 function primaryAssetImage(asset) { return Array.isArray(asset.image_paths) && asset.image_paths.length ? asset.image_paths[0] : asset.image_path; }
 function tableRows() {
-  const rows = filteredAssets().slice(0, view === 'dashboard' ? 5 : 100);
+  const all = filteredAssets();
+  const rows = pageSlice(all, [view, searchTerm, categoryFilter, statusFilter, dashboardYear, dashboardDept, JSON.stringify(dashPick)].join('|'));
+  queueMicrotask(() => { mountFooter(all.length, icon, updateRows); renderIcons(); });
   if (!rows.length) return `<tr><td colspan="8"><div class="table-empty">${icon('search-x', 21)}<span>ไม่พบรายการที่ตรงกับการค้นหา</span></div></td></tr>`;
   return rows.map(a => {
     const imagePath = primaryAssetImage(a);

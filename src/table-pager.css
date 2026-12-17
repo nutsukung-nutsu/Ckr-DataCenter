@@ -1,0 +1,9 @@
+/* Asset table footer: info · rows-per-page · page buttons */
+.table-bottom.has-pager{height:auto;min-height:50px;padding:8px 16px;gap:10px 16px;flex-wrap:wrap}
+.table-bottom .pager-right{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.table-bottom .page-size{display:flex;align-items:center;gap:7px;color:#708a95;font-size:12px}
+.table-bottom .page-size select{height:30px;border:1px solid #d9e6e9;border-radius:7px;padding:0 8px;background:#fff;color:#2a5264;font:inherit;font-size:12px;outline:none;cursor:pointer}
+.table-bottom .page-size select:focus{border-color:#36a9b4;box-shadow:0 0 0 3px #def1f1}
+.table-bottom .pagination button:not(:disabled):not(.current-page):hover{background:#eef7f8;color:#168392}
+.table-bottom .pagination button{min-width:28px;width:auto;padding:0 6px}
+@media(max-width:760px){.table-bottom.has-pager{justify-content:center}.table-bottom .pager-right{justify-content:center}}
