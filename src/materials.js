@@ -1,4 +1,5 @@
 import { can } from './roles.js';
+import { csvPreview } from './csv-preview.js';
 const DEMO_KEY = 'bcn-ckr-demo-materials';
 const MOVEMENT_KEY = 'bcn-ckr-demo-material-movements';
 const sampleMaterials = [
@@ -204,13 +205,27 @@ export async function renderMaterialsPage(context) {
   async function importCsv(file) {
     const text = (await file.text()).replace(/^\uFEFF/, ''); const rows = parseCsv(text);
     if (rows.length < 2) return toast('ไฟล์ CSV ไม่มีรายการข้อมูล', true);
-    const headers = rows.shift().map(header => header.trim().toLocaleLowerCase());
-    const get = (row, ...names) => { const index = headers.findIndex(header => names.includes(header)); return index < 0 ? '' : row[index]?.trim() || ''; };
+    const rawHeaders = rows.shift();
+    const headers = rawHeaders.map(header => header.trim().toLocaleLowerCase());
+    const usedColumns = new Set();
+    const get = (row, ...names) => { const index = headers.findIndex(header => names.includes(header)); if (index >= 0) usedColumns.add(index); return index < 0 ? '' : row[index]?.trim() || ''; };
+    const knownSkus = new Set(materials.map(item => String(item.sku || '').trim().toLocaleLowerCase()).filter(Boolean)); const fileSkus = new Set();
+    const checks = rows.map(row => {
+      const missing = [['ชื่อวัสดุ', get(row, 'ชื่อวัสดุ', 'ชื่อ', 'name')], ['หมวดหมู่', get(row, 'หมวดหมู่', 'ประเภท', 'category')], ['หน่วย', get(row, 'หน่วย', 'หน่วยนับ', 'unit')]].filter(([, value]) => !value).map(([label]) => label);
+      ['รหัสวัสดุ', 'รหัส', 'sku', 'จำนวนรับเข้า', 'รับเข้า', 'quantity', 'จำนวนขั้นต่ำ', 'ขั้นต่ำ', 'minimum_quantity', 'ประเภทหมึก', 'ชนิดหมึก', 'ink_type', 'สถานที่จัดเก็บ', 'สถานที่', 'location', 'รายละเอียด', 'description'].forEach(name => get(row, name));
+      if (missing.length) return { cells: row, status: 'skip', reason: `ไม่มี${missing.join(', ')}` };
+      const sku = get(row, 'รหัสวัสดุ', 'รหัส', 'sku').toLocaleLowerCase(); const qtyText = get(row, 'จำนวนรับเข้า', 'รับเข้า', 'quantity');
+      const note = qtyText && !Number.isFinite(Number(qtyText)) ? `จำนวนรับเข้า “${qtyText}” ไม่ใช่ตัวเลข · จะนับเป็น 0` : '';
+      if (sku && (knownSkus.has(sku) || fileSkus.has(sku))) { const result = { cells: row, status: 'update', note: note || (fileSkus.has(sku) ? 'รหัสซ้ำในไฟล์ · จะอัปเดตทับแถวก่อนหน้า' : 'มีรหัสนี้แล้ว · จะอัปเดตข้อมูลและรับเข้าเพิ่ม') }; fileSkus.add(sku); return result; }
+      if (sku) fileSkus.add(sku);
+      return { cells: row, status: 'new', note };
+    });
+    if (!await csvPreview({ title: 'นำเข้าวัสดุจากไฟล์ CSV', fileName: file.name, headers: rawHeaders, rows: checks, usedColumns })) return;
     let imported = 0; let failed = 0;
-    for (const row of rows) {
+    for (const [rowIndex, row] of rows.entries()) {
+      if (checks[rowIndex].status === 'skip') { failed++; continue; }
       const name = get(row, 'ชื่อวัสดุ', 'ชื่อ', 'name'); const categoryName = get(row, 'หมวดหมู่', 'ประเภท', 'category');
       const unit = get(row, 'หน่วย', 'หน่วยนับ', 'unit');
-      if (!name || !categoryName || !unit) { failed++; continue; }
       const sku = get(row, 'รหัสวัสดุ', 'รหัส', 'sku') || `MAT-${Date.now()}-${imported}`;
       const qty = Number(get(row, 'จำนวนรับเข้า', 'รับเข้า', 'quantity')) || 0;
       const min = Number(get(row, 'จำนวนขั้นต่ำ', 'ขั้นต่ำ', 'minimum_quantity')) || 0;
