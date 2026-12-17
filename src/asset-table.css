@@ -177,3 +177,4 @@ body .status-pill.muted{background:#5f7080;color:#fff}
 .axh-list li{display:flex;align-items:flex-start;gap:6px;line-height:1.45}
 .axh-list li svg{flex:none;margin-top:3px;color:#0f9d58}
 .axh-table th{text-align:center}
+.axh-note svg{flex:none;color:#b26a00}
