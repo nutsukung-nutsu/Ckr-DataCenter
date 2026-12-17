@@ -1,26 +1,7 @@
-/* Registry (ทะเบียนครุภัณฑ์) dropdown: keep it short enough to fit the screen. Desktop only; mobile menu is unchanged. */
+/* Registry (ทะเบียนครุภัณฑ์) dropdown: same look, categories in two columns so it fits the screen. Desktop only; mobile menu unchanged. */
 @media(min-width:901px){
-  .topnav-shell #nav-panel-registry{padding:12px 0 12px}
-  .topnav-shell #nav-panel-registry .nav-group-title{padding:9px 24px}
-
-  /* A: same look, two columns */
-  .nd-a #nav-panel-registry{min-width:640px}
-  .nd-a #nav-panel-registry .nav-sublist{display:grid;grid-template-columns:1fr 1fr;column-gap:6px;margin:4px 18px 8px 24px}
-  .nd-a #nav-panel-registry .nav-dash{padding:7px 14px 7px 18px;font-size:14px}
-
-  /* B: same look, one column, compact rows + scroll inside the menu */
-  .nd-b #nav-panel-registry{min-width:340px}
-  .nd-b #nav-panel-registry .nav-sublist{max-height:min(360px,calc(100vh - 300px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#bcd7da transparent;margin-right:6px}
-  .nd-b #nav-panel-registry .nav-dash{padding:5px 18px 5px 18px;font-size:14px}
-
-  /* C: two columns, colour dot per category (matches dashboard cards), empty categories faded */
-  .nd-c #nav-panel-registry{min-width:660px}
-  .nd-c #nav-panel-registry .nav-sublist{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin:6px 18px 10px;padding:0;border-left:0}
-  .nd-c #nav-panel-registry .nav-dash{padding:8px 12px;border-radius:9px;font-size:14px;color:#2f4a50}
-  .nd-c #nav-panel-registry .nav-dash>span:before{content:'';display:inline-block;width:9px;height:9px;margin:0 10px 1px 0;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 18%,transparent);vertical-align:middle}
-  .nd-c #nav-panel-registry .nav-dash:hover{background:color-mix(in srgb,var(--c) 9%,#fff);color:#183338}
-  .nd-c #nav-panel-registry .nav-dash small{background:color-mix(in srgb,var(--c) 14%,#fff);color:color-mix(in srgb,var(--c) 75%,#123)}
-  .nd-c #nav-panel-registry .nav-dash.is-empty{color:#8aa0a5}
-  .nd-c #nav-panel-registry .nav-dash.is-empty small{background:#f1f5f5;color:#9fb1b5}
-  .nd-c #nav-panel-registry .nav-dash.active{background:color-mix(in srgb,var(--c) 12%,#fff)}
+  #nav-panel-registry{min-width:640px;padding:12px 0}
+  #nav-panel-registry .nav-group-title{padding:9px 24px}
+  #nav-panel-registry .nav-sublist{display:grid;grid-template-columns:1fr 1fr;column-gap:6px;margin:4px 18px 8px 24px}
+  #nav-panel-registry .nav-dash{padding:7px 14px 7px 18px;font-size:14px}
 }
