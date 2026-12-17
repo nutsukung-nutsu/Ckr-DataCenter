@@ -751,18 +751,33 @@ async function openBulkEdit() {
   const rows = assets.filter(a => selectedAssetIds.has(String(a.id)));
   if (!rows.length) return;
   const fields = [
-    { key: 'status', label: 'สถานะ', type: 'select', options: () => statusMetrics.map(m => m.name) },
-    { key: 'department', label: 'หน่วยงาน', type: 'select', options: () => catalogs.departments },
-    { key: 'assignee', label: 'ผู้รับผิดชอบ', type: 'select', options: d => departmentAssigneeNames(d.department) },
-    { key: 'building', label: 'อาคาร', type: 'select', options: () => catalogs.buildings },
-    { key: 'floor', label: 'ชั้น', type: 'select', options: () => catalogs.floors },
-    { key: 'location', label: 'สถานที่', type: 'select', options: () => catalogs.locations },
+    { key: 'status', optionType: 'asset_statuses', label: 'สถานะ', type: 'select', options: () => statusMetrics.map(m => m.name) },
+    { key: 'department', optionType: 'departments', label: 'หน่วยงาน', type: 'select', options: () => catalogs.departments },
+    { key: 'assignee', optionType: 'assignees', label: 'ผู้รับผิดชอบ', type: 'select', options: d => departmentAssigneeNames(d.department) },
+    { key: 'building', optionType: 'buildings', label: 'อาคาร', type: 'select', options: () => catalogs.buildings },
+    { key: 'floor', optionType: 'floors', label: 'ชั้น', type: 'select', options: () => catalogs.floors },
+    { key: 'location', optionType: 'locations', label: 'สถานที่', type: 'select', options: () => catalogs.locations },
     { key: 'fiscal_year', label: 'ปีงบประมาณ', type: 'number' },
   ];
   // Changing หน่วยงาน clears ผู้รับผิดชอบ when that person is not under the new department (same as the edit form).
   const onDepartmentChange = (next, prev) => (next.department !== prev.department && next.assignee && next.department && !departmentAssigneeNames(next.department).includes(next.assignee) ? { assignee: '' } : {});
-  const patches = await bulkEdit({ rows, fields, onDepartmentChange });
-  if (!patches?.size) return;
+  const deptId = name => systemOptions.find(o => o.option_type === 'departments' && o.value === name)?.id || null;
+  // Add a missing value to ตั้งค่าระบบ from the dropdown (addSystemOption returns the existing one instead of duplicating).
+  const onAdd = async (field, value, draft) => {
+    const parent = field.optionType === 'assignees' ? deptId(draft.department) : null;
+    if (field.optionType === 'assignees' && !parent) { toast('เลือกหน่วยงานก่อน จึงจะเพิ่มผู้รับผิดชอบได้', true); return null; }
+    const option = await addSystemOption(field.optionType, value, parent, '', { keepCurrentView: true });
+    return option?.value || null;
+  };
+  // Rename a settings value; editSystemOption also renames it on every asset that used the old name.
+  const onRename = async (field, from, to, draft) => {
+    const same = o => o.option_type === field.optionType && o.value === from;
+    const option = (field.optionType === 'assignees' && systemOptions.find(o => same(o) && String(o.department_id || '') === String(deptId(draft.department) || ''))) || systemOptions.find(same);
+    if (!option) { toast(`“${from}” ไม่ได้อยู่ในตั้งค่าระบบ จึงแก้ชื่อจากที่นี่ไม่ได้`, true); return false; }
+    return (await editSystemOption(option.id, to, option.assignee_type, { keepCurrentView: true })) === true;
+  };
+  const patches = await bulkEdit({ rows, fields, onDepartmentChange, canManage: canManageSettings(), onAdd, onRename });
+  if (!patches?.size) { renderContent(); renderIcons(); return; }
   await saveBulkPatches(patches);
 }
 async function saveBulkPatches(patches) {
