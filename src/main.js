@@ -1347,13 +1347,14 @@ function historyValue(field, v) {
 function historyChanges(h) {
   if (h.action === 'insert') return [{ text: 'ลงข้อมูลครั้งแรก' }];
   if (h.action === 'delete') return [{ text: 'ลบรายการ' }];
+  if (h.action === 'inspect') { const c = h.changes || {}; const checks = Object.entries(c.checks || {}).filter(([, v]) => v).map(([k]) => INSPECT_CHECKS[k] || k); return [{ label: 'ผลตรวจ', text: c.result || '—' }, ...(checks.length ? [{ label: 'รายการที่ผ่าน', text: checks.join(' · ') }] : []), ...(c.note ? [{ label: 'หมายเหตุ', text: c.note }] : [])]; }
   return Object.entries(h.changes || {}).filter(([k]) => !HISTORY_SKIP.has(k)).map(([k, c]) => k === 'image_paths' ? { label: 'รูปภาพ', text: 'อัปเดตรูปภาพ' } : { label: HISTORY_FIELD_LABELS[k] || k, from: historyValue(k, c.old), to: historyValue(k, c.new) });
 }
 function historyChangeHtml(c) {
   if (!c.from) return `<span class="axh-chg">${c.label ? `<b>${escapeHtml(c.label)}</b> ` : ''}${escapeHtml(c.text)}</span>`;
   return `<span class="axh-chg"><b>${escapeHtml(c.label)}</b> <s>${escapeHtml(c.from)}</s> ${icon('arrow-right', 12)} <ins>${escapeHtml(c.to)}</ins></span>`;
 }
-const HISTORY_ACTIONS = { insert: ['เพิ่มข้อมูล', 'is-new', 'file-plus-2'], update: ['แก้ไข', 'is-upd', 'pencil'], delete: ['ลบ', 'is-del', 'trash-2'] };
+const HISTORY_ACTIONS = { inspect: ['ตรวจสอบ', 'is-chk', 'clipboard-check'], insert: ['เพิ่มข้อมูล', 'is-new', 'file-plus-2'], update: ['แก้ไข', 'is-upd', 'pencil'], delete: ['ลบ', 'is-del', 'trash-2'] };
 function assetHistoryHtml(rows) {
   const list = rows.filter(h => historyChanges(h).length);
   const title = `<h3>${icon('list-checks', 15)} ประวัติการแก้ไขทั้งหมด <small>${list.length} ครั้ง</small></h3>`;
@@ -1380,18 +1381,70 @@ function openAssetHistoryPopup(a, rows) {
 async function loadAssetHistory(a, box, modal) {
   if (!box) return;
   let rows;
-  if (!supabase) rows = demoHistory(a);
+  if (!supabase) rows = [...(demoInspections[a.id] || []), ...demoHistory(a)];
   else {
     const { data, error } = await supabase.from('it_asset_history').select('action,changes,changed_by_name,changed_at').eq('asset_id', a.id).order('changed_at', { ascending: false }).limit(200);
     if (error) { box.innerHTML = ''; return; }
     rows = data || [];
   }
   const count = rows.filter(h => historyChanges(h).length).length;
-  box.innerHTML = `<button type="button" class="axh-open">${icon('list-checks', 16)} ดูประวัติการบันทึกและแก้ไขทั้งหมด <small>${count} ครั้ง</small>${icon('chevron-right', 16)}</button>`;
+  const last = rows.find(h => h.action === 'inspect');
+  const lastHtml = last ? (() => { const t = thaiDateTime(last.changed_at); const r = last.changes?.result || '—'; return `<div class="ins-last ${inspectTone(r)}">${icon('clipboard-check', 16)}<span>ตรวจสอบล่าสุด <b>${t.date} · ${t.time}</b> โดย ${escapeHtml(last.changed_by_name || 'ไม่ทราบชื่อ')}</span><em>${escapeHtml(r)}</em></div>`; })() : `<div class="ins-last is-none">${icon('clipboard-check', 16)}<span>ยังไม่เคยบันทึกการตรวจสอบ</span></div>`;
+  box.innerHTML = lastHtml + `<button type="button" class="axh-open">${icon('list-checks', 16)} ดูประวัติการบันทึกและแก้ไขทั้งหมด <small>${count} ครั้ง</small>${icon('chevron-right', 16)}</button>`;
   renderIcons();
   const open = () => openAssetHistoryPopup(a, rows);
   box.querySelector('.axh-open').onclick = open;
   modal?.querySelectorAll('.axa-card').forEach(card => { card.classList.add('is-clickable'); card.title = 'คลิกเพื่อดูประวัติทั้งหมด'; card.onclick = open; });
+}
+const INSPECT_RESULTS = [['พร้อมใช้งาน', 'is-ok'], ['กำลังใช้งาน', 'is-ok'], ['เครื่องสำรอง', 'is-ok'], ['ชำรุด', 'is-bad'], ['ซ่อมบำรุง', 'is-warn'], ['รอแทงจำหน่าย', 'is-warn'], ['แทงจำหน่ายแล้ว', 'is-other']];
+const INSPECT_OTHER = '__other__';
+const INSPECT_CHECKS = { exterior: 'สภาพภายนอกปกติ', working: 'เปิดใช้งานได้', location: 'อยู่ตำแหน่งตามทะเบียน', label: 'ป้ายเลขครุภัณฑ์ครบ' };
+const demoInspections = {};
+function inspectTone(r) { return (INSPECT_RESULTS.find(([n]) => n === r) || [, 'is-other'])[1]; }
+function inspectFormHtml(current) {
+  const pick = INSPECT_RESULTS.some(([n]) => n === current) ? current : INSPECT_RESULTS[0][0];
+  const results = `<div class="ins-results" role="radiogroup" aria-label="ผลการตรวจสอบ">${INSPECT_RESULTS.map(([r, tone]) => `<label class="ins-chip ${tone}"><input type="radio" name="ins-result" value="${escapeHtml(r)}" ${r === pick ? 'checked' : ''} /><span>${escapeHtml(r)}</span></label>`).join('')}<label class="ins-chip is-other is-add"><input type="radio" name="ins-result" value="${INSPECT_OTHER}" /><span>${icon('plus', 14)} เพิ่มผลตรวจเอง</span></label></div><input type="text" class="ins-other" maxlength="80" placeholder="พิมพ์ผลการตรวจสอบ เช่น ส่งคืนผู้ขาย" hidden />`;
+  const checks = `<div class="ins-label">รายการตรวจ</div><div class="ins-checks">${Object.entries(INSPECT_CHECKS).map(([k, v]) => `<label><input type="checkbox" name="ins-check" value="${k}" checked /> ${escapeHtml(v)}</label>`).join('')}</div><div class="ins-add"><input type="text" class="ins-add-input" maxlength="80" placeholder="พิมพ์รายการตรวจเพิ่มเอง เช่น แบตเตอรี่เก็บไฟได้" /><button type="button" class="button secondary ins-add-btn">${icon('plus', 15)} เพิ่มรายการ</button></div>`;
+  return `<div class="ins-label">ผลการตรวจสอบ <i>*</i></div>${results}${checks}<div class="ins-label">หมายเหตุการตรวจสอบ</div><textarea class="ins-note" rows="3" maxlength="2000" placeholder="เช่น หน้าจอมีรอยขีดข่วน, ย้ายไปห้อง 302 แล้ว"></textarea>`;
+}
+async function saveInspection(a, root) {
+  const picked = root.querySelector('input[name="ins-result"]:checked')?.value;
+  const otherText = root.querySelector('.ins-other')?.value.trim();
+  const result = picked === INSPECT_OTHER ? otherText : picked;
+  const note = root.querySelector('.ins-note').value.trim();
+  const checks = Object.fromEntries([...root.querySelectorAll('input[name="ins-check"]')].map(c => [c.value.replace(/^custom:/, ''), c.checked]));
+  if (!result) { toast(picked === INSPECT_OTHER ? 'กรุณาพิมพ์ผลการตรวจสอบ' : 'กรุณาเลือกผลการตรวจสอบ', true); root.querySelector('.ins-other:not([hidden])')?.focus(); return false; }
+  if (!supabase) { (demoInspections[a.id] ||= []).unshift({ action: 'inspect', changed_at: new Date().toISOString(), changed_by_name: session?.user?.email || 'ผู้ใช้ตัวอย่าง', changes: { result, note, checks } }); toast('บันทึกการตรวจสอบเรียบร้อย'); return true; }
+  const { error } = await supabase.rpc('record_asset_inspection', { p_asset_id: a.id, p_result: result, p_note: note || null, p_checks: checks });
+  if (error) { toast(/record_asset_inspection|schema cache/.test(error.message) ? 'ยังไม่ได้รัน SQL สำหรับการตรวจสอบใน Supabase' : 'บันทึกไม่สำเร็จ: ' + error.message, true); return false; }
+  toast('บันทึกการตรวจสอบเรียบร้อย'); return true;
+}
+function bindInspectForm(root) {
+  const other = root.querySelector('.ins-other');
+  const syncOther = () => { if (other) { other.hidden = root.querySelector('input[name="ins-result"]:checked')?.value !== INSPECT_OTHER; if (!other.hidden) other.focus(); } };
+  root.querySelectorAll('input[name="ins-result"]').forEach(r => r.addEventListener('change', syncOther));
+  const input = root.querySelector('.ins-add-input'), list = root.querySelector('.ins-checks');
+  const add = () => {
+    const text = input.value.trim(); if (!text) return input.focus();
+    const known = [...list.querySelectorAll('label')].some(l => l.textContent.trim() === text);
+    if (known) { toast('มีรายการนี้แล้ว', true); return; }
+    const label = document.createElement('label'); label.className = 'is-custom';
+    label.innerHTML = `<input type="checkbox" name="ins-check" value="custom:${escapeHtml(text)}" checked /> <span>${escapeHtml(text)}</span><button type="button" class="ins-del" aria-label="ลบรายการ ${escapeHtml(text)}">${icon('x', 13)}</button>`;
+    list.appendChild(label); renderIcons(); input.value = ''; input.focus();
+  };
+  root.querySelector('.ins-add-btn')?.addEventListener('click', add);
+  input?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  list?.addEventListener('click', e => { const del = e.target.closest('.ins-del'); if (del) { e.preventDefault(); del.closest('label').remove(); } });
+}
+function openInspectionPopup(a, onSaved) {
+  const pop = document.createElement('div'); pop.className = 'modal-backdrop axh-backdrop';
+  pop.innerHTML = `<section class="asset-modal af ins-pop" role="dialog" aria-modal="true" aria-labelledby="ins-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('clipboard-check', 22)}</div><div class="axd-head-text"><h2 id="ins-title">บันทึกการตรวจสอบ</h2><p>${escapeHtml(a.name || '—')} · ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body"><div class="ins-when">${icon('calendar-clock', 15)} ตรวจสอบเมื่อ ${(t => `${t.date} เวลา ${t.time}`)(thaiDateTime(new Date()))} · ${escapeHtml(a.location || 'ไม่ระบุสถานที่')}</div>${inspectFormHtml(a.status)}</div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ยกเลิก</button><button type="button" class="button primary" data-save>${icon('save', 15)} บันทึกการตรวจสอบ</button></div></section>`;
+  document.body.appendChild(pop); renderIcons(); bindInspectForm(pop);
+  const close = () => { pop.remove(); document.removeEventListener('keydown', onKey, true); };
+  const onKey = e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); } };
+  document.addEventListener('keydown', onKey, true);
+  pop.addEventListener('click', e => { if (e.target === pop || e.target.closest('[data-close]')) close(); });
+  pop.querySelector('[data-save]').onclick = async e => { e.currentTarget.disabled = true; if (await saveInspection(a, pop)) { close(); onSaved?.(); } else e.currentTarget.disabled = false; };
 }
 function openAssetDetail(id) {
   let a = assets.find(x => String(x.id) === String(id)); if (!a) return;
@@ -1401,10 +1454,12 @@ function openAssetDetail(id) {
   const modal = document.createElement('div'); modal.className = 'modal-backdrop';
   const imagesHtml = images.length ? images.map(p => `<img class="asset-thumb" data-image-path="${escapeHtml(p)}" alt="ภาพครุภัณฑ์" />`).join('') : `<div class="axd-noimg">${icon(categoryIcon(a.category), 28)}<span>ไม่มีภาพ</span></div>`;
   const canEdit = canManageAssets();
-  modal.innerHTML = `<section class="asset-modal af axd" role="dialog" aria-modal="true" aria-labelledby="axd-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('package-search', 22)}</div><div class="axd-head-text"><h2 id="axd-title">ข้อมูลครุภัณฑ์: ${escapeHtml(a.name || '—')}</h2><p>เลขครุภัณฑ์: ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" id="axd-close" aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body"><div class="axd-images" id="axd-images">${imagesHtml}</div>${canEdit ? `<div class="axd-image-tools"><button type="button" class="button secondary axd-photo-btn" id="axd-photo">${icon('image-up', 15)} อัปเดตรูปภาพ</button><input type="file" id="axd-photo-input" accept="image/jpeg,image/png,image/webp" multiple hidden /><small>เลือกได้สูงสุด 2 ภาพ · ภาพใหม่จะแทนที่ภาพเดิม</small></div>` : ''}<div class="axd-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}${a.notes ? `<div class="axd-row axd-notes axd-half"><span>หมายเหตุ</span><em>${escapeHtml(a.notes)}</em></div>` : ''}<div class="axd-row axd-status${a.notes ? ' axd-half' : ''}"><span>สถานะ</span><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status || '—')}</span></div></div>${assetAuditHtml(a)}<div id="axh-box"></div></div><div class="modal-actions af-foot"><button type="button" class="button secondary" id="axd-done">ปิด</button>${canEdit ? `<button type="button" class="button primary" id="axd-edit">${icon('refresh-cw', 15)} อัปเดต</button>` : ''}</div></section>`;
+  modal.innerHTML = `<section class="asset-modal af axd" role="dialog" aria-modal="true" aria-labelledby="axd-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('package-search', 22)}</div><div class="axd-head-text"><h2 id="axd-title">ข้อมูลครุภัณฑ์: ${escapeHtml(a.name || '—')}</h2><p>เลขครุภัณฑ์: ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" id="axd-close" aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body"><div class="axd-images" id="axd-images">${imagesHtml}</div>${canEdit ? `<div class="axd-image-tools"><button type="button" class="button secondary axd-photo-btn" id="axd-photo">${icon('image-up', 15)} อัปเดตรูปภาพ</button><input type="file" id="axd-photo-input" accept="image/jpeg,image/png,image/webp" multiple hidden /><small>เลือกได้สูงสุด 2 ภาพ · ภาพใหม่จะแทนที่ภาพเดิม</small></div>` : ''}<div class="axd-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}${a.notes ? `<div class="axd-row axd-notes axd-half"><span>หมายเหตุ</span><em>${escapeHtml(a.notes)}</em></div>` : ''}<div class="axd-row axd-status${a.notes ? ' axd-half' : ''}"><span>สถานะ</span><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status || '—')}</span></div></div>${assetAuditHtml(a)}<div id="axh-box"></div></div><div class="modal-actions af-foot"><button type="button" class="button secondary" id="axd-done">ปิด</button>${canEdit ? `<button type="button" class="button ins-btn" id="ins-open">${icon('clipboard-check', 15)} บันทึกการตรวจสอบ</button>` : ''}${canEdit ? `<button type="button" class="button primary" id="axd-edit">${icon('refresh-cw', 15)} อัปเดต</button>` : ''}</div></section>`;
   document.body.append(modal); renderIcons(); loadAssetThumbnails();
   const close = () => modal.remove();
-  loadAssetHistory(a, modal.querySelector('#axh-box'), modal);
+  const reloadHistory = () => { const pill = modal.querySelector('.axd-status .status-pill'); if (pill) { pill.className = `status-pill ${statusClass(a.status)}`; pill.innerHTML = `<i></i>${escapeHtml(a.status || '—')}`; } try { updateRows(); } catch {} return loadAssetHistory(a, modal.querySelector('#axh-box'), modal); };
+  reloadHistory();
+  modal.querySelector('#ins-open')?.addEventListener('click', () => openInspectionPopup(a, reloadHistory));
   modal.querySelector('#axd-close').onclick = close; modal.querySelector('#axd-done').onclick = close;
   modal.onclick = e => { if (e.target === modal) close(); };
   modal.querySelector('#axd-edit')?.addEventListener('click', () => { close(); openAssetModal(a); });
