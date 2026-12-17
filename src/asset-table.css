@@ -71,3 +71,17 @@ body .status-pill.purple{background:#6a55c9;color:#fff}
 body .status-pill.muted{background:#5f7080;color:#fff}
 .axd-row.axd-notes{grid-column:1/-1;flex-direction:column;gap:4px}
 .axd-row.axd-notes em{text-align:left;white-space:pre-line}
+/* Record history (who entered / last updated) in asset detail */
+.axa-sec{margin-top:18px;padding-top:14px;border-top:1px solid #e4eef0}
+.axa-sec h3{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-size:14px;font-weight:800;color:#123f47}
+.axa-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.axa-card{border:1px solid #dcecee;border-radius:12px;padding:10px 12px;background:#f7fbfb}
+.axa-card.is-upd{background:#f5f9ff;border-color:#dbe7f6}
+.axa-card-top{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#5d7b82;margin-bottom:8px}
+.axa-who{display:flex;align-items:center;gap:10px}
+.axa-who i{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-content:center;font-style:normal;font-weight:800;color:#fff;background:#14958f}
+.axa-card.is-upd .axa-who i{background:#2b8fd6}
+.axa-who b{display:block;font-size:14px;color:#123f47}
+.axa-who small{display:block;font-size:12.5px;color:#5d7b82;margin-top:2px}
+.axa-empty{font-size:13px;color:#8aa3a8;padding:6px 0}
+@media (max-width:700px){.axa-cards{grid-template-columns:1fr}}
