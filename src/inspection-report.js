@@ -108,38 +108,71 @@ function toCsv(rows) {
   return '\ufeff' + [head, ...rows.map((r, i) => [i + 1, r.a.asset_code, r.a.name, r.a.department, r.a.location, r.last?.changes?.result || 'ยังไม่ตรวจ', r.last ? thDateTime(r.last.changed_at) : '', r.last?.changed_by_name || '', r.list.length, r.last?.changes?.note || ''])].map(l => l.map(q).join(',')).join('\r\n');
 }
 
-export async function renderInspectionReport({ content, supabase, assets: allAssets, results, icon, renderIcons, escapeHtml: esc, toast, mode }) {
+export async function renderInspectionReport({ content, supabase, assets: allAssets, results, icon, renderIcons, escapeHtml: esc, mode }) {
   const now = bkk(new Date());
   if (!state.month) state.month = [now.y, now.m];
   if (!state.fy) state.fy = fyOf(now);
   if (mode) state.mode = mode;
-  const uniq = key => [...new Set(allAssets.map(a => String(a[key] || '').trim()).filter(Boolean))].sort((x, y) => k === 'year' ? Number(y) - Number(x) : x.localeCompare(y, 'th'));
   const catKey = v => String(v || '').trim().replace(/^ครุภัณฑ์/, '').replace(/\.+$/, '');
   const FILTERS = [['year', 'fiscal_year', 'ปีงบประมาณ', 'ทุกปีงบประมาณ'], ['cat', 'category', 'หมวดหมู่', 'ทุกหมวดหมู่'], ['type', 'asset_type', 'ประเภท', 'ทุกประเภท'], ['dept', 'department', 'หน่วยงาน', 'ทุกหน่วยงาน'], ['loc', 'location', 'สถานที่ใช้งาน/จัดเก็บ', 'ทุกสถานที่']];
   const val = (a, key) => key === 'category' ? catKey(a.category) : String(a[key] || '').trim();
   const matches = (a, skip) => FILTERS.every(([k, key]) => k === skip || !state[k] || val(a, key) === state[k]);
-  const options = {};
-  FILTERS.forEach(([k, key]) => { options[k] = [...new Set(allAssets.filter(a => matches(a, k)).map(a => val(a, key)).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'th')); if (state[k] && !options[k].includes(state[k])) options[k].push(state[k]); });
-  const assets = allAssets.filter(a => matches(a));
-  const scopeLabel = FILTERS.map(([k]) => state[k] && (k === 'cat' ? 'ครุภัณฑ์' + state[k] : k === 'year' ? 'ครุภัณฑ์ปีงบประมาณ ' + state[k] : state[k])).filter(Boolean).join(' · ');
-  const anyFilter = FILTERS.some(([k]) => state[k]);
-  const sel = (id, label, all, list, cur) => `<label class="ir-filter"><span>${label}</span><select id="${id}" class="ir-select"><option value="">${all}</option>${list.map(v => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(id === 'ir-f-cat' ? 'ครุภัณฑ์' + v : v)}</option>`).join('')}</select></label>`;
-  content.innerHTML = `<div class="page-heading ir-heading"><div><h1>รายงานตรวจสอบครุภัณฑ์</h1><p>สรุปผลการตรวจสอบจากที่บันทึกในหน้าข้อมูลครุภัณฑ์</p></div><div class="heading-actions"><button class="button secondary" id="ir-csv">${icon('file-down', 16)} ส่งออก CSV</button><button class="button primary" id="ir-print">${icon('printer', 16)} พิมพ์ / PDF</button></div></div>
-  <div class="ir-bar-top"><div class="ir-mode">${[['month', 'รายเดือน'], ['year', 'ประจำปี']].map(([k, l]) => `<button type="button" data-ir-mode="${k}" class="${state.mode === k ? 'active' : ''}">${l}</button>`).join('')}</div>${periodPicker(esc)}</div><div class="ir-filters">${FILTERS.map(([k, , label, all]) => sel('ir-f-' + k, label, all, options[k], state[k])).join('')}${anyFilter ? `<button type="button" class="ir-clear" id="ir-clear">${icon('x', 14)} ล้างตัวกรอง</button>` : ''}</div><p class="ir-scope"><b>${periodLabel()}</b>${scopeLabel ? ` · ${esc(scopeLabel)}` : ' · ครุภัณฑ์ทั้งหมด'}</p><div id="ir-body" class="ir-body ir-layout-a irc-${new URLSearchParams(location.search).get('irc') || '1'}"><div class="ir-loading">กำลังโหลดข้อมูล…</div></div>`;
+  const sortVals = (k, list) => list.sort((x, y) => k === 'year' ? Number(y) - Number(x) || y.localeCompare(x, 'th') : x.localeCompare(y, 'th'));
+  const scopeLabel = () => FILTERS.map(([k]) => state[k] && (k === 'cat' ? 'ครุภัณฑ์' + state[k] : k === 'year' ? 'ครุภัณฑ์ปีงบประมาณ ' + state[k] : state[k])).filter(Boolean).join(' · ');
+  const sel = (k, label, all, list, cur) => `<label class="ir-filter"><span>${label}</span><select id="ir-f-${k}" data-ir-f="${k}" class="ir-select"><option value="">${all}</option>${list.map(v => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(k === 'cat' ? 'ครุภัณฑ์' + v : v)}</option>`).join('')}</select></label>`;
+
+  // Shell is drawn once; later changes repaint only the parts that changed.
+  content.innerHTML = `<div class="ir-page"><div class="page-heading ir-heading"><div><h1>รายงานตรวจสอบครุภัณฑ์</h1><p>สรุปผลการตรวจสอบจากที่บันทึกในหน้าข้อมูลครุภัณฑ์</p></div><div class="heading-actions"><button class="button secondary" id="ir-csv">${icon('file-down', 16)} ส่งออก CSV</button><button class="button primary" id="ir-print">${icon('printer', 16)} พิมพ์ / PDF</button></div></div>
+  <div class="ir-bar-top" id="ir-top"></div><div class="ir-filters" id="ir-filters"></div><p class="ir-scope" id="ir-scope"></p><div id="ir-body" class="ir-body ir-layout-a irc-${new URLSearchParams(location.search).get('irc') || '1'}"><div class="ir-loading">กำลังโหลดข้อมูล…</div></div></div>`;
+  const page = content.querySelector('.ir-page');
+  const top = page.querySelector('#ir-top'), filters = page.querySelector('#ir-filters'), scope = page.querySelector('#ir-scope'), body = page.querySelector('#ir-body');
+  let rows = [], s = null, token = 0, hasBody = false;
+
+  const paintTop = () => { top.innerHTML = `<div class="ir-mode">${[['month', 'รายเดือน'], ['year', 'ประจำปี']].map(([k, l]) => `<button type="button" data-ir-mode="${k}" class="${state.mode === k ? 'active' : ''}">${l}</button>`).join('')}</div>${periodPicker(esc)}`; };
+  const paintFilters = () => {
+    const focused = document.activeElement?.dataset?.irF;
+    const anyFilter = FILTERS.some(([k]) => state[k]);
+    filters.innerHTML = FILTERS.map(([k, key, label, all]) => {
+      const list = sortVals(k, [...new Set(allAssets.filter(a => matches(a, k)).map(a => val(a, key)).filter(Boolean))]);
+      if (state[k] && !list.includes(state[k])) list.push(state[k]);
+      return sel(k, label, all, list, state[k]);
+    }).join('') + (anyFilter ? `<button type="button" class="ir-clear" id="ir-clear">${icon('x', 14)} ล้างตัวกรอง</button>` : '');
+    scope.innerHTML = `<b>${esc(periodLabel())}</b> · ${esc(scopeLabel() || 'ครุภัณฑ์ทั้งหมด')}`;
+    if (focused) filters.querySelector(`[data-ir-f="${focused}"]`)?.focus({ preventScroll: true });
+  };
+  const paintBody = () => { body.innerHTML = layoutA(rows, s, results, icon, esc); hasBody = true; };
+  const refresh = async () => {
+    const my = ++token;
+    paintFilters();
+    if (!state.cache.has(periodRange()[0].toISOString()) && hasBody) body.classList.add('is-busy');
+    let inspections;
+    try { inspections = await loadInspections(supabase, allAssets, results); }
+    catch (err) { if (my !== token) return; body.classList.remove('is-busy'); hasBody = false; body.innerHTML = `<div class="empty-module">${icon('circle-alert', 26)}<strong>โหลดข้อมูลการตรวจสอบไม่ได้</strong><span>${esc(err.message || '')}</span></div>`; renderIcons(); return; }
+    if (my !== token) return;
+    rows = buildRows(allAssets.filter(a => matches(a)), inspections);
+    s = summary(rows, results);
+    const y = window.scrollY;
+    paintBody();
+    body.classList.remove('is-busy');
+    renderIcons();
+    window.scrollTo(0, y);
+  };
+
+  page.addEventListener('change', e => {
+    const k = e.target.dataset?.irF;
+    if (k) { state[k] = e.target.value; state.filter = 'all'; refresh(); return; }
+    if (e.target.id === 'ir-period') { if (state.mode === 'month') state.month = e.target.value.split('-').map(Number); else state.fy = Number(e.target.value); refresh(); }
+  });
+  page.addEventListener('click', e => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.id === 'ir-clear') { FILTERS.forEach(([k]) => { state[k] = ''; }); state.filter = 'all'; refresh(); }
+    else if (t.dataset.irMode && t.dataset.irMode !== state.mode) { state.mode = t.dataset.irMode; state.filter = 'all'; paintTop(); refresh(); }
+    else if (t.dataset.irFilter) { state.filter = t.dataset.irFilter; paintBody(); renderIcons(); }
+    else if (t.id === 'ir-print') window.print();
+    else if (t.id === 'ir-csv') { const url = URL.createObjectURL(new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' })); const link = Object.assign(document.createElement('a'), { href: url, download: `รายงานตรวจสอบครุภัณฑ์-${[periodLabel(), scopeLabel()].filter(Boolean).join('-').replace(/[\s·/]+/g, '-')}.csv` }); link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  });
+  paintTop();
   renderIcons();
-  const rerender = () => renderInspectionReport({ content, supabase, assets: allAssets, results, icon, renderIcons, escapeHtml: esc, toast });
-  FILTERS.forEach(([k]) => { content.querySelector('#ir-f-' + k).onchange = e => { state[k] = e.target.value; state.filter = 'all'; rerender(); }; });
-  content.querySelector('#ir-clear')?.addEventListener('click', () => { FILTERS.forEach(([k]) => { state[k] = ''; }); rerender(); });
-  content.querySelectorAll('[data-ir-mode]').forEach(b => b.onclick = () => { state.mode = b.dataset.irMode; state.filter = 'all'; rerender(); });
-  content.querySelector('#ir-period').onchange = e => { if (state.mode === 'month') state.month = e.target.value.split('-').map(Number); else state.fy = Number(e.target.value); rerender(); };
-  let rows;
-  try { rows = buildRows(assets, await loadInspections(supabase, allAssets, results)); }
-  catch (err) { content.querySelector('#ir-body').innerHTML = `<div class="empty-module">${icon('circle-alert', 26)}<strong>โหลดข้อมูลการตรวจสอบไม่ได้</strong><span>${esc(err.message || '')}</span></div>`; renderIcons(); return; }
-  const s = summary(rows, results);
-  const body = content.querySelector('#ir-body');
-  const paint = () => { body.innerHTML = layoutA(rows, s, results, icon, esc); renderIcons();
-    body.querySelectorAll('[data-ir-filter]').forEach(b => b.onclick = () => { state.filter = b.dataset.irFilter; paint(); }); };
-  paint();
-  content.querySelector('#ir-print').onclick = () => window.print();
-  content.querySelector('#ir-csv').onclick = () => { const url = URL.createObjectURL(new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' })); const link = Object.assign(document.createElement('a'), { href: url, download: `รายงานตรวจสอบครุภัณฑ์-${[periodLabel(), scopeLabel].filter(Boolean).join('-').replace(/[\s·/]+/g, '-')}.csv` }); link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+  await refresh();
 }

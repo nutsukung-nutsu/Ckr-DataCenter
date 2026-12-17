@@ -102,3 +102,5 @@
 .ir-filters .ir-select{max-width:none;width:100%}
 @media (max-width:900px){.ir-filters{grid-template-columns:1fr 1fr}}
 @media (max-width:560px){.ir-filters{grid-template-columns:1fr}}
+.ir-body{transition:opacity .15s ease}
+.ir-body.is-busy{opacity:.55;pointer-events:none}
