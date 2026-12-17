@@ -34,7 +34,7 @@
 .ir-table-wrap{overflow:auto;border:1px solid #e1eef0;border-radius:12px}
 .ir-table{width:100%;border-collapse:collapse;font-size:13.5px;white-space:normal;min-width:0}
 .ir-table th{background:#eef7f7;color:#123f47;font-weight:700;text-align:left;padding:9px 10px;white-space:nowrap;height:auto;font-size:13px}
-.ir-table td{padding:8px 10px;border-top:1px solid #edf3f4;color:#36585f;height:auto;font-size:13.5px;vertical-align:top}
+.ir-table td{padding:8px 10px;border-top:1px solid #edf3f4;color:#36585f;height:auto;font-size:13.5px;vertical-align:middle}
 .ir-code{white-space:nowrap;font-weight:600;color:#123f47!important}
 .ir-num{text-align:center}
 .ir-note{min-width:160px}
