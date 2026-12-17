@@ -122,26 +122,14 @@ const RD_COLORS = ['#ef6f8a', '#2f8fe0', '#26b39a', '#f2a541', '#8b6ff0'];
 // opts: { pct: values are 0-100 %, unit }
 const RD_ICONS = ['badge-check', 'wrench', 'hourglass', 'image', 'user-check', 'barcode'];
 const lvl = v => (v >= 80 ? '#1e9a6c' : v >= 50 ? '#d9822b' : '#d64560');
-// Summary card under the spider chart for one fiscal year (preview: ?rc=a|b|c).
+// Summary card under the spider chart for one fiscal year (user picked chip layout B, white).
 function yearCard(s, k, axes, esc, opts) {
   const icon = opts.icon || (() => '');
   const avg = Math.round(s.values.reduce((a, b) => a + b, 0) / (s.values.length || 1));
-  const best = s.values.reduce((bi, v, i) => (v > s.values[bi] ? i : bi), 0);
-  const worst = s.values.reduce((wi, v, i) => (v < s.values[wi] ? i : wi), 0);
   const p = v => `${Math.round(v)}%`;
-  const style = opts.card || 'a';
   const total = s.total != null ? `<span class="rc-total">${s.total.toLocaleString('th-TH')} รายการ</span>` : '';
-  if (style === 'b') {
-    return `<div class="rd-card rc-card" data-series="${k}" style="--c:${s.color}"><div class="rcb-h"><span class="rcb-name"><i></i>${esc(s.name)}${total}</span><span class="rcb-score" style="--l:${lvl(avg)}"><b>${avg}%</b><small>คะแนนเฉลี่ย</small></span></div>
-      <div class="rcb-grid">${axes.map((a, i) => `<div class="rcb-chip" style="--l:${lvl(s.values[i])}"><span class="rcb-ic">${icon(RD_ICONS[i] || 'circle', 13)}</span><span class="rcb-t">${esc(a)}</span><b>${p(s.values[i])}</b><i><em style="width:${Math.round(s.values[i])}%"></em></i></div>`).join('')}</div></div>`;
-  }
-  if (style === 'c') {
-    return `<div class="rd-card rc-card rcc" data-series="${k}" style="--c:${s.color}"><div class="rcc-l"><small>${esc(s.name)}</small><strong>${avg}<span>%</span></strong><em>คะแนนเฉลี่ย ${total}</em><div class="rcc-bar"><i style="width:${avg}%"></i></div></div>
-      <div class="rcc-r"><div class="rcc-pill"><span>${icon('trending-up', 14)}</span><div><small>ด้านที่ดีที่สุด</small><b>${esc(axes[best])} · ${p(s.values[best])}</b></div></div><div class="rcc-pill"><span>${icon('trending-down', 14)}</span><div><small>ควรปรับปรุง</small><b>${esc(axes[worst])} · ${p(s.values[worst])}</b></div></div></div></div>`;
-  }
-  const R = 26, C = 2 * Math.PI * R;
-  return `<div class="rd-card rc-card rca" data-series="${k}" style="--c:${s.color}"><div class="rca-ring"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="${R}" class="rca-track"/><circle cx="32" cy="32" r="${R}" class="rca-val" stroke-dasharray="${(C * avg / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/></svg><b>${avg}%</b></div>
-    <div class="rca-body"><div class="rca-h"><i></i>${esc(s.name)}${total}</div><small>คะแนนเฉลี่ยตัวชี้วัด 6 ด้าน</small><div class="rca-pills"><span class="rca-pill up">${icon('trending-up', 13)} ดีที่สุด: <b>${esc(axes[best])}</b> ${p(s.values[best])}</span><span class="rca-pill down">${icon('trending-down', 13)} ควรปรับปรุง: <b>${esc(axes[worst])}</b> ${p(s.values[worst])}</span></div></div></div>`;
+  return `<div class="rd-card rc-card" data-series="${k}" style="--c:${s.color}"><div class="rcb-h"><span class="rcb-name"><i></i>${esc(s.name)}${total}</span><span class="rcb-score" style="--l:${lvl(avg)}"><b>${avg}%</b><small>คะแนนเฉลี่ย</small></span></div>
+    <div class="rcb-grid">${axes.map((a, i) => `<div class="rcb-chip" style="--l:${lvl(s.values[i])}"><span class="rcb-ic">${icon(RD_ICONS[i] || 'circle', 13)}</span><span class="rcb-t">${esc(a)}</span><b>${p(s.values[i])}</b><i><em style="width:${Math.round(s.values[i])}%"></em></i></div>`).join('')}</div></div>`;
 }
 function radarSvg(axes, series, esc, opts = {}) {
   const W = 620, H = 500, cx = W / 2, cy = H / 2 + 4, R = 200, n = axes.length;
@@ -164,7 +152,7 @@ function radarSvg(axes, series, esc, opts = {}) {
   }).join('');
   const polys = series.map((s, k) => `<g class="rd-series" data-series="${k}" style="--c:${s.color}"><polygon class="rd-poly" points="${s.values.map((v, i) => pt(i, v / top).join(',')).join(' ')}"/>${s.values.map((v, i) => `<circle class="rd-dot" cx="${pt(i, v / top)[0]}" cy="${pt(i, v / top)[1]}" r="4.5"><title>${esc(s.name)} · ${esc(axes[i])}: ${fmt(v)}${opts.pct ? '' : ' รายการ'}</title></circle>`).join('')}</g>`).join('');
   const side = series.map((s, k) => yearCard(s, k, axes, esc, opts)).join('');
-  return `<div class="rd rd2"><svg viewBox="-50 0 ${W + 100} ${H}" class="rd-svg" role="img" aria-label="Spider chart">${defs}${bands}${spokes}${ticks}${polys}${labels}</svg><aside class="rd-side rc-${opts.card || 'a'}">${side}</aside></div>`;
+  return `<div class="rd rd2"><svg viewBox="-50 0 ${W + 100} ${H}" class="rd-svg" role="img" aria-label="Spider chart">${defs}${bands}${spokes}${ticks}${polys}${labels}</svg><aside class="rd-side">${side}</aside></div>`;
 }
 const RD_TITLE = 'ตัวชี้วัดคุณภาพครุภัณฑ์ 6 ด้าน เทียบตามปีงบประมาณ';
 // Each axis is a % of that fiscal year's assets meeting one indicator (user picked option A).
@@ -176,9 +164,8 @@ function radarPanel(radar, esc, icon) {
   const nowFY = (() => { const d = new Date(); return d.getFullYear() + 543 + (d.getMonth() >= 9 ? 1 : 0); })();
   const tests = [r => ['พร้อมใช้งาน', 'ใช้งานได้', 'กำลังใช้งาน', 'เครื่องสำรอง', 'อยู่ระหว่างยืม-คืน'].includes(r.usage), r => r.usage !== 'ซ่อมบำรุง', r => nowFY - r.year < 5, r => r.img, r => r.owner, r => r.sn];
   const series = years.map(y => { const list = rows.filter(r => r.year === y); return { name: `ปีงบ ${y}`, color: RD_COLORS[radar.allYears.indexOf(y) % RD_COLORS.length], total: list.length, values: tests.map(t => (list.length ? 100 * list.filter(t).length / list.length : 0)) }; });
-  const body = rows.some(r => years.includes(r.year)) ? radarSvg(RD_AXES, series, esc, { pct: true, icon, card: radar.card }) : '<div class="dv-empty">ไม่มีครุภัณฑ์ในปีงบประมาณที่เลือก</div>';
-  const sw = `<div class="ag-switch">${[['a', 'A · วงแหวนคะแนน'], ['b', 'B · ชิป 6 ด้าน'], ['c', 'C · การ์ดไล่สี']].map(([k, l]) => `<a href="?rc=${k}" class="${k === (radar.card || 'a') ? 'on' : ''}">${l}</a>`).join('')}</div>`;
-  return panel(RD_TITLE, sw + chips + body, 'rd-panel');
+  const body = rows.some(r => years.includes(r.year)) ? radarSvg(RD_AXES, series, esc, { pct: true, icon }) : '<div class="dv-empty">ไม่มีครุภัณฑ์ในปีงบประมาณที่เลือก</div>';
+  return panel(RD_TITLE, chips + body, 'rd-panel');
 }
 
 // ---- Asset age bands (pairs with the spider chart) ----
