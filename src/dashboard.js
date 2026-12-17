@@ -177,7 +177,6 @@ function agePanel(ages, esc, icon) {
   const pct = n => (known ? Math.round(100 * n / known) : 0);
   const num = n => `<bdi data-num="${n}">${n.toLocaleString('th-TH')}</bdi>`;
   const avgTxt = known ? avg.toLocaleString('th-TH', { maximumFractionDigits: 1 }) : '-';
-  const foot = `<div class="ag-foot">${unknown ? `ไม่มีวันที่จัดซื้อ ${num(unknown)} รายการ (ไม่นับรวม) · ` : ''}คำนวณจากวันที่ตรวจรับ/จัดซื้อ</div>`;
   // Gauge: 0-10+ years, needle at the average age (user picked this design).
   const cx = 160, cy = 150, R = 118, maxY = 10;
   const pa = y => Math.PI * (1 - Math.min(y, maxY) / maxY);
@@ -186,9 +185,11 @@ function agePanel(ages, esc, icon) {
   const arcs = bands.map((b, i) => { const [x1, y1] = pt(lims[i], R), [x2, y2] = pt(lims[i + 1], R); return `<path class="ag-g-arc" style="--c:${b.color}" d="M${x1},${y1} A${R},${R} 0 0 1 ${x2},${y2}"/>`; }).join('');
   const ticks = lims.map(y => { const end = y === 0 || y === maxY; const [x, yy] = end ? pt(y, R) : pt(y, R + 24); return `<text class="ag-g-tick" x="${x}" y="${end ? +yy + 34 : yy}" text-anchor="middle">${y === maxY ? `${maxY} ปีขึ้นไป` : `${y} ปี`}</text>`; }).join('');
   const [nx, ny] = pt(known ? avg : 0, R - 30);
-  const body = `<div class="ag-e"><div class="ag-gauge"><svg viewBox="0 0 320 196">${arcs}${ticks}<line class="ag-g-needle" x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}"/><circle class="ag-g-hub" cx="${cx}" cy="${cy}" r="9"/></svg><div class="ag-g-c"><strong>${avgTxt}</strong><small>ปี · อายุเฉลี่ย</small></div></div>
-    <div class="ag-tiles">${bands.map((b, i) => `<div class="ag-tile" style="--c:${b.color}"><span class="ag-tile-ic">${icon(AGE_ICONS[i], 16)}</span><div><small>${esc(b.name)}</small><b>${num(b.count)}</b><em>${pct(b.count)}%</em></div></div>`).join('')}</div></div>`;
-  return panel(AGE_TITLE, body + foot, 'ag-panel');
+  const body = `<div class="ag-e"><div class="ag-gauge"><svg viewBox="0 0 320 196">${arcs}${ticks}<line class="ag-g-needle" x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}"/><circle class="ag-g-hub" cx="${cx}" cy="${cy}" r="9"/></svg><div class="ag-g-c"><strong>${avgTxt}</strong><small>ปี · อายุเฉลี่ย</small><em>${unknown ? `ไม่มีวันที่จัดซื้อ ${num(unknown)} รายการ (ไม่นับรวม) · ` : ''}คำนวณจากวันที่ตรวจรับ/จัดซื้อ</em></div></div>
+    </div>
+    <div class="rd-card rc-card ag-card"><div class="rcb-h"><span class="rcb-name"><i></i>ช่วงอายุการใช้งาน<span class="rc-total">${num(known)} รายการ</span></span><span class="rcb-score" style="--l:#0b5d6b"><b>${avgTxt} ปี</b><small>อายุเฉลี่ย</small></span></div>
+    <div class="rcb-grid ag-grid">${bands.map((b, i) => `<div class="rcb-chip" style="--l:${b.color}"><span class="rcb-ic">${icon(AGE_ICONS[i], 13)}</span><span class="rcb-t">${esc(b.name)}</span><b>${num(b.count)} <small>· ${pct(b.count)}%</small></b><i><em style="width:${pct(b.count)}%"></em></i></div>`).join('')}</div></div>`;
+  return panel(AGE_TITLE, body, 'ag-panel');
 }
 
 function panel(title, body, extraClass = '', badge = '') {
