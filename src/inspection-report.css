@@ -97,3 +97,8 @@
 .irc-3 .ir-box{border-top:4px solid #14958f}
 .irc-3 .ir-table th{background:#f2f8f8;border-bottom:2px solid #14958f}
 @media (max-width:700px){.ir-prog{flex-direction:column;align-items:stretch}.ir-ring{margin:0 auto}}
+.ir-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px;align-items:end;margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#f4f9f9;border:1px solid #e1eef0}
+.ir-filters .ir-filter{flex-direction:column;align-items:stretch;gap:4px}
+.ir-filters .ir-select{max-width:none;width:100%}
+@media (max-width:900px){.ir-filters{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.ir-filters{grid-template-columns:1fr}}
