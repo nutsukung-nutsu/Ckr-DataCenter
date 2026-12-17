@@ -1,0 +1,48 @@
+/* Registry dropdown: category sub-items (.nvc). Shared base + three looks (a/b/c). */
+.nav-dropdown-panel .nvc{margin:4px 0 8px;padding:0 10px;border-left:0}
+.nav-dropdown-panel .nvc .nav-subitem{position:relative;font:400 14.5px 'Sarabun',sans-serif;color:#2d474d}
+.nav-dropdown-panel .nvc .nav-subitem>span:before{display:none}
+.nvc-ic{display:grid;place-items:center;flex:none;color:var(--c)}
+.nvc-ic svg{width:15px;height:15px}
+.nvc-bar{display:none}
+.nvc-sep{display:block;height:1px;margin:6px 12px;background:#e3eded}
+.nav-dropdown-panel .nvc .nav-subitem.is-empty{color:#8aa0a5}
+.nav-dropdown-panel .nvc .nav-subitem.is-empty small{background:transparent;color:#b3c3c6}
+.nav-dropdown-panel .nvc .nav-subitem:hover{color:var(--teal-800)}
+
+/* A: coloured icon chip per category */
+.nvc-a .nav-subitem{padding:6px 12px;border-radius:9px!important}
+.nvc-a .nvc-ic{width:28px;height:28px;border-radius:8px;background:color-mix(in srgb,var(--c) 14%,#fff)}
+.nvc-a .nav-subitem.is-empty .nvc-ic{filter:grayscale(.7);opacity:.6}
+.nvc-a .nav-subitem:hover{background:#f3f8f8}
+.nav-dropdown-panel .nvc-a .nav-subitem.active{background:color-mix(in srgb,var(--c) 10%,#fff);box-shadow:inset 3px 0 0 var(--c)}
+
+/* B: two-column tile grid (mega menu) */
+.nav-dropdown-panel:has(.nvc-b){min-width:600px}
+.nav-dropdown-panel .nvc-b{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px 16px 8px}
+.nvc-b .nvc-sep{display:none}
+.nvc-b .nav-subitem{padding:9px 10px;border:1px solid #e6efef!important;border-radius:10px!important;background:#fff}
+.nvc-b .nav-subitem>span{font-size:14px}
+.nvc-b .nvc-ic{width:30px;height:30px;border-radius:50%;background:var(--c);color:#fff}
+.nvc-b .nav-subitem.is-empty .nvc-ic{background:#e9f0f1;color:#9fb2b6}
+.nvc-b .nav-subitem:hover{border-color:var(--c)!important;box-shadow:0 4px 12px rgba(8,60,70,.08)}
+.nav-dropdown-panel .nvc-b .nav-subitem.active{border-color:var(--c)!important;background:color-mix(in srgb,var(--c) 8%,#fff)}
+.nvc-b .nvc-item:last-child{grid-column:span 2;border-style:dashed!important}
+
+/* C: compact rows with colour dot and a proportion bar */
+.nvc-c .nav-subitem{flex-wrap:wrap;row-gap:4px;padding:7px 12px 8px;border-radius:8px!important}
+.nvc-c .nvc-ic{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.nvc-c .nvc-ic svg{display:none}
+.nav-dropdown-panel .nvc-c .nav-subitem small{background:transparent;padding:0;min-width:0;color:#1f3a40;font-size:13px}
+.nvc-c .nvc-bar{display:block;flex-basis:100%;height:3px;margin-left:19px;border-radius:3px;background:linear-gradient(90deg,var(--c) var(--w),#edf3f3 var(--w))}
+.nvc-c .nav-subitem.is-empty .nvc-ic{background:#cfdcde}
+.nvc-c .nav-subitem:hover{background:#f3f8f8}
+.nav-dropdown-panel .nvc-c .nav-subitem.active{background:color-mix(in srgb,var(--c) 9%,#fff)}
+
+@media(max-width:900px){
+  .nav-dropdown-panel:has(.nvc-b){min-width:0}
+  .nav-dropdown-panel .nvc-b{grid-template-columns:1fr}
+  .nvc-b .nvc-item:last-child{grid-column:auto}
+}
+/* Mobile menu: a tall open dropdown must scroll, not wrap into a second column. */
+@media(max-width:900px){.top-nav{flex-wrap:nowrap}.top-nav>*{flex-shrink:0}}
