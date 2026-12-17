@@ -148,28 +148,41 @@ function radarSvg(axes, series, esc) {
 }
 function radarPanel(radar, esc) {
   if (!radar || !radar.allYears.length) return `<section class="rd-wrap">${panel('เปรียบเทียบครุภัณฑ์ตามปีงบประมาณ', '<div class="dv-empty">ยังไม่มีวันที่จัดซื้อสำหรับสรุป</div>')}</section>`;
-  const { rows, years } = radar; const style = 'a';
+  const { rows, years } = radar; const style = radar.style || 'a';
   const chips = `<div class="rd-years"><span>เลือกปีงบประมาณที่ต้องการเปรียบเทียบ (สูงสุด 5 ปี):</span>${radar.allYears.map(y => `<button type="button" class="rd-year ${years.includes(y) ? 'on' : ''}" data-rd-year="${y}">${y}</button>`).join('')}</div>`;
   const yearName = y => `ปีงบ ${y}`;
+  const inYears = rows.filter(r => years.includes(r.year));
+  // Axes = the values that actually hold assets (top 8, rest folded into "อื่น ๆ"),
+  // padded from the settings list so the web always has at least 5 corners.
+  const axesOf = (key, pad) => {
+    const counts = [...inYears.reduce((m, r) => m.set(r[key], (m.get(r[key]) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]).map(([k]) => k);
+    let list = counts.length > 8 ? [...counts.slice(0, 7), 'อื่น ๆ'] : counts;
+    for (const p of pad || []) { if (list.length >= 5) break; if (!list.includes(p)) list.push(p); }
+    return list;
+  };
+  const valueOf = (key, list) => (r, a) => (list.includes(r[key]) ? r[key] === a : a === 'อื่น ๆ');
+  const yearSeries = (axes, match) => years.map(y => ({ name: yearName(y), color: RD_COLORS[radar.allYears.indexOf(y) % RD_COLORS.length], values: axes.map(a => rows.filter(r => r.year === y && match(r, a)).length) }));
   let axes, series, title, body;
   if (style === 'b') {
     axes = ['กำลังใช้งาน', 'พร้อมใช้งาน / สำรอง', 'ซ่อมบำรุง', 'ใกล้ครบอายุ', 'รอแทงจำหน่าย', 'แทงจำหน่ายแล้ว'];
-    series = years.map((y, k) => ({ name: yearName(y), color: RD_COLORS[radar.allYears.indexOf(y) % RD_COLORS.length], values: axes.map(a => rows.filter(r => r.year === y && r.usage === a).length) }));
-    title = 'เปรียบเทียบสถานะครุภัณฑ์ตามปีงบประมาณ';
+    series = yearSeries(axes, (r, a) => r.usage === a);
+    title = 'เปรียบเทียบสถานะการใช้งานครุภัณฑ์ตามปีงบประมาณ';
   } else if (style === 'c') {
-    axes = years.map(yearName);
-    const counts = rows.filter(r => years.includes(r.year)).reduce((m, r) => m.set(r.cat, (m.get(r.cat) || 0) + 1), new Map());
-    const topCats = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c]) => c);
-    series = [{ name: 'ครุภัณฑ์ทั้งหมด', color: RD_COLORS[0], values: years.map(y => rows.filter(r => r.year === y).length) },
-      ...topCats.map((c, k) => ({ name: c === 'อื่น ๆ' ? c : `ครุภัณฑ์${c}`, color: RD_COLORS[k + 1], values: years.map(y => rows.filter(r => r.year === y && r.cat === c).length) }))];
-    title = 'เปรียบเทียบจำนวนครุภัณฑ์ตามปีงบประมาณ';
-    if (years.length < 3) body = '<div class="dv-empty">แบบนี้ต้องเลือกอย่างน้อย 3 ปีงบประมาณ</div>';
-  } else {
+    axes = axesOf('bld', radar.buildingList);
+    series = yearSeries(axes, valueOf('bld', axes));
+    title = 'เปรียบเทียบครุภัณฑ์ตามอาคารและปีงบประมาณ';
+  } else if (style === 'old') {
     axes = CATEGORY_CARDS.map(c => c[0]);
-    series = years.map((y, k) => ({ name: yearName(y), color: RD_COLORS[radar.allYears.indexOf(y) % RD_COLORS.length], values: axes.map(a => rows.filter(r => r.year === y && r.cat === a).length) }));
+    series = yearSeries(axes, (r, a) => r.cat === a);
     title = 'เปรียบเทียบครุภัณฑ์ตามหมวดหมู่และปีงบประมาณ';
+  } else {
+    axes = axesOf('type', radar.typeList);
+    series = yearSeries(axes, valueOf('type', axes));
+    title = 'เปรียบเทียบครุภัณฑ์ตามประเภทอุปกรณ์และปีงบประมาณ';
   }
-  return `<section class="rd-wrap">${panel(title, chips + (body || radarSvg(axes, series, esc)), 'rd-panel')}</section>`;
+  if (!inYears.length) body = '<div class="dv-empty">ไม่มีครุภัณฑ์ในปีงบประมาณที่เลือก</div>';
+  const sw = `<div class="rd-switch">${[['a', 'A · ตามประเภทอุปกรณ์'], ['b', 'B · ตามสถานะการใช้งาน'], ['c', 'C · ตามอาคาร'], ['old', 'แบบเดิม · ตามหมวดหมู่']].map(([k, l]) => `<a href="?rd=${k}" class="${k === style ? 'on' : ''}">${l}</a>`).join('')}</div>`;
+  return `<section class="rd-wrap">${sw}${panel(title, chips + (body || radarSvg(axes, series, esc)), 'rd-panel')}</section>`;
 }
 
 function panel(title, body, extraClass = '', badge = '') {

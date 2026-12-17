@@ -51,6 +51,8 @@ let statusFilter = 'ทั้งหมด';
 let view = 'dashboard';
 let dashboardYear = localStorage.getItem('bcn-ckr-dashboard-year') || 'ทั้งหมด';
 let dashboardDept = localStorage.getItem('bcn-ckr-dashboard-dept') || 'ทั้งหมด';
+// Preview only: spider chart axes variant (?rd=a|b|c|old).
+const RD_STYLE = (() => { const q = new URLSearchParams(location.search).get('rd'); if (q) localStorage.setItem('bcn-ckr-rd-style', q); return localStorage.getItem('bcn-ckr-rd-style') || 'a'; })();
 const fxStyle = 'c'; // in-place animated updates + click charts to cross-filter (user picked option C)
 let dashPick = null; // { type: 'cat' | 'status' | 'bld', key, label }
 const thumbUrls = new Map(); // storage path -> { url, at }
@@ -902,7 +904,7 @@ function buildDashboardCtx(assetPanel) {
   const rdAll = dashboardYears().slice().sort((a, b) => a - b);
   let rdSel; try { rdSel = JSON.parse(localStorage.getItem('bcn-ckr-rd-years') || '[]').filter(y => rdAll.includes(y)); } catch { rdSel = []; }
   if (!rdSel.length) rdSel = rdAll.slice(-3);
-  const radar = { allYears: rdAll, years: rdSel.sort((a, b) => a - b), rows: assets.filter(inDashboardDept).filter(inDashboardPick).map(a => ({ year: fiscalYear(a), cat: KNOWN_CARD_CATS.has(catKey(a.category)) ? catKey(a.category) : 'อื่น ๆ', usage: usageOf(a) })) };
+  const radar = { allYears: rdAll, years: rdSel.sort((a, b) => a - b), rows: assets.filter(inDashboardDept).filter(inDashboardPick).map(a => ({ year: fiscalYear(a), cat: KNOWN_CARD_CATS.has(catKey(a.category)) ? catKey(a.category) : 'อื่น ๆ', usage: usageOf(a), type: String(a.asset_type || '').trim() || 'ไม่ระบุประเภท', bld: assetBuilding(a) })), style: RD_STYLE, typeList: assetTypeOptions(), buildingList: catalogs.buildings || [] };
   return { radar, buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: [...new Map(assetCategories.map(name => [catKey(name), name])).values()].map(name => { const inCat = catAssets.filter(asset => catKey(asset.category) === catKey(name)); return { name: catKey(name), count: inCat.length, icon: categoryIcon(name), items: catTopItems(inCat) }; }), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
 }
 
