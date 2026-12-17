@@ -5,7 +5,7 @@ import './inspection-report.css';
 const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 const SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
-const state = { mode: 'month', month: null, fy: null, filter: 'all', dept: '', loc: '', cat: '', type: '', cache: new Map() };
+const state = { mode: 'month', month: null, fy: null, filter: 'all', dept: '', loc: '', cat: '', type: '', year: '', cache: new Map() };
 
 function bkk(d) { // Date → {y, m, d, hh, mm} in Asia/Bangkok
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(d)).map(x => [x.type, x.value]));
@@ -113,15 +113,15 @@ export async function renderInspectionReport({ content, supabase, assets: allAss
   if (!state.month) state.month = [now.y, now.m];
   if (!state.fy) state.fy = fyOf(now);
   if (mode) state.mode = mode;
-  const uniq = key => [...new Set(allAssets.map(a => String(a[key] || '').trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'th'));
+  const uniq = key => [...new Set(allAssets.map(a => String(a[key] || '').trim()).filter(Boolean))].sort((x, y) => k === 'year' ? Number(y) - Number(x) : x.localeCompare(y, 'th'));
   const catKey = v => String(v || '').trim().replace(/^ครุภัณฑ์/, '').replace(/\.+$/, '');
-  const FILTERS = [['cat', 'category', 'หมวดหมู่', 'ทุกหมวดหมู่'], ['type', 'asset_type', 'ประเภท', 'ทุกประเภท'], ['dept', 'department', 'หน่วยงาน', 'ทุกหน่วยงาน'], ['loc', 'location', 'สถานที่ใช้งาน/จัดเก็บ', 'ทุกสถานที่']];
+  const FILTERS = [['year', 'fiscal_year', 'ปีงบประมาณ', 'ทุกปีงบประมาณ'], ['cat', 'category', 'หมวดหมู่', 'ทุกหมวดหมู่'], ['type', 'asset_type', 'ประเภท', 'ทุกประเภท'], ['dept', 'department', 'หน่วยงาน', 'ทุกหน่วยงาน'], ['loc', 'location', 'สถานที่ใช้งาน/จัดเก็บ', 'ทุกสถานที่']];
   const val = (a, key) => key === 'category' ? catKey(a.category) : String(a[key] || '').trim();
   const matches = (a, skip) => FILTERS.every(([k, key]) => k === skip || !state[k] || val(a, key) === state[k]);
   const options = {};
   FILTERS.forEach(([k, key]) => { options[k] = [...new Set(allAssets.filter(a => matches(a, k)).map(a => val(a, key)).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'th')); if (state[k] && !options[k].includes(state[k])) options[k].push(state[k]); });
   const assets = allAssets.filter(a => matches(a));
-  const scopeLabel = FILTERS.map(([k]) => state[k] && (k === 'cat' ? 'ครุภัณฑ์' + state[k] : state[k])).filter(Boolean).join(' · ');
+  const scopeLabel = FILTERS.map(([k]) => state[k] && (k === 'cat' ? 'ครุภัณฑ์' + state[k] : k === 'year' ? 'ครุภัณฑ์ปีงบประมาณ ' + state[k] : state[k])).filter(Boolean).join(' · ');
   const anyFilter = FILTERS.some(([k]) => state[k]);
   const sel = (id, label, all, list, cur) => `<label class="ir-filter"><span>${label}</span><select id="${id}" class="ir-select"><option value="">${all}</option>${list.map(v => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(id === 'ir-f-cat' ? 'ครุภัณฑ์' + v : v)}</option>`).join('')}</select></label>`;
   content.innerHTML = `<div class="page-heading ir-heading"><div><h1>รายงานตรวจสอบครุภัณฑ์</h1><p>สรุปผลการตรวจสอบจากที่บันทึกในหน้าข้อมูลครุภัณฑ์</p></div><div class="heading-actions"><button class="button secondary" id="ir-csv">${icon('file-down', 16)} ส่งออก CSV</button><button class="button primary" id="ir-print">${icon('printer', 16)} พิมพ์ / PDF</button></div></div>
