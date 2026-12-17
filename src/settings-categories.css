@@ -52,7 +52,7 @@
 /* Drag to reorder */
 .ck-grip{display:inline-grid;place-items:center;flex:none;width:18px;margin-right:4px;color:#a9bcc1;cursor:grab;touch-action:none}
 .ck-grip:hover{color:#4f7883}
-.ck-split-row .ck-grip{margin:0 -4px 0 4px}
+.ck-split-row .ck-grip{margin:0 -6px 0 4px}
 [data-order-id]{user-select:none;-webkit-user-select:none}
 .ck-reordering{cursor:grabbing}
 .ck-dragging{position:relative;z-index:2;opacity:.95;background:#fff!important;border-color:var(--c,#1fa497)!important;box-shadow:0 8px 22px rgba(17,80,90,.18)!important;transform:scale(1.01);cursor:grabbing}
