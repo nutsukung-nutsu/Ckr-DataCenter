@@ -62,7 +62,7 @@ function stackedStatus(statuses, total) {
 
 // ---- Category pie + usage stacked bar with tiles ----
 // Rank colours: top bar green, then stepping down through teal and blue.
-const RANK_COLORS = ['#22a86b', '#1a9a8a', '#1595a2', '#1f86b8', '#3b6fc4', '#5a62c8'];
+const RANK_COLORS = ['#22a86b', '#1a9a8a', '#1595a2', '#1f86b8', '#3b6fc4', '#5a62c8', '#7457c2', '#8a55ad'];
 
 function rankedBars(rows, esc, icon) {
   const sorted = [...rows].sort((a, b) => b.count - a.count).map((r, i) => ({ ...r, color: RANK_COLORS[i % RANK_COLORS.length] }));
@@ -155,7 +155,7 @@ function radarPanel(radar, esc) {
   const { rows, years } = radar;
   const chips = `<div class="rd-years"><span>เลือกปีงบประมาณ (สูงสุด 5 ปี):</span>${radar.allYears.map(y => `<button type="button" class="rd-year ${years.includes(y) ? 'on' : ''}" data-rd-year="${y}">${y}</button>`).join('')}</div>`;
   const nowFY = (() => { const d = new Date(); return d.getFullYear() + 543 + (d.getMonth() >= 9 ? 1 : 0); })();
-  const tests = [r => ['กำลังใช้งาน', 'พร้อมใช้งาน / สำรอง'].includes(r.usage), r => r.usage !== 'ซ่อมบำรุง', r => nowFY - r.year < 5, r => r.img, r => r.owner, r => r.sn];
+  const tests = [r => ['พร้อมใช้งาน', 'ใช้งานได้', 'กำลังใช้งาน', 'เครื่องสำรอง', 'อยู่ระหว่างยืม-คืน'].includes(r.usage), r => r.usage !== 'ซ่อมบำรุง', r => nowFY - r.year < 5, r => r.img, r => r.owner, r => r.sn];
   const series = years.map(y => { const list = rows.filter(r => r.year === y); return { name: `ปีงบ ${y}`, color: RD_COLORS[radar.allYears.indexOf(y) % RD_COLORS.length], total: list.length, values: tests.map(t => (list.length ? 100 * list.filter(t).length / list.length : 0)) }; });
   const body = rows.some(r => years.includes(r.year)) ? radarSvg(RD_AXES, series, esc, { pct: true }) : '<div class="dv-empty">ไม่มีครุภัณฑ์ในปีงบประมาณที่เลือก</div>';
   return panel(RD_TITLE, chips + body, 'rd-panel');
@@ -194,21 +194,7 @@ export function renderDashboard(ctx) {
   const categories = ctx.categories
     .map((c, i) => ({ ...c, color: cardColor[c.name.replace(/\.+$/, '').trim()] || CAT_COLORS[i % CAT_COLORS.length] }))
     .sort((a, b) => b.count - a.count);
-  const statuses = ctx.statuses.map(s => ({ ...s, color: TONE_COLORS[s.tone] }));
-  const statusOf = name => statuses.find(s => s.name === name)?.count || 0;
-  const repair = statusOf('ซ่อมบำรุง');
-  const inUse = statusOf('กำลังใช้งาน');
-  const ready = statusOf('พร้อมใช้งาน');
-  const pendingDisposal = statusOf('รอแทงจำหน่าย');
-
-  const usage = [
-    { name: 'กำลังใช้งาน', count: inUse, color: TONE_COLORS.blue, icon: 'monitor-check' },
-    { name: 'พร้อมใช้งาน / สำรอง', count: ready + statusOf('เครื่องสำรอง'), color: TONE_COLORS.mint, icon: 'badge-check' },
-    { name: 'ซ่อมบำรุง', count: repair, color: TONE_COLORS.amber, icon: 'wrench' },
-    { name: 'ใกล้ครบอายุ', count: statusOf('ใกล้ครบอายุ'), color: TONE_COLORS.violet, icon: 'hourglass' },
-    { name: 'รอแทงจำหน่าย', count: pendingDisposal, color: TONE_COLORS.orange, icon: 'clock-3' },
-    { name: 'แทงจำหน่ายแล้ว', count: statusOf('แทงจำหน่าย'), color: TONE_COLORS.slate, icon: 'archive' },
-  ];
+  const usage = ctx.usage || [];
   const sortedBuildings = [...(ctx.buildings || [])].sort((a, b) => b.count - a.count);
   const shownBuildings = sortedBuildings.length > 8 ? [...sortedBuildings.slice(0, 7), { name: 'อาคารอื่น ๆ', count: sortedBuildings.slice(7).reduce((a, b) => a + b.count, 0) }] : sortedBuildings;
   const buildingColumns = shownBuildings.map(b => ({ label: esc(b.name), count: b.count, pick: b.name === 'อาคารอื่น ๆ' ? '' : 'bld', key: esc(b.name) }));
