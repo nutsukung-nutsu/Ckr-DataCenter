@@ -119,3 +119,6 @@ body:has(.topnav-shell){background:#fff}
 .type-orphans summary{color:#7a5d12}
 .type-orphans-hint{margin:8px 0;color:#8a7a4e;font-size:13px}
 .type-move{height:30px;padding:0 8px;border:1px solid #dce8ea;border-radius:8px;background:#fff;color:#27485b;font:400 13px 'Sarabun',sans-serif}
+
+/* Mobile menu: a tall open dropdown must scroll, not wrap into a second column. */
+@media(max-width:900px){.top-nav{flex-wrap:nowrap}.top-nav>*{flex-shrink:0}}
