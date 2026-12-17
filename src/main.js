@@ -51,6 +51,23 @@ let statusFilter = 'ทั้งหมด';
 let view = 'dashboard';
 let dashboardYear = localStorage.getItem('bcn-ckr-dashboard-year') || 'ทั้งหมด';
 let dashboardDept = localStorage.getItem('bcn-ckr-dashboard-dept') || 'ทั้งหมด';
+// Preview only: asset-age chart variant (?age=a|b|c).
+const AGE_STYLE = (() => { const q = new URLSearchParams(location.search).get('age'); if (q) localStorage.setItem('bcn-ckr-age-style', q); const v = localStorage.getItem('bcn-ckr-age-style'); return ['a', 'b', 'c'].includes(v) ? v : 'a'; })();
+const AGE_BANDS = [['ไม่ถึง 3 ปี', 3, '#26b39a'], ['3–5 ปี', 5, '#2f8fe0'], ['5–7 ปี', 7, '#f2a541'], ['เกิน 7 ปี', Infinity, '#ef6f8a']];
+function assetAgeYears(asset) {
+  const raw = asset.received_date || asset.purchase_date;
+  const date = raw ? new Date(`${raw}T00:00:00`) : null;
+  if (date && !Number.isNaN(date.getTime())) return Math.max(0, (Date.now() - date.getTime()) / (365.25 * 864e5));
+  const fy = Number(asset.fiscal_year);
+  if (fy) { const d = new Date(); return Math.max(0, d.getFullYear() + 543 + (d.getMonth() >= 9 ? 1 : 0) - fy); }
+  return null;
+}
+function ageSummary(list) {
+  const ages = list.map(assetAgeYears); const known = ages.filter(a => a !== null);
+  const bands = AGE_BANDS.map(([name, , color]) => ({ name, color, count: 0 }));
+  known.forEach(a => { bands[AGE_BANDS.findIndex(([, lim]) => a < lim)].count += 1; });
+  return { style: AGE_STYLE, bands, total: list.length, known: known.length, unknown: list.length - known.length, avg: known.length ? known.reduce((x, y) => x + y, 0) / known.length : 0 };
+}
 const fxStyle = 'c'; // in-place animated updates + click charts to cross-filter (user picked option C)
 let dashPick = null; // { type: 'cat' | 'status' | 'bld', key, label }
 const thumbUrls = new Map(); // storage path -> { url, at }
@@ -903,7 +920,8 @@ function buildDashboardCtx(assetPanel) {
   let rdSel; try { rdSel = JSON.parse(localStorage.getItem('bcn-ckr-rd-years') || '[]').filter(y => rdAll.includes(y)); } catch { rdSel = []; }
   if (!rdSel.length) rdSel = rdAll.slice(-3);
   const radar = { allYears: rdAll, years: rdSel.sort((a, b) => a - b), rows: assets.filter(inDashboardDept).filter(inDashboardPick).map(a => ({ year: fiscalYear(a), cat: KNOWN_CARD_CATS.has(catKey(a.category)) ? catKey(a.category) : 'อื่น ๆ', usage: usageOf(a), img: Boolean(a.image_path || a.image_paths?.length), owner: Boolean(String(a.assignee || '').trim()), sn: Boolean(String(a.serial_number || '').trim()) })) };
-  return { radar, buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: [...new Map(assetCategories.map(name => [catKey(name), name])).values()].map(name => { const inCat = catAssets.filter(asset => catKey(asset.category) === catKey(name)); return { name: catKey(name), count: inCat.length, icon: categoryIcon(name), items: catTopItems(inCat) }; }), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
+  const ages = ageSummary(assets.filter(inDashboardDept).filter(inDashboardPick));
+  return { radar, ages, buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: [...new Map(assetCategories.map(name => [catKey(name), name])).values()].map(name => { const inCat = catAssets.filter(asset => catKey(asset.category) === catKey(name)); return { name: catKey(name), count: inCat.length, icon: categoryIcon(name), items: catTopItems(inCat) }; }), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
 }
 
 function pickChip() {
