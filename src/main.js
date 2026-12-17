@@ -12,8 +12,11 @@ import './login.css';
 import './asset-form.css';
 import './asset-table.css';
 import './settings-categories.css';
+import './wide-layout.css';
 import { csvPreview } from './csv-preview.js';
 import { bulkEdit } from './bulk-edit.js';
+import { pageSlice, mountFooter } from './table-pager.js';
+import './table-pager.css';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -726,7 +729,8 @@ function renderContent() {
 
 // ---------- Bulk edit (select rows, edit them together in one pop-up) ----------
 function canBulkSelect() { return view === 'assets' && canManageAssets(); }
-function visibleAssetIds() { return filteredAssets().slice(0, 100).map(a => String(a.id)); }
+// Rows on the current table page (pagination in table-pager.js); ticks on other pages are kept.
+function visibleAssetIds() { return [...document.querySelectorAll('#asset-rows [data-select-asset]')].map(box => box.dataset.selectAsset); }
 function syncBulkSelection() {
   for (const id of [...selectedAssetIds]) if (!assets.some(a => String(a.id) === id)) selectedAssetIds.delete(id);
   const all = document.querySelector('#select-all-assets');
@@ -816,7 +820,9 @@ async function loadAssetThumbnails() {
 
 function primaryAssetImage(asset) { return Array.isArray(asset.image_paths) && asset.image_paths.length ? asset.image_paths[0] : asset.image_path; }
 function tableRows() {
-  const rows = filteredAssets().slice(0, view === 'dashboard' ? 5 : 100);
+  const all = filteredAssets();
+  const rows = pageSlice(all, [view, searchTerm, categoryFilter, statusFilter, dashboardYear, dashboardDept, JSON.stringify(dashPick)].join('|'));
+  queueMicrotask(() => { mountFooter(all.length, icon, updateRows); renderIcons(); });
   if (!rows.length) return `<tr><td colspan="${canBulkSelect() ? 9 : 8}"><div class="table-empty">${icon('search-x', 21)}<span>ไม่พบรายการที่ตรงกับการค้นหา</span></div></td></tr>`;
   return rows.map(a => {
     const imagePath = primaryAssetImage(a);
@@ -912,9 +918,12 @@ function bindDonutTip(dv) {
     if (tip.classList.contains('show')) return;
     tip.classList.add('show');
     // Fixed position near the pointer, so the panel's overflow never clips it.
-    const x = Math.min(event.clientX + 16, innerWidth - tip.offsetWidth - 10);
-    const y = event.clientY + 16 + tip.offsetHeight > innerHeight - 10 ? event.clientY - tip.offsetHeight - 12 : event.clientY + 16;
-    tip.style.left = `${Math.max(10, x)}px`; tip.style.top = `${Math.max(10, y)}px`;
+    // On desktop the root has CSS zoom (wide-layout.css): pointer coords are screen px, style px get multiplied by the zoom.
+    const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    const w = tip.offsetWidth * z, h = tip.offsetHeight * z;
+    const x = Math.min(event.clientX + 16, innerWidth - w - 10);
+    const y = event.clientY + 16 + h > innerHeight - 10 ? event.clientY - h - 12 : event.clientY + 16;
+    tip.style.left = `${Math.max(10, x) / z}px`; tip.style.top = `${Math.max(10, y) / z}px`;
   });
   dv.addEventListener('mouseout', event => {
     if (!event.target.closest('.dn [data-slice], .dn-tip')) return;
@@ -1294,13 +1303,13 @@ function assetAudit(a) {
   const created = thaiDateTime(a.created_at), updated = thaiDateTime(a.updated_at);
   const createdBy = a.created_by_name || (a.created_by ? 'ไม่ทราบชื่อ' : '—');
   const wasUpdated = a.updated_at && a.created_at && Math.abs(new Date(a.updated_at) - new Date(a.created_at)) > 60000;
-  const updatedBy = wasUpdated ? (a.updated_by_name || (a.updated_by ? 'ไม่ทราบชื่อ' : createdBy)) : '';
+  const updatedBy = wasUpdated ? (a.updated_by_name || 'ไม่ทราบชื่อ') : '';
   return { created, updated: wasUpdated ? updated : null, createdBy, updatedBy };
 }
 function assetAuditHtml(a) {
   const { created, updated, createdBy, updatedBy } = assetAudit(a);
   if (!created) return '';
-  const initial = n => escapeHtml((n || '?').replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().replace(/^[เแโใไ]/, '').charAt(0) || '?');
+  const initial = n => n === 'ไม่ทราบชื่อ' ? '?' : escapeHtml((n || '?').replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().replace(/^[เแโใไ]/, '').charAt(0) || '?');
   const card = (cls, ic, title, name, t, empty) => `<div class="axa-card ${cls}"><div class="axa-card-top">${icon(ic, 15)} ${title}</div>${t ? `<div class="axa-who"><i>${initial(name)}</i><div><b>${escapeHtml(name)}</b><small>${t.date} เวลา ${t.time}</small></div></div>` : `<div class="axa-empty">${empty}</div>`}</div>`;
   return `<div class="axa-sec"><h3>${icon('clock', 15)} ประวัติการบันทึกข้อมูล</h3><div class="axa-cards">${card('is-new', 'file-plus-2', 'ลงข้อมูลครั้งแรก', createdBy, created)}${card('is-upd', 'history', 'อัปเดตล่าสุด', updatedBy, updated, 'ยังไม่มีการอัปเดต')}</div></div>`;
 }
@@ -1312,7 +1321,7 @@ function openAssetDetail(id) {
   const modal = document.createElement('div'); modal.className = 'modal-backdrop';
   const imagesHtml = images.length ? images.map(p => `<img class="asset-thumb" data-image-path="${escapeHtml(p)}" alt="ภาพครุภัณฑ์" />`).join('') : `<div class="axd-noimg">${icon(categoryIcon(a.category), 28)}<span>ไม่มีภาพ</span></div>`;
   const canEdit = canManageAssets();
-  modal.innerHTML = `<section class="asset-modal af axd" role="dialog" aria-modal="true" aria-labelledby="axd-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('package-search', 22)}</div><div class="axd-head-text"><h2 id="axd-title">ข้อมูลครุภัณฑ์: ${escapeHtml(a.name || '—')}</h2><p>เลขครุภัณฑ์: ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" id="axd-close" aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body"><div class="axd-images" id="axd-images">${imagesHtml}</div>${canEdit ? `<div class="axd-image-tools"><button type="button" class="button secondary axd-photo-btn" id="axd-photo">${icon('image-up', 15)} อัปเดตรูปภาพ</button><input type="file" id="axd-photo-input" accept="image/jpeg,image/png,image/webp" multiple hidden /><small>เลือกได้สูงสุด 2 ภาพ · ภาพใหม่จะแทนที่ภาพเดิม</small></div>` : ''}<div class="axd-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}${a.notes ? `<div class="axd-row axd-notes"><span>หมายเหตุ</span><em>${escapeHtml(a.notes)}</em></div>` : ''}<div class="axd-row axd-status"><span>สถานะ</span><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status || '—')}</span></div></div>${assetAuditHtml(a)}</div><div class="modal-actions af-foot"><button type="button" class="button secondary" id="axd-done">ปิด</button>${canEdit ? `<button type="button" class="button primary" id="axd-edit">${icon('refresh-cw', 15)} อัปเดต</button>` : ''}</div></section>`;
+  modal.innerHTML = `<section class="asset-modal af axd" role="dialog" aria-modal="true" aria-labelledby="axd-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('package-search', 22)}</div><div class="axd-head-text"><h2 id="axd-title">ข้อมูลครุภัณฑ์: ${escapeHtml(a.name || '—')}</h2><p>เลขครุภัณฑ์: ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" id="axd-close" aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body"><div class="axd-images" id="axd-images">${imagesHtml}</div>${canEdit ? `<div class="axd-image-tools"><button type="button" class="button secondary axd-photo-btn" id="axd-photo">${icon('image-up', 15)} อัปเดตรูปภาพ</button><input type="file" id="axd-photo-input" accept="image/jpeg,image/png,image/webp" multiple hidden /><small>เลือกได้สูงสุด 2 ภาพ · ภาพใหม่จะแทนที่ภาพเดิม</small></div>` : ''}<div class="axd-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}${a.notes ? `<div class="axd-row axd-notes axd-half"><span>หมายเหตุ</span><em>${escapeHtml(a.notes)}</em></div>` : ''}<div class="axd-row axd-status${a.notes ? ' axd-half' : ''}"><span>สถานะ</span><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status || '—')}</span></div></div>${assetAuditHtml(a)}</div><div class="modal-actions af-foot"><button type="button" class="button secondary" id="axd-done">ปิด</button>${canEdit ? `<button type="button" class="button primary" id="axd-edit">${icon('refresh-cw', 15)} อัปเดต</button>` : ''}</div></section>`;
   document.body.append(modal); renderIcons(); loadAssetThumbnails();
   const close = () => modal.remove();
   modal.querySelector('#axd-close').onclick = close; modal.querySelector('#axd-done').onclick = close;

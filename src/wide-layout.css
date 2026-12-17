@@ -1,0 +1,23 @@
+/* Desktop: use the full screen width and scale the signed-in UI up slightly (+5% from 1500px, +10% from 1800px).
+   Every size in the app is in px, so `zoom` on the root scales type, spacing and icons together.
+   Mobile and small tablets (≤1200px) and the login page stay exactly as before. */
+.topnav-shell .content,.page-crumbs{max-width:none}
+@media (min-width:1201px){
+  .topnav-shell .content{padding-left:32px;padding-right:32px}
+  .page-crumbs{padding-left:32px;padding-right:32px}
+  html:has(.topnav-shell){--uz:1;zoom:var(--uz)}
+}
+@media (min-width:1500px){html:has(.topnav-shell){--uz:1.05}}
+@media (min-width:1800px){html:has(.topnav-shell){--uz:1.1}}
+
+/* Under `zoom`, vh/dvh are scaled too, so a "full screen height" would overflow the window.
+   Divide every viewport-height rule that applies on desktop by the zoom factor. */
+@media (min-width:1201px){
+  html:has(.topnav-shell) .app-shell.topnav-shell{min-height:calc(100vh / var(--uz))}
+  html:has(.topnav-shell) .modal-backdrop>.asset-modal,
+  html:has(.topnav-shell) .modal-backdrop>.asset-modal.af{max-height:calc(100dvh / var(--uz) - 44px)}
+  html:has(.topnav-shell) .cp-dialog{max-height:calc(100dvh / var(--uz) - 40px)}
+  html:has(.topnav-shell) .materials-modal .form-grid{max-height:calc(62dvh / var(--uz))}
+  html:has(.topnav-shell) .pv-img{max-width:calc(94vw / var(--uz));max-height:calc(90vh / var(--uz))}
+  html:has(.topnav-shell) .user-password-dialog>*{max-height:calc(100dvh / var(--uz) - 32px);overflow:auto}
+}
