@@ -1411,14 +1411,16 @@ function inspectTone(r) { const all = [...Object.values(INSPECT_RESULT_SETS).fla
 function inspectFormHtml(style, current) {
   const list = inspectResults();
   const pick = inspectResultSet() === '3' && list.some(([n]) => n === current) ? current : list[0][0];
-  const results = `<div class="ins-results" role="radiogroup" aria-label="ผลการตรวจสอบ">${list.map(([r, tone]) => `<label class="ins-chip ${tone}"><input type="radio" name="ins-result" value="${escapeHtml(r)}" ${r === pick ? 'checked' : ''} /><span>${escapeHtml(r)}</span></label>`).join('')}</div>${inspectResultSet() === '3' ? `<label class="ins-sync"><input type="checkbox" name="ins-sync" checked /> เปลี่ยนสถานะครุภัณฑ์ตามผลตรวจด้วย</label>` : ''}`;
-  const checks = style === 'c' ? `<div class="ins-label">รายการตรวจ</div><div class="ins-checks">${Object.entries(INSPECT_CHECKS).map(([k, v]) => `<label><input type="checkbox" name="ins-check" value="${k}" checked /> ${escapeHtml(v)}</label>`).join('')}</div>` : '';
+  const results = `<div class="ins-results" role="radiogroup" aria-label="ผลการตรวจสอบ">${list.map(([r, tone]) => `<label class="ins-chip ${tone}"><input type="radio" name="ins-result" value="${escapeHtml(r)}" ${r === pick ? 'checked' : ''} /><span>${escapeHtml(r)}</span></label>`).join('')}</div><input type="text" class="ins-other" maxlength="80" placeholder="ระบุผลการตรวจสอบ" hidden />${inspectResultSet() === '3' ? `<label class="ins-sync"><input type="checkbox" name="ins-sync" checked /> เปลี่ยนสถานะครุภัณฑ์ตามผลตรวจด้วย</label>` : ''}`;
+  const checks = style === 'c' ? `<div class="ins-label">รายการตรวจ</div><div class="ins-checks">${Object.entries(INSPECT_CHECKS).map(([k, v]) => `<label><input type="checkbox" name="ins-check" value="${k}" checked /> ${escapeHtml(v)}</label>`).join('')}</div><div class="ins-add"><input type="text" class="ins-add-input" maxlength="80" placeholder="พิมพ์รายการตรวจเพิ่มเอง เช่น แบตเตอรี่เก็บไฟได้" /><button type="button" class="button secondary ins-add-btn">${icon('plus', 15)} เพิ่มรายการ</button></div>` : '';
   return `<div class="ins-label">ผลการตรวจสอบ <i>*</i></div>${results}${checks}<div class="ins-label">หมายเหตุการตรวจสอบ</div><textarea class="ins-note" rows="3" maxlength="2000" placeholder="เช่น หน้าจอมีรอยขีดข่วน, ย้ายไปห้อง 302 แล้ว"></textarea>`;
 }
 async function saveInspection(a, root, style) {
-  const result = root.querySelector('input[name="ins-result"]:checked')?.value;
+  const picked = root.querySelector('input[name="ins-result"]:checked')?.value;
+  const otherText = root.querySelector('.ins-other')?.value.trim();
+  const result = picked === 'อื่น ๆ' && otherText ? otherText : picked;
   const note = root.querySelector('.ins-note').value.trim();
-  const checks = style === 'c' ? Object.fromEntries([...root.querySelectorAll('input[name="ins-check"]')].map(c => [c.value, c.checked])) : {};
+  const checks = style === 'c' ? Object.fromEntries([...root.querySelectorAll('input[name="ins-check"]')].map(c => [c.value.replace(/^custom:/, ''), c.checked])) : {};
   if (!result) { toast('กรุณาเลือกผลการตรวจสอบ', true); return false; }
   if (!supabase) { (demoInspections[a.id] ||= []).unshift({ action: 'inspect', changed_at: new Date().toISOString(), changed_by_name: session?.user?.email || 'ผู้ใช้ตัวอย่าง', changes: { result, note, checks } }); await syncInspectStatus(a, root, result); toast('บันทึกการตรวจสอบเรียบร้อย'); return true; }
   const { error } = await supabase.rpc('record_asset_inspection', { p_asset_id: a.id, p_result: result, p_note: note || null, p_checks: checks });
@@ -1433,10 +1435,27 @@ async function syncInspectStatus(a, root, result) {
   if (error) { toast('บันทึกผลตรวจแล้ว แต่เปลี่ยนสถานะไม่สำเร็จ: ' + error.message, true); return; }
   Object.assign(a, data); const i = assets.findIndex(x => String(x.id) === String(a.id)); if (i >= 0) assets[i] = { ...assets[i], ...data };
 }
+function bindInspectForm(root) {
+  const other = root.querySelector('.ins-other');
+  const syncOther = () => { if (other) { other.hidden = root.querySelector('input[name="ins-result"]:checked')?.value !== 'อื่น ๆ'; if (!other.hidden) other.focus(); } };
+  root.querySelectorAll('input[name="ins-result"]').forEach(r => r.addEventListener('change', syncOther));
+  const input = root.querySelector('.ins-add-input'), list = root.querySelector('.ins-checks');
+  const add = () => {
+    const text = input.value.trim(); if (!text) return input.focus();
+    const known = [...list.querySelectorAll('label')].some(l => l.textContent.trim() === text);
+    if (known) { toast('มีรายการนี้แล้ว', true); return; }
+    const label = document.createElement('label'); label.className = 'is-custom';
+    label.innerHTML = `<input type="checkbox" name="ins-check" value="custom:${escapeHtml(text)}" checked /> <span>${escapeHtml(text)}</span><button type="button" class="ins-del" aria-label="ลบรายการ ${escapeHtml(text)}">${icon('x', 13)}</button>`;
+    list.appendChild(label); renderIcons(); input.value = ''; input.focus();
+  };
+  root.querySelector('.ins-add-btn')?.addEventListener('click', add);
+  input?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  list?.addEventListener('click', e => { const del = e.target.closest('.ins-del'); if (del) { e.preventDefault(); del.closest('label').remove(); } });
+}
 function openInspectionPopup(a, style, onSaved) {
   const pop = document.createElement('div'); pop.className = 'modal-backdrop axh-backdrop';
   pop.innerHTML = `<section class="asset-modal af ins-pop" role="dialog" aria-modal="true" aria-labelledby="ins-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('clipboard-check', 22)}</div><div class="axd-head-text"><h2 id="ins-title">บันทึกการตรวจสอบ</h2><p>${escapeHtml(a.name || '—')} · ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body"><div class="ins-when">${icon('calendar-clock', 15)} ตรวจสอบเมื่อ ${(t => `${t.date} เวลา ${t.time}`)(thaiDateTime(new Date()))} · ${escapeHtml(a.location || 'ไม่ระบุสถานที่')}</div>${inspectFormHtml(style, a.status)}</div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ยกเลิก</button><button type="button" class="button primary" data-save>${icon('save', 15)} บันทึกการตรวจสอบ</button></div></section>`;
-  document.body.appendChild(pop); renderIcons();
+  document.body.appendChild(pop); renderIcons(); bindInspectForm(pop);
   const close = () => { pop.remove(); document.removeEventListener('keydown', onKey, true); };
   const onKey = e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); } };
   document.addEventListener('keydown', onKey, true);
@@ -1457,6 +1476,7 @@ function openAssetDetail(id) {
   const close = () => modal.remove();
   const reloadHistory = () => { const pill = modal.querySelector('.axd-status .status-pill'); if (pill) { pill.className = `status-pill ${statusClass(a.status)}`; pill.innerHTML = `<i></i>${escapeHtml(a.status || '—')}`; } try { updateRows(); } catch {} return loadAssetHistory(a, modal.querySelector('#axh-box'), modal); };
   reloadHistory();
+  const inlineForm = modal.querySelector('.ins-inline'); if (inlineForm) bindInspectForm(inlineForm);
   modal.querySelector('#ins-open')?.addEventListener('click', () => openInspectionPopup(a, inspectStyle, reloadHistory));
   modal.querySelector('#ins-save')?.addEventListener('click', async e => { const btn = e.currentTarget; btn.disabled = true; const box = modal.querySelector('.ins-inline'); if (await saveInspection(a, box, 'b')) { box.querySelector('.ins-note').value = ''; reloadHistory(); } btn.disabled = false; });
   modal.querySelector('#axd-close').onclick = close; modal.querySelector('#axd-done').onclick = close;
