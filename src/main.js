@@ -1212,7 +1212,7 @@ function assetAudit(a) {
   const created = thaiDateTime(a.created_at), updated = thaiDateTime(a.updated_at);
   const createdBy = a.created_by_name || (a.created_by ? 'ไม่ทราบชื่อ' : '—');
   const wasUpdated = a.updated_at && a.created_at && Math.abs(new Date(a.updated_at) - new Date(a.created_at)) > 60000;
-  const updatedBy = wasUpdated ? (a.updated_by_name || (a.updated_by ? 'ไม่ทราบชื่อ' : createdBy)) : '';
+  const updatedBy = wasUpdated ? (a.updated_by_name || 'ไม่ทราบชื่อ') : '';
   return { created, updated: wasUpdated ? updated : null, createdBy, updatedBy };
 }
 function assetAuditHtml(a) {
