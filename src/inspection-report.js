@@ -123,7 +123,7 @@ export async function renderInspectionReport({ content, supabase, assets: allAss
 
   // Shell is drawn once; later changes repaint only the parts that changed.
   content.innerHTML = `<div class="ir-page"><div class="page-heading ir-heading"><div><h1>รายงานตรวจสอบครุภัณฑ์</h1><p>สรุปผลการตรวจสอบจากที่บันทึกในหน้าข้อมูลครุภัณฑ์</p></div><div class="heading-actions"><button class="button secondary" id="ir-csv">${icon('file-down', 16)} ส่งออก CSV</button><button class="button primary" id="ir-print">${icon('printer', 16)} พิมพ์ / PDF</button></div></div>
-  <div class="ir-bar-top" id="ir-top"></div><div class="ir-filters" id="ir-filters"></div><p class="ir-scope" id="ir-scope"></p><div id="ir-body" class="ir-body ir-layout-a irc-${new URLSearchParams(location.search).get('irc') || '1'}"><div class="ir-loading">กำลังโหลดข้อมูล…</div></div></div>`;
+  <div class="ir-bar-top" id="ir-top"></div><div class="ir-filters" id="ir-filters"></div><p class="ir-scope" id="ir-scope"></p><div id="ir-body" class="ir-body ir-layout-a irc-2"><div class="ir-loading">กำลังโหลดข้อมูล…</div></div></div>`;
   const page = content.querySelector('.ir-page');
   const top = page.querySelector('#ir-top'), filters = page.querySelector('#ir-filters'), scope = page.querySelector('#ir-scope'), body = page.querySelector('#ir-body');
   let rows = [], s = null, token = 0, hasBody = false;
