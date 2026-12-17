@@ -165,7 +165,7 @@ async function addSystemOption(type, rawValue, departmentId = null, assigneeType
   saveDemoSystemOptions(); applySystemOptions(); if (!keepCurrentView) renderApp(); toast('เพิ่มรายการตั้งค่าแล้ว');
   return systemOptions.find(option => option.option_type === type && option.value.toLocaleLowerCase() === value.toLocaleLowerCase());
 }
-const catalogCsvTypes = new Set(['locations', 'departments', 'buildings', 'floors', 'assignees']);
+const catalogCsvTypes = new Set(['locations', 'departments', 'buildings', 'floors', 'assignees', 'asset_types']);
 const serviceHealth = { cloudflare: null, github: null, supabase: null, checkedAt: null };
 let serviceHealthTimer = null;
 async function checkServiceHealth() {
@@ -230,6 +230,11 @@ function catalogCsvRows(text, type) {
     typeColumn = findColumn(['ประเภท', 'ตำแหน่ง', 'ประเภทผู้รับผิดชอบ', 'assigneetype', 'position', 'title']);
     if (valueColumn < 0 || departmentColumn < 0) return { entries, invalidCount, duplicateCount, missingColumns: true };
     dataRows = rows.slice(1);
+  } else if (type === 'asset_types') {
+    valueColumn = findColumn(['ประเภทอุปกรณ์', 'ประเภท', 'assettype', 'type', 'name', 'value']);
+    departmentColumn = findColumn(['หมวดหมู่ครุภัณฑ์', 'หมวดหมู่', 'หมวด', 'category']);
+    if (valueColumn < 0 || departmentColumn < 0) return { entries, invalidCount, duplicateCount, missingColumns: true };
+    dataRows = rows.slice(1);
   } else {
     const recognized = new Set(['value', 'name', 'รายการ', 'ชื่อ', 'ชื่อรายการ', 'สถานที่', 'สถานที่ใช้งาน/จัดเก็บ', 'หน่วยงาน', 'อาคาร', 'ชั้น', 'floor']);
     const column = headers.findIndex(value => recognized.has(value));
@@ -248,6 +253,10 @@ function catalogCsvRows(text, type) {
       if (!department) { invalidCount += 1; continue; }
       departmentId = department.id;
       assigneeType = typeColumn >= 0 ? String(item[typeColumn] || '').trim().replace(/\s+/g, ' ').slice(0, 100) : '';
+    } else if (type === 'asset_types') {
+      const category = categoryOption(item[departmentColumn]);
+      if (!category || category.is_active === false) { invalidCount += 1; continue; }
+      departmentId = category.id;
     }
     seen.add(normalized); entries.push({ value, departmentId, assigneeType });
   }
@@ -255,7 +264,7 @@ function catalogCsvRows(text, type) {
 }
 function downloadCatalogCsvTemplate(type) {
   if (!catalogCsvTypes.has(type)) return;
-  const csv = type === 'assignees' ? '\ufeffหน่วยงาน,ชื่อผู้รับผิดชอบ,ประเภท\r\n' : `\ufeff${type === 'departments' ? 'หน่วยงาน' : type === 'floors' ? 'ชั้น' : 'value'}\r\n`;
+  const csv = type === 'assignees' ? '\ufeffหน่วยงาน,ชื่อผู้รับผิดชอบ,ประเภท\r\n' : type === 'asset_types' ? '\ufeffหมวดหมู่ครุภัณฑ์,ประเภทอุปกรณ์\r\nคอมพิวเตอร์,เครื่องพิมพ์เลเซอร์\r\nคอมพิวเตอร์,iPad\r\nไฟฟ้าและวิทยุ,เครื่องขยายเสียง\r\n' : `\ufeff${type === 'departments' ? 'หน่วยงาน' : type === 'floors' ? 'ชั้น' : 'value'}\r\n`;
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const link = Object.assign(document.createElement('a'), { href: url, download: `CKR-${type}-template.csv` });
   link.click(); URL.revokeObjectURL(url); toast('ดาวน์โหลดแบบฟอร์ม CSV แล้ว');
@@ -265,8 +274,8 @@ async function importCatalogCsv(type, file) {
   if (file.size > 2 * 1024 * 1024) return toast('ไฟล์ CSV ต้องมีขนาดไม่เกิน 2 MB', true);
   if (!await refreshSystemOptionType(type)) return;
   const { entries, invalidCount, duplicateCount, missingColumns } = catalogCsvRows(await file.text(), type);
-  if (missingColumns) return toast('ใช้แบบฟอร์มผู้รับผิดชอบ CSV ซึ่งมีคอลัมน์ หน่วยงาน, ชื่อผู้รับผิดชอบ และประเภท', true);
-  if (!entries.length) return toast(type === 'assignees' ? 'ไม่พบผู้รับผิดชอบที่นำเข้าได้ · ตรวจสอบชื่อหน่วยงานในไฟล์ให้ตรงกับตั้งค่าระบบ' : 'ไม่พบรายการที่นำเข้าได้ · ใช้คอลัมน์ value หรือชื่อรายการ', true);
+  if (missingColumns) return toast(type === 'asset_types' ? 'ใช้แบบฟอร์มประเภทอุปกรณ์ CSV ซึ่งมีคอลัมน์ หมวดหมู่ครุภัณฑ์ และประเภทอุปกรณ์' : 'ใช้แบบฟอร์มผู้รับผิดชอบ CSV ซึ่งมีคอลัมน์ หน่วยงาน, ชื่อผู้รับผิดชอบ และประเภท', true);
+  if (!entries.length) return toast(type === 'asset_types' ? 'ไม่พบประเภทอุปกรณ์ที่นำเข้าได้ · ตรวจสอบชื่อหมวดหมู่ในไฟล์ให้ตรงกับตั้งค่าระบบ' : type === 'assignees' ? 'ไม่พบผู้รับผิดชอบที่นำเข้าได้ · ตรวจสอบชื่อหน่วยงานในไฟล์ให้ตรงกับตั้งค่าระบบ' : 'ไม่พบรายการที่นำเข้าได้ · ใช้คอลัมน์ value หรือชื่อรายการ', true);
   const existingByValue = new Map(systemOptions.filter(option => option.option_type === type).map(option => [option.value.toLocaleLowerCase(), option]));
   let alreadyActiveCount = 0;
   const pending = [], toReactivate = [];
@@ -275,6 +284,7 @@ async function importCatalogCsv(type, file) {
     const existing = existingByValue.get(value.toLocaleLowerCase());
     if (existing?.is_active !== false && existing) {
       if (type === 'assignees' && (String(existing.department_id || '') !== String(entry.departmentId || '') || (existing.assignee_type || '') !== entry.assigneeType)) pending.push({ ...entry, existing });
+      else if (type === 'asset_types' && String(existing.department_id || '') !== String(entry.departmentId || '')) pending.push({ ...entry, existing });
       else alreadyActiveCount += 1;
     } else if (existing) toReactivate.push({ ...entry, existing });
     else pending.push(entry);
@@ -283,7 +293,7 @@ async function importCatalogCsv(type, file) {
     renderApp(); return toast(`รายการในไฟล์มีอยู่แล้ว ${alreadyActiveCount} รายการ · อัปเดตหน้าจอแล้ว`, true);
   }
   const nextOrder = Math.max(-1, ...systemOptions.filter(option => option.option_type === type).map(option => Number(option.sort_order) || 0)) + 1;
-  const records = [...toReactivate.map(entry => ({ option_type: type, value: entry.value, is_active: true, sort_order: entry.existing.sort_order, ...(type === 'assignees' ? { department_id: entry.departmentId, assignee_type: entry.assigneeType || null } : {}) })), ...pending.map((entry, index) => ({ option_type: type, value: entry.value, is_active: true, sort_order: entry.existing?.sort_order ?? nextOrder + index, ...(type === 'assignees' ? { department_id: entry.departmentId, assignee_type: entry.assigneeType || null } : {}), ...(session?.user?.id ? { created_by: session.user.id } : {}) }))];
+  const records = [...toReactivate.map(entry => ({ option_type: type, value: entry.value, is_active: true, sort_order: entry.existing.sort_order, ...(type === 'assignees' ? { department_id: entry.departmentId, assignee_type: entry.assigneeType || null } : type === 'asset_types' ? { department_id: entry.departmentId } : {}) })), ...pending.map((entry, index) => ({ option_type: type, value: entry.value, is_active: true, sort_order: entry.existing?.sort_order ?? nextOrder + index, ...(type === 'assignees' ? { department_id: entry.departmentId, assignee_type: entry.assigneeType || null } : type === 'asset_types' ? { department_id: entry.departmentId } : {}), ...(session?.user?.id ? { created_by: session.user.id } : {}) }))];
   let imported = 0, reactivated = 0;
   if (supabase && session?.user) {
     const inactiveValues = new Set(systemOptions.filter(option => option.option_type === type && option.is_active === false).map(option => option.value.toLocaleLowerCase()));
@@ -382,7 +392,7 @@ async function renderSettings(content) {
         if (!live.some(category => String(category.id) === pickedTypeCategory)) pickedTypeCategory = String(live[0]?.id || '');
       const body = `<div class="ck-split"><nav class="ck-split-list" aria-label="หมวดหมู่ครุภัณฑ์">${options.map(category => `<button type="button" class="ck-split-item ${String(category.id) === pickedTypeCategory ? 'active' : ''}" data-ck-pick="${escapeHtml(category.id)}" style="--c:${meta(category).color}">${catIcon(category, 16)}<span>${escapeHtml(meta(category).name)}</span><small>${activeCount(typesOf(category))}</small></button>`).join('')}</nav>${options.map(category => `<section class="ck-split-panel" data-ck-panel="${escapeHtml(category.id)}" ${String(category.id) === pickedTypeCategory ? '' : 'hidden'} style="--c:${meta(category).color}"><header class="ck-split-head">${catIcon(category, 22)}<div class="catalog-option" data-catalog-row="${escapeHtml(category.id)}"><span class="catalog-option-value"><strong>ครุภัณฑ์${escapeHtml(meta(category).name)}</strong><small>${activeCount(typesOf(category))} ประเภทอุปกรณ์</small></span>${actions(category)}</div></header>${addTypeForm(category)}<div class="catalog-option-list ck-type-rows">${typesOf(category).map(item => `<div class="catalog-option ${item.is_active === false ? 'inactive' : ''}" data-catalog-row="${escapeHtml(item.id)}"><span class="catalog-option-value">${icon(isPrinterType(item.value) ? 'printer' : 'tag', 15)} ${escapeHtml(item.value)}${isPrinterType(item.value) ? '<small class="assignee-type-tag">กรอกหมึก/ดรัม</small>' : ''}</span>${actions(item)}</div>`).join('') || emptyTypes}</div></section>`).join('')}</div>`;
 
-      return `<article class="panel catalog-card ck-card ck-b"><div class="catalog-card-heading"><div><h3>${title}</h3><p>เพิ่มประเภทอุปกรณ์ได้ใต้แต่ละหมวดหมู่ · ประเภทที่มีคำว่า “เครื่องพิมพ์” จะให้กรอกหมึกและดรัม</p></div><span class="catalog-count">${options.filter(option => option.is_active !== false).length} หมวด</span></div>${canEdit ? `<form class="catalog-add-form" data-option-type="${type}"><input name="value" maxlength="100" placeholder="เพิ่ม${title}" aria-label="เพิ่ม${title}" /><button type="submit" class="button primary">เพิ่ม</button></form>` : ''}${orphanHtml}${body}</article>`;
+      return `<article class="panel catalog-card ck-card ck-b"><div class="catalog-card-heading"><div><h3>${title}</h3><p>เพิ่มประเภทอุปกรณ์ได้ใต้แต่ละหมวดหมู่ · ประเภทที่มีคำว่า “เครื่องพิมพ์” จะให้กรอกหมึกและดรัม</p></div><span class="catalog-count">${options.filter(option => option.is_active !== false).length} หมวด</span></div>${canEdit ? `<form class="catalog-add-form" data-option-type="${type}"><input name="value" maxlength="100" placeholder="เพิ่ม${title}" aria-label="เพิ่ม${title}" /><button type="submit" class="button primary">เพิ่ม</button></form>` : ''}${canImportCatalog('asset_types') ? `<div class="catalog-import-tools department-assignee-import"><span>นำเข้าประเภทอุปกรณ์ตามหมวดหมู่ (คอลัมน์ หมวดหมู่ครุภัณฑ์, ประเภทอุปกรณ์)</span><button type="button" class="catalog-import-button" data-import-type="asset_types">${icon('file-up', 15)} นำเข้า CSV</button><button type="button" class="catalog-template-button" data-template-type="asset_types">${icon('file-down', 15)} แบบฟอร์ม CSV</button><input type="file" accept=".csv,text/csv" data-catalog-file="asset_types" hidden /></div>` : ''}${orphanHtml}${body}</article>`;
     }
     if (type === 'departments') {
       const assigneeOptions = systemOptions.filter(option => option.option_type === 'assignees');

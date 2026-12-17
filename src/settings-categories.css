@@ -7,7 +7,7 @@
 .ck-add .button{height:38px;padding:0 14px;gap:5px}
 .ck-card.ck-b{grid-column:1/-1}
 .ck-split{display:grid;grid-template-columns:270px minmax(0,1fr);gap:14px;align-items:start}
-.ck-split-list{display:grid;gap:4px;padding:6px;border:1px solid #e4edef;border-radius:12px;background:#f8fbfb;max-height:560px;overflow:auto}
+.ck-split-list{display:grid;gap:4px;padding:6px;border:1px solid #e4edef;border-radius:12px;background:#f8fbfb;max-height:560px;overflow-x:hidden;overflow-y:auto}
 .ck-split-item{display:flex;align-items:center;gap:9px;padding:7px 9px;border:1px solid transparent;border-radius:9px;background:none;cursor:pointer;text-align:left;font:500 14px 'Sarabun',sans-serif;color:#2a4d5c}
 .ck-split-item .ck-ic{width:30px;height:30px;border-radius:8px}
 .ck-split-item span:not(.ck-ic){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
