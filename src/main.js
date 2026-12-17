@@ -1404,7 +1404,7 @@ function historyFilterHtml(rows, f) {
   const fys = [...new Set(list.map(p => p.fy))].sort((x, y) => y - x);
   const months = [...new Map(list.filter(p => !f.fy || p.fy === f.fy).map(p => [p.month, p.monthLabel])).entries()].sort((x, y) => y[0].localeCompare(x[0]));
   const opt = (v, l, cur) => `<option value="${escapeHtml(v)}" ${v === cur ? 'selected' : ''}>${escapeHtml(l)}</option>`;
-  return `<div class="axh-filters"><label class="axh-f">${icon('calendar-range', 15)}<span>ปีงบประมาณ</span><select data-axh-f="fy">${opt('', 'ทุกปีงบประมาณ', f.fy)}${fys.map(y => opt(y, 'ปีงบประมาณ ' + y, f.fy)).join('')}</select></label><label class="axh-f">${icon('calendar-days', 15)}<span>เดือน</span><select data-axh-f="month">${opt('', 'ทุกเดือน', f.month)}${months.map(([v, l]) => opt(v, l, f.month)).join('')}</select></label>${f.fy || f.month ? `<button type="button" class="axh-f-clear" data-axh-clear>${icon('x', 14)} ล้างตัวกรอง</button>` : ''}</div>`;
+  return `<div class="axh-filters"><label class="axh-f"><span>ปีงบประมาณ</span><select data-axh-f="fy">${opt('', 'ทั้งหมด', f.fy)}${fys.map(y => opt(y, y, f.fy)).join('')}</select></label><label class="axh-f"><span>เดือน</span><select data-axh-f="month">${opt('', 'ทั้งหมด', f.month)}${months.map(([v, l]) => opt(v, l, f.month)).join('')}</select></label>${f.fy || f.month ? `<button type="button" class="axh-f-clear" data-axh-clear>${icon('x', 14)} ล้างตัวกรอง</button>` : ''}</div>`;
 }
 function openAssetHistoryPopup(a, rows) {
   const pop = document.createElement('div'); pop.className = 'modal-backdrop axh-backdrop';
