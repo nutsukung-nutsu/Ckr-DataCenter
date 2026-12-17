@@ -218,3 +218,30 @@
 .rd-year{border:1.5px solid #cfe4e6;background:#fff;color:#2f5d63;border-radius:999px;padding:5px 14px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
 .rd-year:hover{border-color:#1595a2}
 .rd-year.on{background:#1595a2;border-color:#1595a2;color:#fff}
+
+
+/* spider v2 */
+.rd2{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px;align-items:center}
+.rd2 .rd-svg{max-width:760px;margin:0 auto;display:block}
+.rd-band{fill:#f6fbfb;stroke:#d5e7e9;stroke-width:1;stroke-dasharray:4 4}
+.rd-band.odd{fill:#ecf6f7}
+.rd2 .rd-spoke{stroke:#cfe1e3;stroke-width:1}
+.rd2 .rd-tick{font:600 11.5px 'Sarabun',sans-serif;fill:#7d979b;paint-order:stroke;stroke:#fff;stroke-width:3px}
+.rd2 .rd-label{font:700 14.5px 'Sarabun',sans-serif;fill:#0b5d6b}
+.rd-label-v{font:600 13px 'Sarabun',sans-serif;fill:#5c7377}
+.rd2 .rd-poly{fill:var(--c);fill-opacity:.16;stroke:var(--c);stroke-width:2.6;stroke-linejoin:round;transition:opacity .2s,stroke-width .2s}
+.rd2 .rd-dot{fill:#fff;stroke:var(--c);stroke-width:2.4}
+.rd2 .rd-series:hover .rd-poly{stroke-width:3.6}
+.rd2:has(.rd-card:hover) .rd-series{opacity:.18}
+.rd2:has(.rd-card[data-series="0"]:hover) .rd-series[data-series="0"],.rd2:has(.rd-card[data-series="1"]:hover) .rd-series[data-series="1"],.rd2:has(.rd-card[data-series="2"]:hover) .rd-series[data-series="2"],.rd2:has(.rd-card[data-series="3"]:hover) .rd-series[data-series="3"],.rd2:has(.rd-card[data-series="4"]:hover) .rd-series[data-series="4"]{opacity:1}
+.rd-side{display:flex;flex-direction:column;gap:10px}
+.rd-card{border:1px solid #e3eef0;border-left:5px solid var(--c);border-radius:14px;padding:12px 14px;background:linear-gradient(135deg,#fff 60%,color-mix(in srgb,var(--c) 10%,#fff));box-shadow:0 4px 14px rgba(11,93,107,.07);cursor:default;transition:transform .15s}
+.rd-card:hover{transform:translateX(-3px)}
+.rd-card-h{display:flex;align-items:center;gap:8px;font-weight:700;color:#1f3b40;font-size:14px}
+.rd-card-h i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.rd-card-n{display:flex;align-items:baseline;gap:6px;margin:4px 0 2px}
+.rd-card-n strong{font-size:26px;color:var(--c);line-height:1.1}
+.rd-card-n small{color:#6b8285;font-size:12.5px}
+.rd-card-f{font-size:12.5px;color:#5c7377}
+.rd-card-f b{color:#1f3b40}
+@media (max-width:900px){.rd2{grid-template-columns:1fr}.rd-side{flex-direction:row;flex-wrap:wrap}.rd-card{flex:1 1 180px}}
