@@ -69,3 +69,5 @@ body .status-pill.good{background:#1e9a6c;color:#fff}
 body .status-pill.warning{background:#d9822b;color:#fff}
 body .status-pill.purple{background:#6a55c9;color:#fff}
 body .status-pill.muted{background:#5f7080;color:#fff}
+.axd-row.axd-notes{grid-column:1/-1;flex-direction:column;gap:4px}
+.axd-row.axd-notes em{text-align:left;white-space:pre-line}

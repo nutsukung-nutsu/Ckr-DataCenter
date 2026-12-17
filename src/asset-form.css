@@ -153,3 +153,8 @@
 .af .field input[list]::-webkit-calendar-picker-indicator { opacity: .5; }
 .af .material-image-preview { min-height: 110px; }
 .af .af-foot .button svg { width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; }
+
+/* Notes (หมายเหตุ) textarea */
+.af .field textarea { width: 100%; min-height: 84px; margin: 0; padding: 10px 13px; border: 1px solid #d7e6e8; border-radius: 10px; background: #fbfdfd; font: 400 14px 'Sarabun', sans-serif; color: #21404c; resize: vertical; transition: border-color .15s, box-shadow .15s, background .15s; }
+.af .field textarea:focus { outline: 0; border-color: #1fa497; background: #fff; box-shadow: 0 0 0 3px #dff4f1; }
+.af .field textarea::placeholder { color: #a3b4ba; }
