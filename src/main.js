@@ -1347,10 +1347,11 @@ function historyValue(field, v) {
 function historyChanges(h) {
   if (h.action === 'insert') return [{ text: 'ลงข้อมูลครั้งแรก' }];
   if (h.action === 'delete') return [{ text: 'ลบรายการ' }];
-  if (h.action === 'inspect') { const c = h.changes || {}; const checks = Object.entries(c.checks || {}).filter(([, v]) => v).map(([k]) => INSPECT_CHECKS[k] || k); return [{ label: 'ผลตรวจ', text: c.result || '—' }, ...(checks.length ? [{ label: 'รายการที่ผ่าน', text: checks.join(' · ') }] : []), ...(c.note ? [{ label: 'หมายเหตุ', text: c.note }] : [])]; }
+  if (h.action === 'inspect') { const c = h.changes || {}; const checks = Object.entries(c.checks || {}).filter(([, v]) => v).map(([k]) => INSPECT_CHECKS[k] || k); return [{ label: 'ผลตรวจ', text: c.result || '—' }, ...(checks.length ? [{ label: 'รายการที่ผ่าน', items: checks }] : []), ...(c.note ? [{ label: 'หมายเหตุ', text: c.note }] : [])]; }
   return Object.entries(h.changes || {}).filter(([k]) => !HISTORY_SKIP.has(k)).map(([k, c]) => k === 'image_paths' ? { label: 'รูปภาพ', text: 'อัปเดตรูปภาพ' } : { label: HISTORY_FIELD_LABELS[k] || k, from: historyValue(k, c.old), to: historyValue(k, c.new) });
 }
 function historyChangeHtml(c) {
+  if (c.items) return `<div class="axh-chg axh-list"><b>${escapeHtml(c.label)}</b><ul>${c.items.map(t => `<li>${icon('check', 13)}<span>${escapeHtml(t)}</span></li>`).join('')}</ul></div>`;
   if (!c.from) return `<span class="axh-chg">${c.label ? `<b>${escapeHtml(c.label)}</b> ` : ''}${escapeHtml(c.text)}</span>`;
   return `<span class="axh-chg"><b>${escapeHtml(c.label)}</b> <s>${escapeHtml(c.from)}</s> ${icon('arrow-right', 12)} <ins>${escapeHtml(c.to)}</ins></span>`;
 }

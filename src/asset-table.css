@@ -171,3 +171,9 @@ body .status-pill.muted{background:#5f7080;color:#fff}
 .axh-table{white-space:normal}.axh-table td:nth-child(4){min-width:240px}
 .axh-table td:nth-child(2),.axh-table td:nth-child(3){white-space:nowrap}
 .ins-chip.is-add span{border-style:dashed;color:#5d7b82;gap:4px}
+/* inspection check items: one per row */
+.axh-list{display:block}
+.axh-list ul{list-style:none;margin:3px 0 2px;padding:0;display:flex;flex-direction:column;gap:3px}
+.axh-list li{display:flex;align-items:flex-start;gap:6px;line-height:1.45}
+.axh-list li svg{flex:none;margin-top:3px;color:#0f9d58}
+.axh-table th{text-align:center}
