@@ -1,14 +1,14 @@
-/* Asset list table: 8 centred columns with view/edit/delete actions */
-.asset-table th,.asset-table td{text-align:center;vertical-align:middle}
+/* Asset list table: left-aligned columns with view/edit/delete actions */
+.asset-table th,.asset-table td{text-align:left;vertical-align:middle}
 .asset-table th{white-space:nowrap}
-.asset-thumb-cell{width:46px;height:46px;margin:0 auto;border-radius:10px;overflow:hidden;display:grid;place-items:center;background:#eef7f8;color:#11808f;border:1px solid #dcecee}
+.asset-thumb-cell{width:46px;height:46px;margin:0;border-radius:10px;overflow:hidden;display:grid;place-items:center;background:#eef7f8;color:#11808f;border:1px solid #dcecee}
 .asset-thumb-cell .asset-thumb{width:100%;height:100%;border-radius:0}
 .asset-code-cell{font-weight:700;color:#0b5d6b;font-variant-numeric:tabular-nums}
-.asset-product-cell{display:grid;justify-items:center;gap:1px}
+.asset-product-cell{display:grid;justify-items:start;gap:1px}
 .asset-product-cell strong{color:#123f47;font-weight:700}
 .asset-product-cell span{font-size:12px;color:#7d979d}
-.asset-table .location-cell,.asset-table .owner-cell{justify-content:center}
-.row-actions{display:inline-flex;gap:6px;justify-content:center}
+.asset-table .location-cell,.asset-table .owner-cell{justify-content:flex-start}
+.row-actions{display:inline-flex;gap:6px;justify-content:flex-start}
 .row-action{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;border:1px solid transparent;cursor:pointer;transition:background .15s,transform .1s}
 .row-action:active{transform:scale(.94)}
 .row-action.view{background:#e6f3fb;color:#2b8fd6}.row-action.view:hover{background:#d3eaf8;border-color:#a9d3f0}
