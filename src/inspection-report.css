@@ -40,9 +40,9 @@
 .ir-note{min-width:160px}
 .ir-note-cell{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .ir-note-cell>span{flex:1;min-width:0}
-.ir-hist-btn{flex:none;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;border:1px solid #cfe7e4;background:#eef8f6;color:#14938a;cursor:pointer;transition:background .15s,color .15s}
-.ir-hist-btn:hover,.ir-hist-btn:focus-visible{background:#14938a;color:#fff;border-color:#14938a}
-.ir-hist-btn svg{width:16px;height:16px}
+.ir-hist-btn{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid #d7ece9;background:#fff;color:#0f8d84;cursor:pointer;box-shadow:0 2px 6px rgba(15,60,58,.10),0 0 0 4px #f1faf8;transition:background .18s,color .18s,border-color .18s,box-shadow .18s,transform .18s}
+.ir-hist-btn:hover,.ir-hist-btn:focus-visible{background:#0f8d84;color:#fff;border-color:#0f8d84;transform:translateY(-1px);box-shadow:0 6px 14px -4px rgba(14,124,116,.5),0 0 0 4px #e3f4f1;outline:none}
+.ir-hist-btn svg{width:17px;height:17px}
 @media print{.ir-hist-btn{display:none}}
 .ir-empty{text-align:center;color:#8aa3a8!important;padding:20px!important}
 .ir-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12.5px;font-weight:700;white-space:nowrap}

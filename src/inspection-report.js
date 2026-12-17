@@ -140,7 +140,7 @@ export async function renderInspectionReport({ content, supabase, assets: allAss
     scope.innerHTML = `<b>${esc(periodLabel())}</b> · ${esc(scopeLabel() || 'ครุภัณฑ์ทั้งหมด')}`;
     if (focused) filters.querySelector(`[data-ir-f="${focused}"]`)?.focus({ preventScroll: true });
   };
-  const paintBody = () => { body.innerHTML = layoutA(rows, s, results, icon, esc, openHistory ? icon('history', 16) : ''); hasBody = true; };
+  const paintBody = () => { body.innerHTML = layoutA(rows, s, results, icon, esc, openHistory ? icon('file-clock', 17) : ''); hasBody = true; };
   const refresh = async () => {
     const my = ++token;
     paintFilters();
