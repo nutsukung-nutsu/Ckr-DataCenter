@@ -14,6 +14,7 @@ import './asset-table.css';
 import './settings-categories.css';
 import './wide-layout.css';
 import { csvPreview } from './csv-preview.js';
+import { renderInspectionReport } from './inspection-report.js';
 import { bulkEdit } from './bulk-edit.js';
 import { pageSlice, mountFooter } from './table-pager.js';
 import './table-pager.css';
@@ -686,6 +687,7 @@ function renderContent() {
   if (view === 'profile') { renderProfile({ content, supabase, session, userRole, icon, renderIcons, toast, escapeHtml }); return; }
   if (view === 'users') { if (!canManageUsers()) { view = 'dashboard'; activeNav = 'หน้าแรกแดชบอร์ด'; renderApp(); return; } renderUserAccess({ content, supabase, session, supabaseUrl, icon, renderIcons, toast, escapeHtml }); return; }
   if (view === 'settings') { renderSettings(content); return; }
+  if (view === 'reports' || view === 'annual-inventory') { renderInspectionReport({ content, supabase, assets, results: INSPECT_RESULTS, icon, renderIcons, escapeHtml, toast, mode: view === 'annual-inventory' ? 'year' : undefined }); return; }
   if (view === 'materials') { renderMaterialsPage({ content, supabase, session, userRole, catalogs, icon, renderIcons, toast, escapeHtml }); return; }
   if (view !== 'dashboard' && view !== 'assets') { content.innerHTML = `<div class="page-heading"><div><span class="section-kicker">WORKSPACE</span><h1>${escapeHtml(activeNav)}</h1><p>${moduleDescriptions[view] || `ส่วนนี้เตรียมไว้สำหรับการจัดการ${escapeHtml(activeNav)}ในขั้นถัดไป`}</p></div></div><div class="empty-module">${icon('layers-3', 28)}<strong>กำลังเตรียมพื้นที่ทำงาน</strong><span>กำลังจัดเตรียมเครื่องมือและการเชื่อมต่อข้อมูลสำหรับเมนูนี้</span><button class="button secondary" id="go-assets">ไปที่ทะเบียนครุภัณฑ์ ${icon('arrow-right', 15)}</button></div>`; document.querySelector('#go-assets').addEventListener('click', () => { view = 'assets'; activeNav = 'ทะเบียนครุภัณฑ์'; renderApp(); }); renderIcons(); return; }
   const scopedAssets = view === 'assets' && categoryFilter !== 'ทั้งหมด' ? assets.filter(asset => normalizeAssetCategory(asset.category) === normalizeAssetCategory(categoryFilter)) : assets;
