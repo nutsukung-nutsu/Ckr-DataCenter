@@ -1,0 +1,7 @@
+/* Registry (ทะเบียนครุภัณฑ์) dropdown: same look, categories in two columns so it fits the screen. Desktop only; mobile menu unchanged. */
+@media(min-width:901px){
+  #nav-panel-registry{min-width:640px;padding:12px 0}
+  #nav-panel-registry .nav-group-title{padding:9px 24px}
+  #nav-panel-registry .nav-sublist{display:grid;grid-template-columns:1fr 1fr;column-gap:6px;margin:4px 18px 8px 24px}
+  #nav-panel-registry .nav-dash{padding:7px 14px 7px 18px;font-size:14px}
+}

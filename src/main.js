@@ -18,6 +18,7 @@ import { renderInspectionReport } from './inspection-report.js';
 import { bulkEdit } from './bulk-edit.js';
 import { pageSlice, mountFooter } from './table-pager.js';
 import './table-pager.css';
+import './nav-dropdown.css';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
