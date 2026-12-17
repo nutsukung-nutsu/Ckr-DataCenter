@@ -24,7 +24,7 @@ export async function renderUserAccess(context) {
   let invites = [];
   let loadError = '';
 
-  const when = value => value ? new Date(value).toLocaleString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'ยังไม่เคยเข้าใช้';
+  const when = value => value ? `${new Date(value).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })} เวลา ${new Date(value).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` : 'ยังไม่เคยเข้าใช้';
   const roleOptions = selected => ROLES.map(role => `<option value="${role.key}" ${roleInfo(selected)?.key === role.key ? 'selected' : ''}>${role.label}</option>`).join('');
   const roleBadge = role => { const info = roleInfo(role); return `<span class="role-badge role-${info?.tone || 'none'}">${icon(info?.icon || 'circle-help', 13)} ${escapeHtml(roleLabel(role))}</span>`; };
 
