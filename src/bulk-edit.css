@@ -6,7 +6,7 @@
 input.be-input { min-width: 96px; }
 
 /* One card per field: set the same value for every row */
-.be-setall { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.be-setall { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
 .be-card { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; border: 1px solid #d6e9ea; border-radius: 12px; background: #fff; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
 .be-card:hover { border-color: #9fd2cf; }
 .be-card.on { border-color: #16a39a; box-shadow: 0 0 0 3px rgba(22, 163, 154, .12); background: #f4fbfa; }
@@ -121,3 +121,24 @@ input.be-input { min-width: 96px; }
   .be-card small { display: none; }
   .be-card.on { grid-column: 1 / -1; }
 }
+
+/* Photos: ภาพ column + "same photo for ticked rows" card */
+.be-table td.be-photo { padding: 5px 8px; }
+.be-photo-cell { position: relative; display: inline-flex; gap: 3px; padding: 2px; border: 1px solid #dcecee; border-radius: 10px; background: #eef7f8; cursor: pointer; transition: box-shadow .15s; }
+.be-photo-cell:hover { box-shadow: 0 0 0 3px #bfe5e7; }
+.be-photo-cell img, .be-noimg { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; display: grid; place-items: center; color: #8fb7bb; }
+.be-photo-cell i { position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: #0f7f7b; color: #fff; border: 2px solid #fff; }
+.be-photo-cell.is-new { border-color: #e9b949; background: #fffdf5; }
+.be-photo-cell em { position: absolute; top: -7px; left: -6px; padding: 0 5px; border-radius: 6px; background: #e9a521; color: #fff; font: 700 10.5px/16px 'Sarabun', sans-serif; font-style: normal; }
+.be-was-img { width: 18px; height: 18px; border-radius: 4px; object-fit: cover; opacity: .7; }
+.be-card-photos { display: flex; align-items: center; gap: 6px; }
+.be-card-photos img { width: 34px; height: 34px; border-radius: 7px; object-fit: cover; border: 1px solid #d6e9ea; }
+.be-photo-btn { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border: 1px dashed #8fd3cf; border-radius: 9px; background: #f2fbfa; color: #0d6f6a; font: 700 12.5px 'Sarabun', sans-serif; cursor: pointer; white-space: nowrap; }
+.be-photo-btn.be-photo-pick { width: 100%; justify-content: center; }
+.be-photo-btn:hover { background: #e3f6f3; }
+
+/* Keep # / tick / เลขครุภัณฑ์ in view while scrolling the other columns */
+.be-table thead th.be-asset, .be-table tbody td.be-asset { position: sticky; left: var(--be-code-left, 78px); z-index: 1; background: #fff; box-shadow: inset -1px 0 0 #dcecee, 6px 0 8px -6px rgba(16, 68, 82, .18); }
+.be-table thead th.be-asset { z-index: 3; background: #e7f4f3; }
+.be-table tr.be-picked td.be-asset { background: #eef8f7; }
+.be-table tr.be-pickable:not(.be-picked) td.be-asset { background: #fafbfb; }
