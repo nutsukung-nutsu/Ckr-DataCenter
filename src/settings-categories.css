@@ -1,38 +1,11 @@
-/* Asset-category settings panel: three layouts (?ck=a|b|c) */
+/* Asset-category settings panel: two panes: category list + selected category's types */
 .ck-ic{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--c)}
 .ck-card .catalog-empty{color:#8aa0a6;font-size:13px}
-.ck-icon-actions{gap:4px}
-.ck-icon-actions button{display:inline-grid;place-items:center;width:26px;height:26px;padding:0;border-radius:7px}
 .ck-add{display:flex;gap:8px;margin-top:10px}
 .ck-add input{flex:1;min-width:0;height:38px;padding:0 11px;border:1px solid #dce8ea;border-radius:9px;background:#fff;color:#27485b;font:400 14px 'Sarabun',sans-serif}
 .ck-add input:focus{outline:0;border-color:#26a997;box-shadow:0 0 0 3px #e4f6f2}
 .ck-add .button{height:38px;padding:0 14px;gap:5px}
-.ck-chips{display:flex;flex-wrap:wrap;gap:6px}
-.ck-chip.catalog-option{display:inline-flex;align-items:center;gap:4px;min-height:0;padding:4px 4px 4px 11px;border:1px solid #dbe9eb;border-radius:999px;background:#fff;font-size:13px;flex-wrap:nowrap}
-.ck-chip .catalog-option-value{display:inline-flex;align-items:center;gap:5px;color:#22465a}
-.ck-chip.is-printer{border-color:#f3d6a6;background:#fff8ec}
-.ck-chip.is-printer .catalog-option-value svg{color:#c98316}
-.ck-chip .ck-icon-actions{margin:0}
-.ck-chip .ck-icon-actions button{width:22px;height:22px;border-radius:50%}
-.ck-chip .catalog-edit-form{flex-wrap:nowrap}
-
-/* A: accordion rows */
-.ck-accordion{display:grid;gap:8px}
-.ck-acc{border:1px solid #e3edef;border-radius:12px;background:#fff;overflow:hidden;transition:border-color .15s,box-shadow .15s}
-.ck-acc.open{border-color:color-mix(in srgb,var(--c) 45%,#e3edef);box-shadow:0 4px 14px rgba(17,80,90,.06)}
-.ck-acc-head{display:flex;align-items:center;gap:6px;padding-right:8px}
-.ck-acc-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:9px 10px;border:0;background:none;cursor:pointer;text-align:left;font:inherit;color:#163f52}
-.ck-acc-toggle>svg{flex:none;margin-left:auto;color:#7d9aa2;transition:transform .2s}
-.ck-acc.open .ck-acc-toggle>svg{transform:rotate(180deg)}
-.ck-acc-name{font-weight:700;font-size:14.5px;white-space:nowrap}
-.ck-count{flex:none;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--c) 12%,#fff);color:color-mix(in srgb,var(--c) 80%,#000);font-size:11.5px;font-weight:600}
-.ck-preview{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#86a0a7;font-size:12.5px}
-.ck-acc-actions.catalog-option{border:0;background:none;padding:0;min-height:0}
-.ck-acc-body{padding:4px 12px 12px 54px;border-top:1px dashed #e6eff0}
-.ck-acc-body .ck-chips{padding-top:10px}
-
-/* B: two panes */
-.ck-card.ck-b,.ck-card.ck-c{grid-column:1/-1}
+.ck-card.ck-b{grid-column:1/-1}
 .ck-split{display:grid;grid-template-columns:270px minmax(0,1fr);gap:14px;align-items:start}
 .ck-split-list{display:grid;gap:4px;padding:6px;border:1px solid #e4edef;border-radius:12px;background:#f8fbfb;max-height:560px;overflow:auto}
 .ck-split-item{display:flex;align-items:center;gap:9px;padding:7px 9px;border:1px solid transparent;border-radius:9px;background:none;cursor:pointer;text-align:left;font:500 14px 'Sarabun',sans-serif;color:#2a4d5c}
@@ -45,31 +18,16 @@
 .ck-split-panel{padding:14px 16px 16px;border:1px solid #e4edef;border-top:4px solid var(--c);border-radius:12px;background:#fff}
 .ck-split-head{display:flex;align-items:center;gap:12px;padding-bottom:10px;border-bottom:1px dashed #e6eff0}
 .ck-split-head .ck-ic{width:46px;height:46px;border-radius:13px}
-.ck-split-head .catalog-option,.ck-tile-head .catalog-option{flex:1;min-width:0;border:0;background:none;padding:0;min-height:0}
-.ck-split-head .catalog-option-value,.ck-tile-head .catalog-option-value{display:grid;gap:1px}
+.ck-split-head .catalog-option{flex:1;min-width:0;border:0;background:none;padding:0;min-height:0}
+.ck-split-head .catalog-option-value{display:grid;gap:1px}
 .ck-split-head strong{font-size:17px;color:#123c4e}
-.ck-split-head small,.ck-tile-head small{color:#7b959c;font-size:12.5px;font-weight:400}
+.ck-split-head small{color:#7b959c;font-size:12.5px;font-weight:400}
 .ck-type-rows{margin-top:12px}
 .ck-type-rows .catalog-option-value{display:inline-flex;align-items:center;gap:7px}
 .ck-type-rows .catalog-option-value svg{color:var(--c)}
-
-/* C: colour tiles */
-.ck-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
-.ck-tile{display:flex;flex-direction:column;padding:12px;border:1px solid #e4edef;border-radius:14px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 9%,#fff) 0,#fff 70px)}
-.ck-tile-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
-.ck-tile-head .ck-ic{background:var(--c);color:#fff}
-.ck-tile-head strong{font-size:15px;color:#143d50}
-.ck-tile .ck-chips{flex:1;align-content:flex-start;min-height:30px}
-.ck-tile .ck-add input{height:34px;font-size:13px}.ck-tile .ck-add .button{height:34px;padding:0 10px}
 
 @media(max-width:760px){
   .ck-split{grid-template-columns:1fr}
   .ck-split-list{display:flex;overflow-x:auto;max-height:none}
   .ck-split-item{flex:none}
-  .ck-preview{display:none}
-  .ck-acc-name{white-space:normal;min-width:0;font-size:14px}
-  .ck-acc-toggle{gap:8px;padding:8px}
-  .ck-acc-head{padding-right:6px}
-  .ck-acc-body{padding-left:12px}
-  .ck-tiles{grid-template-columns:1fr}
 }
