@@ -247,12 +247,12 @@
 @media (max-width:900px){.rd2{grid-template-columns:1fr}.rd-side{flex-direction:row;flex-wrap:wrap}.rd-card{flex:1 1 180px}}
 
 /* spider + age pair */
-.rd-pair{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.rd-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:stretch}
 .rd-pair>.dv-panel{margin:0;height:100%}
 .rd-pair .rd2{grid-template-columns:1fr}
 .rd-pair .rd-side{flex-direction:row;flex-wrap:wrap}
 .rd-pair .rd-card{flex:1 1 150px}
-@media (max-width:1100px){.rd-pair{grid-template-columns:1fr}}
+@media (max-width:1200px){.rd-pair{grid-template-columns:1fr}}
 .ag-panel .dv-panel-body{display:flex;flex-direction:column;height:100%}
 .ag-foot{margin-top:auto;padding-top:12px;font-size:12.5px;color:#7d979b;text-align:right}
 /* E gauge */
@@ -275,15 +275,12 @@
 /* fit spider + gauge pair in one screen */
 .rd-pair .rd-svg{width:100%;max-height:max(300px,calc(100dvh / var(--uz,1) - 330px))}
 .rd-pair .rd-years{margin-bottom:4px}
-@media (min-width:1300px){
-  .rd-pair .rd2{grid-template-columns:minmax(0,1fr) 210px;gap:12px}
-  .rd-pair .rd-side{flex-direction:column;flex-wrap:nowrap}
-  .rd-pair .rd-card{flex:none;padding:9px 12px}
-  .rd-pair .rd-card-n strong{font-size:22px}
-}
 .ag-e{gap:10px}
 .ag-gauge{width:min(340px,100%)}
 .ag-g-c strong{font-size:30px}
 .ag-tiles{margin-top:46px;gap:8px}
 .ag-tile{padding:8px 10px}
 .ag-foot{padding-top:6px}
+.rd-pair .rd-card{padding:9px 12px}
+.rd-pair .rd-card-n strong{font-size:22px}
+.rd-pair .rd-svg{max-height:max(300px,calc(100dvh / var(--uz,1) - 400px))}
