@@ -1165,14 +1165,39 @@ function openPhotoViewer(srcs, start = 0) {
   document.addEventListener('keydown', onKey, true);
   document.body.append(box); renderIcons(); show();
 }
+const THAI_SHORT_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+function thaiDateTime(value) {
+  const d = value ? new Date(value) : null; if (!d || isNaN(d)) return '';
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
+  return { date: `${Number(parts.day)} ${THAI_SHORT_MONTHS[Number(parts.month) - 1]} ${Number(parts.year) + 543}`, time: `${parts.hour}:${parts.minute} น.` };
+}
+function assetAudit(a) {
+  const created = thaiDateTime(a.created_at), updated = thaiDateTime(a.updated_at);
+  const createdBy = a.created_by_name || (a.created_by ? 'ไม่ทราบชื่อ' : '—');
+  const wasUpdated = a.updated_at && a.created_at && Math.abs(new Date(a.updated_at) - new Date(a.created_at)) > 60000;
+  const updatedBy = wasUpdated ? (a.updated_by_name || (a.updated_by ? 'ไม่ทราบชื่อ' : createdBy)) : '';
+  return { created, updated: wasUpdated ? updated : null, createdBy, updatedBy };
+}
+function assetAuditHtml(a, style) {
+  const { created, updated, createdBy, updatedBy } = assetAudit(a);
+  if (!created) return '';
+  const when = t => t ? `${t.date} · ${t.time}` : '';
+  if (style === 'b') return `<div class="axa-bar"><span>${icon('file-plus-2', 15)} ลงข้อมูลโดย <b>${escapeHtml(createdBy)}</b> เมื่อ ${when(created)}</span><span>${icon('history', 15)} ${updated ? `อัปเดตล่าสุดโดย <b>${escapeHtml(updatedBy)}</b> เมื่อ ${when(updated)}` : 'ยังไม่มีการอัปเดต'}</span></div>`;
+  if (style === 'c') return `<div class="axa-chips"><span>${icon('file-plus-2', 13)} ลงข้อมูล ${when(created)} · ${escapeHtml(createdBy)}</span><span>${icon('history', 13)} ${updated ? `อัปเดต ${when(updated)} · ${escapeHtml(updatedBy)}` : 'ยังไม่มีการอัปเดต'}</span></div>`;
+  const initial = n => escapeHtml((n || '?').replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().charAt(0) || '?');
+  const card = (cls, ic, title, name, t, empty) => `<div class="axa-card ${cls}"><div class="axa-card-top">${icon(ic, 15)} ${title}</div>${t ? `<div class="axa-who"><i>${initial(name)}</i><div><b>${escapeHtml(name)}</b><small>${t.date} เวลา ${t.time}</small></div></div>` : `<div class="axa-empty">${empty}</div>`}</div>`;
+  return `<div class="axa-sec"><h3>${icon('clock', 15)} ประวัติการบันทึกข้อมูล</h3><div class="axa-cards">${card('is-new', 'file-plus-2', 'ลงข้อมูลครั้งแรก', createdBy, created)}${card('is-upd', 'history', 'อัปเดตล่าสุด', updatedBy, updated, 'ยังไม่มีการอัปเดต')}</div></div>`;
+}
 function openAssetDetail(id) {
-  const a = assets.find(x => String(x.id) === String(id)); if (!a) return;
+  let a = assets.find(x => String(x.id) === String(id)); if (!a) return;
+  if (!supabase && !a.created_at) a = { ...a, created_at: '2025-07-07T02:12:00Z', created_by_name: 'นายอภิสิทธิ์ สุทธิศาล', updated_at: '2026-12-16T07:45:00Z', updated_by_name: 'เจ้าหน้าที่ไอที ตัวอย่าง' };
+  const auditStyle = (new URLSearchParams(location.search).get('axa') || 'a');
   const images = assetImagePaths(a);
   const row = (label, value) => `<div class="axd-row"><span>${label}</span><em>${escapeHtml(value || '—')}</em></div>`;
   const modal = document.createElement('div'); modal.className = 'modal-backdrop';
   const imagesHtml = images.length ? images.map(p => `<img class="asset-thumb" data-image-path="${escapeHtml(p)}" alt="ภาพครุภัณฑ์" />`).join('') : `<div class="axd-noimg">${icon(categoryIcon(a.category), 28)}<span>ไม่มีภาพ</span></div>`;
   const canEdit = canManageAssets();
-  modal.innerHTML = `<section class="asset-modal af axd" role="dialog" aria-modal="true" aria-labelledby="axd-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('package-search', 22)}</div><div class="axd-head-text"><h2 id="axd-title">ข้อมูลครุภัณฑ์: ${escapeHtml(a.name || '—')}</h2><p>เลขครุภัณฑ์: ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" id="axd-close" aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body"><div class="axd-images" id="axd-images">${imagesHtml}</div>${canEdit ? `<div class="axd-image-tools"><button type="button" class="button secondary axd-photo-btn" id="axd-photo">${icon('image-up', 15)} อัปเดตรูปภาพ</button><input type="file" id="axd-photo-input" accept="image/jpeg,image/png,image/webp" multiple hidden /><small>เลือกได้สูงสุด 2 ภาพ · ภาพใหม่จะแทนที่ภาพเดิม</small></div>` : ''}<div class="axd-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}${a.notes ? `<div class="axd-row axd-notes"><span>หมายเหตุ</span><em>${escapeHtml(a.notes)}</em></div>` : ''}<div class="axd-row axd-status"><span>สถานะ</span><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status || '—')}</span></div></div></div><div class="modal-actions af-foot"><button type="button" class="button secondary" id="axd-done">ปิด</button>${canEdit ? `<button type="button" class="button primary" id="axd-edit">${icon('refresh-cw', 15)} อัปเดต</button>` : ''}</div></section>`;
+  modal.innerHTML = `<section class="asset-modal af axd" role="dialog" aria-modal="true" aria-labelledby="axd-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('package-search', 22)}</div><div class="axd-head-text"><h2 id="axd-title">ข้อมูลครุภัณฑ์: ${escapeHtml(a.name || '—')}</h2><p>เลขครุภัณฑ์: ${escapeHtml(a.asset_code || '—')}</p>${auditStyle === 'c' ? assetAuditHtml(a, 'c') : ''}</div><button type="button" class="icon-button af-close" id="axd-close" aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body"><div class="axd-images" id="axd-images">${imagesHtml}</div>${canEdit ? `<div class="axd-image-tools"><button type="button" class="button secondary axd-photo-btn" id="axd-photo">${icon('image-up', 15)} อัปเดตรูปภาพ</button><input type="file" id="axd-photo-input" accept="image/jpeg,image/png,image/webp" multiple hidden /><small>เลือกได้สูงสุด 2 ภาพ · ภาพใหม่จะแทนที่ภาพเดิม</small></div>` : ''}<div class="axd-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}${a.notes ? `<div class="axd-row axd-notes"><span>หมายเหตุ</span><em>${escapeHtml(a.notes)}</em></div>` : ''}<div class="axd-row axd-status"><span>สถานะ</span><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status || '—')}</span></div></div>${auditStyle !== 'c' ? assetAuditHtml(a, auditStyle) : ''}</div><div class="modal-actions af-foot"><button type="button" class="button secondary" id="axd-done">ปิด</button>${canEdit ? `<button type="button" class="button primary" id="axd-edit">${icon('refresh-cw', 15)} อัปเดต</button>` : ''}</div></section>`;
   document.body.append(modal); renderIcons(); loadAssetThumbnails();
   const close = () => modal.remove();
   modal.querySelector('#axd-close').onclick = close; modal.querySelector('#axd-done').onclick = close;
