@@ -1247,16 +1247,13 @@ function historyChangeHtml(c) {
   return `<span class="axh-chg"><b>${escapeHtml(c.label)}</b> <s>${escapeHtml(c.from)}</s> ${icon('arrow-right', 12)} <ins>${escapeHtml(c.to)}</ins></span>`;
 }
 const HISTORY_ACTIONS = { insert: ['เพิ่มข้อมูล', 'is-new', 'file-plus-2'], update: ['แก้ไข', 'is-upd', 'pencil'], delete: ['ลบ', 'is-del', 'trash-2'] };
-function assetHistoryHtml(rows, style) {
+function assetHistoryHtml(rows) {
   const list = rows.filter(h => historyChanges(h).length);
   const title = `<h3>${icon('list-checks', 15)} ประวัติการแก้ไขทั้งหมด <small>${list.length} ครั้ง</small></h3>`;
   if (!list.length) return `<div class="axh-sec">${title}<div class="axh-empty">ยังไม่มีประวัติการแก้ไข (เริ่มเก็บตั้งแต่ 17 ธ.ค. 2569)</div></div>`;
   const when = h => thaiDateTime(h.changed_at);
   const act = h => HISTORY_ACTIONS[h.action] || HISTORY_ACTIONS.update;
-  if (style === 'b') return `<div class="axh-sec">${title}<ol class="axh-tl">${list.map(h => `<li class="${act(h)[1]}"><i>${icon(act(h)[2], 13)}</i><div><div class="axh-tl-top"><b>${escapeHtml(h.changed_by_name || 'ไม่ทราบชื่อ')}</b><small>${when(h).date} · ${when(h).time}</small></div><div class="axh-chgs">${historyChanges(h).map(historyChangeHtml).join('')}</div></div></li>`).join('')}</ol></div>`;
-  const table = `<div class="axh-wrap"><table class="axh-table"><thead><tr><th>วันที่ · เวลา</th><th>ผู้บันทึก</th><th>การดำเนินการ</th><th>รายละเอียด</th></tr></thead><tbody>${list.map(h => `<tr><td><b>${when(h).date}</b><small>${when(h).time}</small></td><td>${escapeHtml(h.changed_by_name || 'ไม่ทราบชื่อ')}</td><td><span class="axh-act ${act(h)[1]}">${act(h)[0]}</span></td><td><div class="axh-chgs">${historyChanges(h).map(historyChangeHtml).join('')}</div></td></tr>`).join('')}</tbody></table></div>`;
-  if (style === 'c') return `<details class="axh-sec axh-fold"><summary>${icon('list-checks', 15)} ดูประวัติการแก้ไขทั้งหมด <small>${list.length} ครั้ง</small>${icon('chevron-down', 16)}</summary>${table}</details>`;
-  return `<div class="axh-sec">${title}${table}</div>`;
+  return `<div class="axh-sec">${title}<div class="axh-wrap"><table class="axh-table"><thead><tr><th>วันที่ · เวลา</th><th>ผู้บันทึก</th><th>การดำเนินการ</th><th>รายละเอียด</th></tr></thead><tbody>${list.map(h => `<tr><td><b>${when(h).date}</b><small>${when(h).time}</small></td><td>${escapeHtml(h.changed_by_name || 'ไม่ทราบชื่อ')}</td><td><span class="axh-act ${act(h)[1]}">${act(h)[0]}</span></td><td><div class="axh-chgs">${historyChanges(h).map(historyChangeHtml).join('')}</div></td></tr>`).join('')}</tbody></table></div></div>`;
 }
 const demoHistory = a => [
   { action: 'update', changed_at: '2026-12-17T08:01:00Z', changed_by_name: 'นายอภิสิทธิ์ สุทธิศาล', changes: { status: { old: 'กำลังใช้งาน', new: 'รอซ่อม' }, notes: { old: null, new: 'จอแสดงผลกะพริบ' } } },
@@ -1264,16 +1261,16 @@ const demoHistory = a => [
   { action: 'update', changed_at: '2026-12-02T07:45:00Z', changed_by_name: 'เจ้าหน้าที่ไอที ตัวอย่าง', changes: { location: { old: 'ห้องธุรการ', new: a.location || 'ห้องงานเทคโนโลยีสารสนเทศ' }, floor: { old: 'ชั้น 1', new: a.floor || 'ชั้น 3' } } },
   { action: 'insert', changed_at: '2025-07-07T02:12:00Z', changed_by_name: 'นายอภิสิทธิ์ สุทธิศาล', changes: {} },
 ];
-function openAssetHistoryPopup(a, rows, style) {
+function openAssetHistoryPopup(a, rows) {
   const pop = document.createElement('div'); pop.className = 'modal-backdrop axh-backdrop';
-  pop.innerHTML = `<section class="asset-modal af axh-pop" role="dialog" aria-modal="true" aria-labelledby="axh-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('history', 22)}</div><div class="axd-head-text"><h2 id="axh-title">ประวัติการบันทึกข้อมูล</h2><p>${escapeHtml(a.name || '—')} · ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body">${assetHistoryHtml(rows, style)}</div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ปิด</button></div></section>`;
+  pop.innerHTML = `<section class="asset-modal af axh-pop" role="dialog" aria-modal="true" aria-labelledby="axh-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('history', 22)}</div><div class="axd-head-text"><h2 id="axh-title">ประวัติการบันทึกข้อมูล</h2><p>${escapeHtml(a.name || '—')} · ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body">${assetHistoryHtml(rows)}</div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ปิด</button></div></section>`;
   document.body.appendChild(pop); renderIcons();
   const close = () => pop.remove();
   pop.addEventListener('click', e => { if (e.target === pop || e.target.closest('[data-close]')) close(); });
   const onKey = e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); document.removeEventListener('keydown', onKey, true); } };
   document.addEventListener('keydown', onKey, true);
 }
-async function loadAssetHistory(a, box, style, modal) {
+async function loadAssetHistory(a, box, modal) {
   if (!box) return;
   let rows;
   if (!supabase) rows = demoHistory(a);
@@ -1282,11 +1279,10 @@ async function loadAssetHistory(a, box, style, modal) {
     if (error) { box.innerHTML = ''; return; }
     rows = data || [];
   }
-  if (style === 'c') { box.innerHTML = assetHistoryHtml(rows, 'c'); renderIcons(); return; }
   const count = rows.filter(h => historyChanges(h).length).length;
   box.innerHTML = `<button type="button" class="axh-open">${icon('list-checks', 16)} ดูประวัติการบันทึกและแก้ไขทั้งหมด <small>${count} ครั้ง</small>${icon('chevron-right', 16)}</button>`;
   renderIcons();
-  const open = () => openAssetHistoryPopup(a, rows, style);
+  const open = () => openAssetHistoryPopup(a, rows);
   box.querySelector('.axh-open').onclick = open;
   modal?.querySelectorAll('.axa-card').forEach(card => { card.classList.add('is-clickable'); card.title = 'คลิกเพื่อดูประวัติทั้งหมด'; card.onclick = open; });
 }
@@ -1301,7 +1297,7 @@ function openAssetDetail(id) {
   modal.innerHTML = `<section class="asset-modal af axd" role="dialog" aria-modal="true" aria-labelledby="axd-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('package-search', 22)}</div><div class="axd-head-text"><h2 id="axd-title">ข้อมูลครุภัณฑ์: ${escapeHtml(a.name || '—')}</h2><p>เลขครุภัณฑ์: ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" id="axd-close" aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body"><div class="axd-images" id="axd-images">${imagesHtml}</div>${canEdit ? `<div class="axd-image-tools"><button type="button" class="button secondary axd-photo-btn" id="axd-photo">${icon('image-up', 15)} อัปเดตรูปภาพ</button><input type="file" id="axd-photo-input" accept="image/jpeg,image/png,image/webp" multiple hidden /><small>เลือกได้สูงสุด 2 ภาพ · ภาพใหม่จะแทนที่ภาพเดิม</small></div>` : ''}<div class="axd-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}${a.notes ? `<div class="axd-row axd-notes axd-half"><span>หมายเหตุ</span><em>${escapeHtml(a.notes)}</em></div>` : ''}<div class="axd-row axd-status${a.notes ? ' axd-half' : ''}"><span>สถานะ</span><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status || '—')}</span></div></div>${assetAuditHtml(a)}<div id="axh-box"></div></div><div class="modal-actions af-foot"><button type="button" class="button secondary" id="axd-done">ปิด</button>${canEdit ? `<button type="button" class="button primary" id="axd-edit">${icon('refresh-cw', 15)} อัปเดต</button>` : ''}</div></section>`;
   document.body.append(modal); renderIcons(); loadAssetThumbnails();
   const close = () => modal.remove();
-  loadAssetHistory(a, modal.querySelector('#axh-box'), new URLSearchParams(location.search).get('axh') || 'a', modal);
+  loadAssetHistory(a, modal.querySelector('#axh-box'), modal);
   modal.querySelector('#axd-close').onclick = close; modal.querySelector('#axd-done').onclick = close;
   modal.onclick = e => { if (e.target === modal) close(); };
   modal.querySelector('#axd-edit')?.addEventListener('click', () => { close(); openAssetModal(a); });
