@@ -66,6 +66,17 @@ input.be-input { min-width: 96px; }
 .be-pop-add:hover { background: #e3f6f3; }
 .be-pop-empty, .be-pop-hint { padding: 10px; font-size: 13px; color: #7b9293; text-align: center; }
 .be-pop-error { display: flex; align-items: center; gap: 6px; margin: 2px 0 6px; padding: 7px 9px; border-radius: 8px; background: #fdecea; color: #b03a2e; font-size: 12.5px; }
+.be-pop-bin:hover { background: #fdecea; color: #d4483b; }
+.be-pop-del { margin: 3px 0; padding: 9px 10px; border: 1px solid #f3c4bf; border-radius: 10px; background: #fff7f6; }
+.be-pop-del p { margin: 0 0 8px; font-size: 13px; color: #7a2a22; line-height: 1.45; }
+.be-pop-del p svg { display: inline-block; vertical-align: -2px; color: #d4483b; }
+.be-pop-del small { color: #8a5a55; }
+.be-pop-del .be-input { width: 100%; margin-bottom: 8px; }
+.be-pop-del-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.be-pop-del-actions button { height: 32px; padding: 0 12px; border: 0; border-radius: 8px; font: 700 13px 'Sarabun', sans-serif; cursor: pointer; }
+.be-pop-del-cancel { background: #eef3f4; color: #5b7780; }
+.be-pop-del-ok { background: #d4483b; color: #fff; }
+.be-pop-del-ok:disabled { opacity: .45; cursor: not-allowed; }
 @media (hover: none) { .be-pop-pen { opacity: 1; } }
 
 /* Row picking + search inside the dialog */

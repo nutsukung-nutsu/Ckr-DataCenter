@@ -780,7 +780,31 @@ async function openBulkEdit() {
     if (!option) { toast(`“${from}” ไม่ได้อยู่ในตั้งค่าระบบ จึงแก้ชื่อจากที่นี่ไม่ได้`, true); return false; }
     return (await editSystemOption(option.id, to, option.assignee_type, { keepCurrentView: true })) === true;
   };
-  const patches = await bulkEdit({ rows, fields, onDepartmentChange, canManage: canManageSettings(), onAdd, onRename });
+  const findOption = (field, value, draft) => {
+    const same = o => o.option_type === field.optionType && o.value === value;
+    return (field.optionType === 'assignees' && systemOptions.find(o => same(o) && String(o.department_id || '') === String(deptId(draft.department) || ''))) || systemOptions.find(same);
+  };
+  const usageCount = (field, value) => assets.filter(a => String(a[field.key] ?? '').trim() === value).length;
+  // Delete a settings value from the dropdown. Assets still using it are first moved to the replacement (or cleared).
+  const onDelete = async (field, value, replacement, draft) => {
+    const option = findOption(field, value, draft);
+    if (!option) { toast(`“${value}” ไม่ได้อยู่ในตั้งค่าระบบ จึงลบจากที่นี่ไม่ได้`, true); return false; }
+    if (usageCount(field, value)) {
+      if (supabase && session?.user) {
+        const { error } = await supabase.from('it_assets').update({ [field.key]: replacement || null }).eq(field.key, value);
+        if (error) { toast(`เปลี่ยนชื่อในครุภัณฑ์ไม่สำเร็จ: ${error.message}`, true); return false; }
+      }
+      assets = assets.map(a => (String(a[field.key] ?? '').trim() === value ? { ...a, [field.key]: replacement || null } : a)); saveDemoAssets();
+    }
+    if (supabase && session?.user) {
+      const { error } = await supabase.from('system_options').delete().eq('id', option.id);
+      if (error) { toast(`ลบรายการไม่ได้: ${error.message}`, true); return false; }
+    }
+    systemOptions = systemOptions.filter(o => String(o.id) !== String(option.id)); saveDemoSystemOptions(); applySystemOptions();
+    toast(replacement ? `ลบ “${value}” แล้ว · ครุภัณฑ์ที่ใช้ชื่อนี้เปลี่ยนเป็น “${replacement}”` : `ลบ “${value}” แล้ว`);
+    return true;
+  };
+  const patches = await bulkEdit({ rows, fields, onDepartmentChange, canManage: canManageSettings(), onAdd, onRename, onDelete, usageCount });
   if (!patches?.size) { renderContent(); renderIcons(); return; }
   await saveBulkPatches(patches);
 }

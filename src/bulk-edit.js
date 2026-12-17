@@ -12,7 +12,7 @@ const norm = value => (value === null || value === undefined ? '' : String(value
 
 // Dropdowns are searchable pop-overs: pencil renames a settings value (onRename), and when the search finds
 // nothing an add button creates it (onAdd). Both only when canManage and the field has optionType.
-export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = false, onAdd = null, onRename = null }) {
+export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = false, onAdd = null, onRename = null, onDelete = null, usageCount = null }) {
   const original = new Map(rows.map(row => [String(row.id), Object.fromEntries(fields.map(f => [f.key, norm(row[f.key])]))]));
   const drafts = new Map([...original].map(([id, values]) => [id, { ...values }]));
   const overrides = new Map([...original.keys()].map(id => [id, {}])); // per-cell edits made in the table
@@ -124,9 +124,15 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
       const all = optionValues(field, popDraft(), current);
       const list = all.filter(v => squash(v).includes(squash(q)));
       const editable = canManage && field.optionType && onRename;
-      const items = list.map(v => (pop.editing === v
+      const deleteBox = v => {
+        const used = usageCount ? usageCount(field, v) : 0;
+        const others = all.filter(x => x !== v);
+        const pickReplacement = used ? `<select class="be-input" data-be-replace><option value="">เลือกชื่อที่จะใช้แทน…</option>${others.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('')}<option value="__none__">— ไม่ระบุ (ล้างค่า) —</option></select>` : '';
+        return `<div class="be-pop-del"><p>${ic('trash-2', 14)} ลบ “<b>${esc(v)}</b>” ออกจากตั้งค่าระบบ${used ? `<br><small>มีครุภัณฑ์ ${used} รายการใช้ชื่อนี้อยู่ เลือกชื่อที่จะใช้แทน แล้วระบบจะเปลี่ยนให้ทุกรายการ</small>` : ''}</p>${pickReplacement}<div class="be-pop-del-actions"><button type="button" class="be-pop-del-cancel" data-be-del-cancel>ยกเลิก</button><button type="button" class="be-pop-del-ok" data-be-del-ok ${used ? 'disabled' : ''}>${used ? 'ลบและเปลี่ยนชื่อ' : 'ลบ'}</button></div></div>`;
+      };
+      const items = list.map(v => (pop.deleting === v ? deleteBox(v) : pop.editing === v
         ? `<div class="be-pop-edit"><input type="text" maxlength="100" value="${esc(v)}" data-be-rename-input aria-label="ชื่อใหม่" /><button type="button" class="be-pop-save" data-be-rename-save title="บันทึก">${ic('check', 14)}</button><button type="button" class="be-pop-cancel" data-be-rename-cancel title="ยกเลิก">${ic('x', 14)}</button></div>`
-        : `<div class="be-pop-row"><button type="button" class="be-pop-opt ${v === current ? 'on' : ''}" data-be-choose="${esc(v)}">${esc(v)}${v === current ? ic('check', 14) : ''}</button>${editable ? `<button type="button" class="be-pop-pen" data-be-rename="${esc(v)}" title="แก้ไขชื่อ" aria-label="แก้ไขชื่อ ${esc(v)}">${ic('pencil', 13)}</button>` : ''}</div>`)).join('');
+        : `<div class="be-pop-row"><button type="button" class="be-pop-opt ${v === current ? 'on' : ''}" data-be-choose="${esc(v)}">${esc(v)}${v === current ? ic('check', 14) : ''}</button>${editable ? `<button type="button" class="be-pop-pen" data-be-rename="${esc(v)}" title="แก้ไขชื่อ" aria-label="แก้ไขชื่อ ${esc(v)}">${ic('pencil', 13)}</button>` : ''}${editable && onDelete ? `<button type="button" class="be-pop-pen be-pop-bin" data-be-delete="${esc(v)}" title="ลบ" aria-label="ลบ ${esc(v)}">${ic('trash-2', 13)}</button>` : ''}</div>`)).join('');
       const exact = all.some(v => squash(v) === squash(q));
       const needDept = field.optionType === 'assignees' && !popDraft().department;
       const add = q && !list.length && !exact && canManage && field.optionType && onAdd
@@ -147,22 +153,38 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
       closePop();
       const el = document.createElement('div'); el.className = 'be-pop'; el.setAttribute('role', 'listbox');
       el.innerHTML = `<label class="be-pop-search">${ic('search', 14)}<input type="search" placeholder="ค้นหา${esc(fieldByKey[trigger.dataset.beKey || trigger.dataset.beAll].label)}…" autocomplete="off" data-be-pop-search /></label><div class="be-pop-list"></div>`;
-      pop = { el, key: trigger.dataset.beKey || trigger.dataset.beAll, cell: trigger.dataset.beCell || null, query: '', editing: null, busy: false, trigger };
+      pop = { el, key: trigger.dataset.beKey || trigger.dataset.beAll, cell: trigger.dataset.beCell || null, query: '', editing: null, deleting: null, busy: false, trigger };
       modal.append(el); placePop(trigger); drawPopList();
       trigger.setAttribute('aria-expanded', 'true');
       el.querySelector('[data-be-pop-search]').focus();
-      el.addEventListener('input', e => { if (e.target.matches('[data-be-pop-search]')) { pop.query = e.target.value; pop.editing = null; drawPopList(); } });
+      el.addEventListener('change', e => { if (e.target.matches('[data-be-replace]')) el.querySelector('[data-be-del-ok]').disabled = !e.target.value; });
+      el.addEventListener('input', e => { if (e.target.matches('[data-be-pop-search]')) { pop.query = e.target.value; pop.editing = null; pop.deleting = null; drawPopList(); } });
       el.addEventListener('keydown', e => {
         if (e.key === 'Enter' && e.target.matches('[data-be-rename-input]')) { e.preventDefault(); el.querySelector('[data-be-rename-save]')?.click(); }
         else if (e.key === 'Enter' && e.target.matches('[data-be-pop-search]')) { e.preventDefault(); (el.querySelector('.be-pop-list [data-be-choose]:not([data-be-choose=""])') || el.querySelector('[data-be-add]'))?.click(); }
-        else if (e.key === 'Escape' && pop.editing) { e.stopPropagation(); pop.editing = null; drawPopList(); }
+        else if (e.key === 'Escape' && (pop.editing || pop.deleting)) { e.stopPropagation(); pop.editing = null; pop.deleting = null; drawPopList(); }
       });
       el.addEventListener('click', async e => {
         e.stopPropagation();
         if (pop.busy) return;
         const field = fieldByKey[pop.key];
         const pick = e.target.closest('[data-be-choose]'); if (pick) { const { key, cell } = pop; closePop(); return choose(key, cell, pick.dataset.beChoose); }
-        const pen = e.target.closest('[data-be-rename]'); if (pen) { pop.editing = pen.dataset.beRename; return drawPopList(); }
+        const pen = e.target.closest('[data-be-rename]'); if (pen) { pop.editing = pen.dataset.beRename; pop.deleting = null; return drawPopList(); }
+        const bin = e.target.closest('[data-be-delete]'); if (bin) { pop.deleting = bin.dataset.beDelete; pop.editing = null; return drawPopList(); }
+        if (e.target.closest('[data-be-del-cancel]')) { pop.deleting = null; return drawPopList(); }
+        if (e.target.closest('[data-be-del-ok]')) {
+          const from = pop.deleting, pick = el.querySelector('[data-be-replace]')?.value;
+          if (pick === '') return;
+          const to = pick === '__none__' || pick === undefined ? '' : pick;
+          pop.busy = true; const ok = await onDelete(field, from, to, popDraft()); pop.busy = false;
+          if (!ok) return;
+          // Assets that used the deleted name now carry the replacement, so treat it as their original value.
+          const swap = obj => { if (obj[field.key] === from) obj[field.key] = to; };
+          original.forEach(swap); overrides.forEach(swap); if (setAll[field.key].value === from) setAll[field.key].value = to;
+          rowValues[field.key] = rowValues[field.key].filter(v => v !== from);
+          rows.forEach(r => { if (norm(r[field.key]) === from) r[field.key] = to; });
+          rebuild(); pop.deleting = null; const { trigger: t } = pop; render(); const again = modal.querySelector(t.dataset.beCell ? `[data-be-cell="${CSS.escape(t.dataset.beCell)}"][data-be-key="${field.key}"]` : `[data-be-all="${field.key}"]`); if (again) openPop(again); return;
+        }
         if (e.target.closest('[data-be-rename-cancel]')) { pop.editing = null; return drawPopList(); }
         if (e.target.closest('[data-be-rename-save]')) {
           const from = pop.editing, to = norm(el.querySelector('[data-be-rename-input]').value).replace(/\s+/g, ' ');
