@@ -219,10 +219,6 @@
 .rd-year:hover{border-color:#1595a2}
 .rd-year.on{background:#1595a2;border-color:#1595a2;color:#fff}
 
-/* preview-only switcher */
-.rd-switch{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 0 10px}
-.rd-switch a{padding:6px 14px;border-radius:999px;background:#fff;border:1.5px solid #f0b429;color:#7a5a00;font-weight:700;font-size:13px;text-decoration:none}
-.rd-switch a.on{background:#f0b429;color:#fff}
 
 /* spider v2 */
 .rd2{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px;align-items:center}

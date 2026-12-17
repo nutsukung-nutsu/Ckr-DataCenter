@@ -147,41 +147,18 @@ function radarSvg(axes, series, esc, opts = {}) {
   }).join('');
   return `<div class="rd rd2"><svg viewBox="-50 0 ${W + 100} ${H}" class="rd-svg" role="img" aria-label="Spider chart">${defs}${bands}${spokes}${ticks}${polys}${labels}</svg><aside class="rd-side">${side}</aside></div>`;
 }
-const RD_TITLES = { a: 'ตัวชี้วัดคุณภาพครุภัณฑ์ 6 ด้าน เทียบตามปีงบประมาณ', b: 'จำนวนครุภัณฑ์ตามประเภทอุปกรณ์ เทียบตามปีงบประมาณ', c: 'สถานะการใช้งานของครุภัณฑ์แต่ละประเภท' };
+const RD_TITLE = 'ตัวชี้วัดคุณภาพครุภัณฑ์ 6 ด้าน เทียบตามปีงบประมาณ';
+// Each axis is a % of that fiscal year's assets meeting one indicator (user picked option A).
+const RD_AXES = ['พร้อมใช้งาน', 'ไม่ต้องซ่อม', 'อายุไม่เกิน 5 ปี', 'มีภาพประกอบ', 'มีผู้รับผิดชอบ', 'มีหมายเลข S/N'];
 function radarPanel(radar, esc) {
-  const style = radar?.style || 'a';
-  if (!radar || !radar.allYears.length) return `<section class="rd-wrap">${panel(RD_TITLES[style], '<div class="dv-empty">ยังไม่มีวันที่จัดซื้อสำหรับสรุป</div>')}</section>`;
+  if (!radar || !radar.allYears.length) return `<section class="rd-wrap">${panel(RD_TITLE, '<div class="dv-empty">ยังไม่มีวันที่จัดซื้อสำหรับสรุป</div>')}</section>`;
   const { rows, years } = radar;
   const chips = `<div class="rd-years"><span>เลือกปีงบประมาณ (สูงสุด 5 ปี):</span>${radar.allYears.map(y => `<button type="button" class="rd-year ${years.includes(y) ? 'on' : ''}" data-rd-year="${y}">${y}</button>`).join('')}</div>`;
-  const yearName = y => `ปีงบ ${y}`;
-  const yearColor = y => RD_COLORS[radar.allYears.indexOf(y) % RD_COLORS.length];
-  const inYears = rows.filter(r => years.includes(r.year));
   const nowFY = (() => { const d = new Date(); return d.getFullYear() + 543 + (d.getMonth() >= 9 ? 1 : 0); })();
-  // Axes = the asset types that hold assets (top 8, rest -> "อื่น ๆ"), padded to 5 corners from settings.
-  const typeAxes = () => {
-    const counts = [...inYears.reduce((m, r) => m.set(r.type, (m.get(r.type) || 0) + 1), new Map())].sort((x, y) => y[1] - x[1]).map(([k]) => k);
-    const list = counts.length > 8 ? [...counts.slice(0, 7), 'อื่น ๆ'] : counts;
-    for (const p of radar.typeList || []) { if (list.length >= 5) break; if (!list.includes(p)) list.push(p); }
-    return list;
-  };
-  const typeOf = (axes, r) => (axes.includes(r.type) ? r.type : 'อื่น ๆ');
-  let axes, series, opts = {};
-  if (style === 'b') {
-    axes = typeAxes();
-    series = years.map(y => ({ name: yearName(y), color: yearColor(y), values: axes.map(a => rows.filter(r => r.year === y && typeOf(axes, r) === a).length) }));
-  } else if (style === 'c') {
-    axes = typeAxes();
-    const groups = [['กำลังใช้งาน', ['กำลังใช้งาน'], '#26b39a'], ['พร้อมใช้งาน / สำรอง', ['พร้อมใช้งาน / สำรอง'], '#2f8fe0'], ['ซ่อมบำรุง', ['ซ่อมบำรุง'], '#f2a541'], ['ใกล้ครบอายุ / จำหน่าย', ['ใกล้ครบอายุ', 'รอแทงจำหน่าย', 'แทงจำหน่ายแล้ว'], '#ef6f8a']];
-    series = groups.map(([name, keys, color]) => ({ name, color, values: axes.map(a => inYears.filter(r => typeOf(axes, r) === a && keys.includes(r.usage)).length) }));
-  } else {
-    axes = ['พร้อมใช้งาน', 'ไม่ต้องซ่อม', 'อายุไม่เกิน 5 ปี', 'มีภาพประกอบ', 'มีผู้รับผิดชอบ', 'มีหมายเลข S/N'];
-    const tests = [r => ['กำลังใช้งาน', 'พร้อมใช้งาน / สำรอง'].includes(r.usage), r => r.usage !== 'ซ่อมบำรุง', r => nowFY - r.year < 5, r => r.img, r => r.owner, r => r.sn];
-    series = years.map(y => { const list = rows.filter(r => r.year === y); return { name: yearName(y), color: yearColor(y), total: list.length, values: tests.map(t => (list.length ? 100 * list.filter(t).length / list.length : 0)) }; });
-    opts = { pct: true };
-  }
-  const sw = `<div class="rd-switch">${[['a', 'A · ตัวชี้วัด 6 ด้าน'], ['b', 'B · ตามประเภทอุปกรณ์'], ['c', 'C · ประเภท × สถานะ']].map(([k, l]) => `<a href="?rd=${k}" class="${k === style ? 'on' : ''}">${l}</a>`).join('')}</div>`;
-  const body = inYears.length ? radarSvg(axes, series, esc, opts) : '<div class="dv-empty">ไม่มีครุภัณฑ์ในปีงบประมาณที่เลือก</div>';
-  return `<section class="rd-wrap">${sw}${panel(RD_TITLES[style], chips + body, 'rd-panel')}</section>`;
+  const tests = [r => ['กำลังใช้งาน', 'พร้อมใช้งาน / สำรอง'].includes(r.usage), r => r.usage !== 'ซ่อมบำรุง', r => nowFY - r.year < 5, r => r.img, r => r.owner, r => r.sn];
+  const series = years.map(y => { const list = rows.filter(r => r.year === y); return { name: `ปีงบ ${y}`, color: RD_COLORS[radar.allYears.indexOf(y) % RD_COLORS.length], total: list.length, values: tests.map(t => (list.length ? 100 * list.filter(t).length / list.length : 0)) }; });
+  const body = rows.some(r => years.includes(r.year)) ? radarSvg(RD_AXES, series, esc, { pct: true }) : '<div class="dv-empty">ไม่มีครุภัณฑ์ในปีงบประมาณที่เลือก</div>';
+  return `<section class="rd-wrap">${panel(RD_TITLE, chips + body, 'rd-panel')}</section>`;
 }
 
 function panel(title, body, extraClass = '', badge = '') {
