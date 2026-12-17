@@ -175,9 +175,5 @@ body .status-pill.muted{background:#5f7080;color:#fff}
 .axh-list{display:block}
 .axh-list ul{list-style:none;margin:3px 0 2px;padding:0;display:flex;flex-direction:column;gap:3px}
 .axh-list li{display:flex;align-items:flex-start;gap:6px;line-height:1.45}
-.axh-list.is-a li svg{flex:none;margin-top:3px;color:#0f9d58}
-.axh-list.is-b ul{gap:2px;padding-left:4px}
-.axh-list.is-b li::before{content:"";flex:none;width:6px;height:6px;margin-top:7px;border-radius:50%;background:#0f7f72}
-.axh-list.is-c ul{gap:4px}
-.axh-list.is-c li{align-self:flex-start;padding:3px 10px;border-radius:8px;background:#e8f6ee;border:1px solid #cdebd9;color:#17693f;font-weight:600;font-size:12.5px}
+.axh-list li svg{flex:none;margin-top:3px;color:#0f9d58}
 .axh-table th{text-align:center}
