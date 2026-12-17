@@ -82,8 +82,11 @@ function loadDemoSystemOptions() {
   } catch { /* use defaults */ }
   return Object.entries(defaultCatalogs).flatMap(([option_type, values]) => values.map((value, sort_order) => ({ id: `default-${option_type}-${sort_order}`, option_type, value, is_active: true, sort_order })));
 }
+// "อื่น ๆ" (other) always goes to the bottom of every dropdown.
+function isOtherOption(value) { return /^(ครุภัณฑ์)?\s*อื่น\s*ๆ?\s*$/.test(String(value || '').trim()); }
+function otherLast(values) { return [...(values || [])].sort((a, b) => Number(isOtherOption(a)) - Number(isOtherOption(b))); }
 function deriveCatalogs(options) {
-  return Object.fromEntries(Object.keys(defaultCatalogs).map(type => [type, options.filter(option => option.option_type === type && option.is_active !== false).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).map(option => option.value)]));
+  return Object.fromEntries(Object.keys(defaultCatalogs).map(type => [type, otherLast(options.filter(option => option.option_type === type && option.is_active !== false).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).map(option => option.value))]));
 }
 const printerTypePattern = /เครื่องพิมพ์|ปริ้นเตอร์|พริ้นเตอร์|printer/i;
 function isPrinterType(value) { return printerTypePattern.test(String(value || '')); }
@@ -353,6 +356,62 @@ async function editSystemOption(id, rawValue, rawAssigneeType) {
   }
   option.value = value; if (option.option_type === 'assignees') option.assignee_type = assigneeType || null; saveDemoSystemOptions(); applySystemOptions(); renderApp(); toast('แก้ไขรายการตั้งค่าแล้ว');
 }
+// Drag to reorder: grab the grip, or press and hold a row (~0.35 s), then drag up/down. Order is saved to system_options.sort_order.
+function enableReorder(list) {
+  let drag = null, timer = null, suppressClick = false;
+  const rows = () => [...list.querySelectorAll(':scope > [data-order-id]')];
+  const start = (row, event) => {
+    drag = { row, pointerId: event.pointerId, before: rows().map(item => item.dataset.orderId) };
+    row.classList.add('ck-dragging'); list.classList.add('ck-reordering');
+    try { row.setPointerCapture(event.pointerId); } catch { /* ignore */ }
+    navigator.vibrate?.(15);
+  };
+  list.addEventListener('pointerdown', event => {
+    const row = event.target.closest('[data-order-id]');
+    if (!row || row.parentElement !== list || event.button > 0) return;
+    if (event.target.closest('[data-drag-handle]')) { event.preventDefault(); start(row, event); return; }
+    if (event.target.closest('button, input, select, form, a') && !event.target.closest('[data-ck-pick]')) return;
+    const x = event.clientX, y = event.clientY;
+    clearTimeout(timer);
+    timer = setTimeout(() => start(row, event), 350);
+    const cancel = moveEvent => { if (Math.hypot(moveEvent.clientX - x, moveEvent.clientY - y) > 6) { clearTimeout(timer); list.removeEventListener('pointermove', cancel); } };
+    list.addEventListener('pointermove', cancel);
+    list.addEventListener('pointerup', () => { clearTimeout(timer); list.removeEventListener('pointermove', cancel); }, { once: true });
+  });
+  window.addEventListener('pointermove', event => {
+    if (!list.isConnected || !drag || event.pointerId !== drag.pointerId) return;
+    event.preventDefault();
+    const target = rows().find(item => { if (item === drag.row) return false; const box = item.getBoundingClientRect(); return event.clientY > box.top && event.clientY < box.bottom; });
+    if (!target) return;
+    const box = target.getBoundingClientRect();
+    list.insertBefore(drag.row, event.clientY < box.top + box.height / 2 ? target : target.nextSibling);
+  });
+  const finish = () => {
+    if (!drag) return;
+    const { row, before } = drag; drag = null;
+    row.classList.remove('ck-dragging'); list.classList.remove('ck-reordering');
+    suppressClick = true; setTimeout(() => { suppressClick = false; }, 0);
+    const after = rows().map(item => item.dataset.orderId);
+    if (after.join() !== before.join()) saveOptionOrder(after);
+  };
+  // Listen on window: the pointer can be released outside the list once the row moves.
+  window.addEventListener('pointerup', finish); window.addEventListener('pointercancel', finish);
+  // A long-press drag must not also count as a click on the row.
+  list.addEventListener('click', event => { if (suppressClick) { event.stopPropagation(); event.preventDefault(); } }, true);
+}
+async function saveOptionOrder(ids) {
+  if (!canManageSettings()) return;
+  const changed = ids.map((id, index) => ({ option: systemOptions.find(item => String(item.id) === String(id)), index })).filter(({ option, index }) => option && Number(option.sort_order) !== index);
+  if (!changed.length) return;
+  if (supabase && session?.user) {
+    const results = await Promise.all(changed.map(({ option, index }) => supabase.from('system_options').update({ sort_order: index }).eq('id', option.id)));
+    const failed = results.find(result => result.error);
+    if (failed) { toast(`บันทึกลำดับไม่ได้: ${failed.error.message}`, true); await loadSystemOptions(); renderApp(); return; }
+  }
+  changed.forEach(({ option, index }) => { option.sort_order = index; });
+  systemOptions.sort((a, b) => String(a.option_type).localeCompare(String(b.option_type)) || (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
+  saveDemoSystemOptions(); applySystemOptions(); toast('บันทึกลำดับแล้ว');
+}
 async function moveAssetType(id, categoryId) {
   const option = systemOptions.find(item => String(item.id) === String(id));
   if (!option || !canManageSettings()) return;
@@ -379,10 +438,11 @@ async function renderSettings(content) {
       const typeOptions = systemOptions.filter(option => option.option_type === 'asset_types');
       const typeRow = item => `<div class="catalog-option ${item.is_active === false ? 'inactive' : ''}" data-catalog-row="${escapeHtml(item.id)}"><span class="catalog-option-value">${escapeHtml(item.value)}${isPrinterType(item.value) ? '<small class="assignee-type-tag">กรอกหมึก/ดรัม</small>' : ''}</span>${canEdit ? `<div class="catalog-option-actions"><button type="button" class="catalog-edit" data-option-id="${escapeHtml(item.id)}">แก้ไข</button><button type="button" class="catalog-delete" data-option-id="${escapeHtml(item.id)}" aria-label="ลบ ${escapeHtml(item.value)}">ลบ</button></div>` : ''}</div>`;
       const orphans = typeOptions.filter(option => !options.some(category => String(category.id) === String(option.department_id || '')));
-      const moveSelect = item => canEdit ? `<select class="type-move" data-option-id="${escapeHtml(item.id)}" aria-label="ย้าย ${escapeHtml(item.value)} ไปหมวดหมู่"><option value="">ย้ายไปหมวด…</option>${options.filter(category => category.is_active !== false).map(category => `<option value="${escapeHtml(category.id)}">${escapeHtml(normalizeAssetCategory(category.value))}</option>`).join('')}</select>` : '';
+      const moveSelect = item => canEdit ? `<select class="type-move" data-option-id="${escapeHtml(item.id)}" aria-label="ย้าย ${escapeHtml(item.value)} ไปหมวดหมู่"><option value="">ย้ายไปหมวด…</option>${options.filter(category => category.is_active !== false).sort((a, b) => Number(isOtherOption(a.value)) - Number(isOtherOption(b.value))).map(category => `<option value="${escapeHtml(category.id)}">${escapeHtml(normalizeAssetCategory(category.value))}</option>`).join('')}</select>` : '';
       const orphanHtml = orphans.length ? `<details class="department-assignee-group type-orphans" open><summary><span>ประเภทอุปกรณ์ที่ยังไม่อยู่ในหมวดใด</span><small>${orphans.length} ประเภท</small></summary><p class="type-orphans-hint">เลือกหมวดเพื่อย้ายเข้าไป หรือกดลบถ้าไม่ใช้แล้ว</p><div class="catalog-option-list">${orphans.map(item => typeRow(item).replace('<div class="catalog-option-actions">', `<div class="catalog-option-actions">${moveSelect(item)}`)).join('')}</div></details>` : '';
       const meta = category => { const key = normalizeAssetCategory(category.value); const hit = CATEGORY_CARDS.find(([name]) => name === key); return { name: key, ic: hit ? hit[1] : 'package', color: hit ? hit[2] : '#94a7ad' }; };
-      const typesOf = category => typeOptions.filter(option => String(option.department_id || '') === String(category.id));
+      const typesOf = category => typeOptions.filter(option => String(option.department_id || '') === String(category.id)).sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
+      const grip = canEdit ? `<span class="ck-grip" data-drag-handle title="ลากเพื่อสลับตำแหน่ง" aria-hidden="true">${icon('grip-vertical', 15)}</span>` : '';
       const activeCount = list => list.filter(item => item.is_active !== false).length;
       const actions = item => canEdit ? `<div class="catalog-option-actions"><button type="button" class="catalog-edit" data-option-id="${escapeHtml(item.id)}">แก้ไข</button><button type="button" class="catalog-delete" data-option-id="${escapeHtml(item.id)}" aria-label="ลบ ${escapeHtml(item.value)}">ลบ</button></div>` : '';
       const addTypeForm = category => canEdit ? `<form class="category-type-form ck-add" data-category-id="${escapeHtml(category.id)}"><input name="value" maxlength="100" placeholder="เพิ่มประเภทอุปกรณ์ใน${escapeHtml(meta(category).name)}" aria-label="ประเภทอุปกรณ์ใน ${escapeHtml(category.value)}" required/><button type="submit" class="button primary">${icon('plus', 15)} เพิ่ม</button></form>` : '';
@@ -391,7 +451,7 @@ async function renderSettings(content) {
       const live = options.filter(category => category.is_active !== false);
         if (!live.some(category => String(category.id) === pickedTypeCategory)) pickedTypeCategory = String(live[0]?.id || '');
       const catActions = category => canEdit ? `<span class="ck-row-actions"><button type="button" class="ck-cat-edit" data-option-id="${escapeHtml(category.id)}" title="แก้ไขชื่อหมวด" aria-label="แก้ไข ${escapeHtml(category.value)}">${icon('pencil', 13)}</button><button type="button" class="catalog-delete ck-cat-del" data-option-id="${escapeHtml(category.id)}" title="ลบหมวด" aria-label="ลบ ${escapeHtml(category.value)}">${icon('trash-2', 13)}</button></span>` : '';
-      const body = `<div class="ck-split"><aside class="ck-split-side">${canEdit ? `<form class="ck-cat-add"><input name="value" maxlength="100" placeholder="เพิ่มหมวดหมู่ใหม่" aria-label="เพิ่มหมวดหมู่ครุภัณฑ์" required /><button type="submit" class="button primary" title="เพิ่มหมวดหมู่" aria-label="เพิ่มหมวดหมู่">${icon('plus', 16)}</button></form>` : ''}<nav class="ck-split-list" aria-label="หมวดหมู่ครุภัณฑ์">${options.map(category => `<div class="ck-split-row ${String(category.id) === pickedTypeCategory ? 'active' : ''}" data-ck-row="${escapeHtml(category.id)}" style="--c:${meta(category).color}"><button type="button" class="ck-split-item" data-ck-pick="${escapeHtml(category.id)}">${catIcon(category, 16)}<span>${escapeHtml(meta(category).name)}</span><small>${activeCount(typesOf(category))}</small></button>${catActions(category)}</div>`).join('')}</nav></aside>${options.map(category => `<section class="ck-split-panel" data-ck-panel="${escapeHtml(category.id)}" ${String(category.id) === pickedTypeCategory ? '' : 'hidden'} style="--c:${meta(category).color}"><header class="ck-split-head">${catIcon(category, 22)}<div class="catalog-option" data-catalog-row="${escapeHtml(category.id)}"><span class="catalog-option-value"><strong>ครุภัณฑ์${escapeHtml(meta(category).name)}</strong><small>${activeCount(typesOf(category))} ประเภทอุปกรณ์</small></span>${actions(category)}</div></header>${addTypeForm(category)}<div class="catalog-option-list ck-type-rows">${typesOf(category).map(item => `<div class="catalog-option ${item.is_active === false ? 'inactive' : ''}" data-catalog-row="${escapeHtml(item.id)}"><span class="catalog-option-value">${icon(isPrinterType(item.value) ? 'printer' : 'tag', 15)} ${escapeHtml(item.value)}${isPrinterType(item.value) ? '<small class="assignee-type-tag">กรอกหมึก/ดรัม</small>' : ''}</span>${actions(item)}</div>`).join('') || emptyTypes}</div></section>`).join('')}</div>`;
+      const body = `<div class="ck-split"><aside class="ck-split-side">${canEdit ? `<form class="ck-cat-add"><input name="value" maxlength="100" placeholder="เพิ่มหมวดหมู่ใหม่" aria-label="เพิ่มหมวดหมู่ครุภัณฑ์" required /><button type="submit" class="button primary" title="เพิ่มหมวดหมู่" aria-label="เพิ่มหมวดหมู่">${icon('plus', 16)}</button></form>` : ''}<nav class="ck-split-list" aria-label="หมวดหมู่ครุภัณฑ์" data-reorder>${options.map(category => `<div class="ck-split-row ${String(category.id) === pickedTypeCategory ? 'active' : ''}" data-ck-row="${escapeHtml(category.id)}" data-order-id="${escapeHtml(category.id)}" style="--c:${meta(category).color}"><button type="button" class="ck-split-item" data-ck-pick="${escapeHtml(category.id)}">${catIcon(category, 16)}<span>${escapeHtml(meta(category).name)}</span><small>${activeCount(typesOf(category))}</small></button>${catActions(category)}</div>`).join('')}</nav></aside>${options.map(category => `<section class="ck-split-panel" data-ck-panel="${escapeHtml(category.id)}" ${String(category.id) === pickedTypeCategory ? '' : 'hidden'} style="--c:${meta(category).color}"><header class="ck-split-head">${catIcon(category, 22)}<div class="catalog-option" data-catalog-row="${escapeHtml(category.id)}"><span class="catalog-option-value"><strong>ครุภัณฑ์${escapeHtml(meta(category).name)}</strong><small>${activeCount(typesOf(category))} ประเภทอุปกรณ์</small></span>${actions(category)}</div></header>${addTypeForm(category)}<div class="catalog-option-list ck-type-rows" data-reorder>${typesOf(category).map(item => `<div class="catalog-option ${item.is_active === false ? 'inactive' : ''}" data-catalog-row="${escapeHtml(item.id)}" data-order-id="${escapeHtml(item.id)}">${grip}<span class="catalog-option-value">${icon(isPrinterType(item.value) ? 'printer' : 'tag', 15)} ${escapeHtml(item.value)}${isPrinterType(item.value) ? '<small class="assignee-type-tag">กรอกหมึก/ดรัม</small>' : ''}</span>${actions(item)}</div>`).join('') || emptyTypes}</div></section>`).join('')}</div>`;
 
       return `<article class="panel catalog-card ck-card ck-b"><div class="catalog-card-heading"><div><h3>${title}</h3><p>เพิ่มประเภทอุปกรณ์ได้ใต้แต่ละหมวดหมู่ · ประเภทที่มีคำว่า “เครื่องพิมพ์” จะให้กรอกหมึกและดรัม</p></div><span class="catalog-count">${options.filter(option => option.is_active !== false).length} หมวด</span></div>${canImportCatalog('asset_types') ? `<div class="catalog-import-tools department-assignee-import"><span>นำเข้าประเภทอุปกรณ์ตามหมวดหมู่ (คอลัมน์ หมวดหมู่ครุภัณฑ์, ประเภทอุปกรณ์)</span><button type="button" class="catalog-import-button" data-import-type="asset_types">${icon('file-up', 15)} นำเข้า CSV</button><button type="button" class="catalog-template-button" data-template-type="asset_types">${icon('file-down', 15)} แบบฟอร์ม CSV</button><input type="file" accept=".csv,text/csv" data-catalog-file="asset_types" hidden /></div>` : ''}${orphanHtml}${body}</article>`;
     }
@@ -423,6 +483,7 @@ async function renderSettings(content) {
     form.querySelector('.ck-cancel').addEventListener('click', () => renderApp());
     form.addEventListener('keydown', event => { if (event.key === 'Escape') renderApp(); });
   }));
+  if (canEdit) content.querySelectorAll('[data-reorder]').forEach(enableReorder);
   content.querySelectorAll('.type-move').forEach(select => select.addEventListener('change', () => { if (select.value) moveAssetType(select.dataset.optionId, select.value); }));
   content.querySelectorAll('.catalog-import-button').forEach(button => button.addEventListener('click', () => content.querySelector(`[data-catalog-file="${button.dataset.importType}"]`)?.click()));
   content.querySelectorAll('.catalog-template-button').forEach(button => button.addEventListener('click', () => downloadCatalogCsvTemplate(button.dataset.templateType)));
@@ -513,7 +574,7 @@ const defaultStatusMetrics = [
 let statusMetrics = defaultStatusMetrics;
 function statusCount(metric) { return assets.filter(asset => metric.matches.includes(asset.status)).length; }
 function categoryCount(name) { return assets.filter(asset => normalizeAssetCategory(asset.category) === normalizeAssetCategory(name)).length; }
-function datalistOptions(id, values) { return `<datalist id="${id}">${(values || []).map(value => `<option value="${escapeHtml(value)}"></option>`).join('')}</datalist>`; }
+function datalistOptions(id, values) { return `<datalist id="${id}">${otherLast(values).map(value => `<option value="${escapeHtml(value)}"></option>`).join('')}</datalist>`; }
 function fiscalYear(asset) {
   if (Number(asset.fiscal_year)) return Number(asset.fiscal_year);
   const received = asset.received_date || asset.purchase_date;
@@ -574,7 +635,7 @@ function renderContent() {
   const scopedCategoryCount = category => scopedAssets.filter(asset => normalizeAssetCategory(asset.category) === normalizeAssetCategory(category)).length;
   const pageTitle = view === 'dashboard' ? 'ภาพรวมครุภัณฑ์' : categoryFilter === 'ทั้งหมด' ? 'ทะเบียนครุภัณฑ์' : `ทะเบียนครุภัณฑ์ · ครุภัณฑ์${escapeHtml(normalizeAssetCategory(categoryFilter))}`;
   const headingHtml = `<div class="page-heading"><div><h1>${pageTitle}</h1><p>ติดตามสถานะครุภัณฑ์ของวิทยาลัยพยาบาลบรมราชชนนี จักรีรัชได้ในภาพเดียว</p></div>${view === 'assets' ? `<div class="heading-actions">${canManageAssets() ? `<button id="import-assets" class="button secondary">${icon('file-up', 16)} นำเข้า CSV</button><button id="asset-csv-template" class="button secondary">${icon('file-down', 16)} แบบฟอร์ม CSV</button>` : ''}<button id="export-button" class="button secondary">${icon('download', 16)} ส่งออกรายงาน</button>${canManageAssets() ? `<button id="add-asset" class="button primary">${icon('plus', 17)} เพิ่มครุภัณฑ์</button><input id="asset-import-file" type="file" accept=".csv,text/csv" hidden />` : ''}</div>` : ''}</div>`;
-  const assetPanel = `<section class="panel asset-panel"><div class="asset-panel-head"><div><h3>${view === 'dashboard' ? 'รายการครุภัณฑ์ทั้งหมด' : categoryFilter === 'ทั้งหมด' ? 'รายการครุภัณฑ์' : `รายการครุภัณฑ์${escapeHtml(normalizeAssetCategory(categoryFilter))}`}</h3><p>ทะเบียนครุภัณฑ์งานเทคโนโลยีสารสนเทศ</p></div><button class="view-all" id="view-all-assets">ดูทั้งหมด ${icon('arrow-right', 14)}</button></div><div class="table-toolbar"><div class="search-box">${icon('search', 16)}<input id="asset-search" placeholder="ค้นหาชื่อ, รหัสครุภัณฑ์..." value="${escapeHtml(searchTerm)}"/><kbd>⌘ K</kbd></div><div class="filters"><select id="category-filter"><option value="ทั้งหมด">ทั้งหมด</option>${[...new Set([...assetCategories, ...assets.map(a => normalizeAssetCategory(a.category))])].map(c => `<option value="${escapeHtml(c)}" ${normalizeAssetCategory(categoryFilter) === c ? 'selected' : ''}>ครุภัณฑ์${escapeHtml(c)}</option>`).join('')}</select><select id="status-filter"><option>ทั้งหมด</option>${[...new Set(assets.map(a => a.status))].map(s => `<option ${statusFilter === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}</select><button class="filter-button" id="refresh-button">${icon('rotate-cw', 15)} รีเฟรช</button></div></div><div class="table-scroll"><table class="asset-table"><thead><tr><th>ภาพ</th><th>เลขครุภัณฑ์</th><th>ชื่อผลิตภัณฑ์</th><th>หมวดหมู่ครุภัณฑ์</th><th>สถานที่จัดเก็บ</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody id="asset-rows">${tableRows()}</tbody></table></div><div class="table-bottom"><span>แสดง <strong id="row-count">${filteredAssets().length}</strong> จาก <span id="row-total">${view === 'dashboard' ? assets.filter(inDashboardYear).filter(inDashboardPick).length : total}</span> รายการ</span><div class="pagination"><button disabled>${icon('chevron-left', 15)}</button><button class="current-page">1</button><button disabled>2</button><button disabled>3</button><span>…</span><button disabled>12</button><button disabled>${icon('chevron-right', 15)}</button></div></div></section>`;
+  const assetPanel = `<section class="panel asset-panel"><div class="asset-panel-head"><div><h3>${view === 'dashboard' ? 'รายการครุภัณฑ์ทั้งหมด' : categoryFilter === 'ทั้งหมด' ? 'รายการครุภัณฑ์' : `รายการครุภัณฑ์${escapeHtml(normalizeAssetCategory(categoryFilter))}`}</h3><p>ทะเบียนครุภัณฑ์งานเทคโนโลยีสารสนเทศ</p></div><button class="view-all" id="view-all-assets">ดูทั้งหมด ${icon('arrow-right', 14)}</button></div><div class="table-toolbar"><div class="search-box">${icon('search', 16)}<input id="asset-search" placeholder="ค้นหาชื่อ, รหัสครุภัณฑ์..." value="${escapeHtml(searchTerm)}"/><kbd>⌘ K</kbd></div><div class="filters"><select id="category-filter"><option value="ทั้งหมด">ทั้งหมด</option>${otherLast([...new Set([...assetCategories, ...assets.map(a => normalizeAssetCategory(a.category))])]).map(c => `<option value="${escapeHtml(c)}" ${normalizeAssetCategory(categoryFilter) === c ? 'selected' : ''}>ครุภัณฑ์${escapeHtml(c)}</option>`).join('')}</select><select id="status-filter"><option>ทั้งหมด</option>${[...new Set(assets.map(a => a.status))].map(s => `<option ${statusFilter === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}</select><button class="filter-button" id="refresh-button">${icon('rotate-cw', 15)} รีเฟรช</button></div></div><div class="table-scroll"><table class="asset-table"><thead><tr><th>ภาพ</th><th>เลขครุภัณฑ์</th><th>ชื่อผลิตภัณฑ์</th><th>หมวดหมู่ครุภัณฑ์</th><th>สถานที่จัดเก็บ</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody id="asset-rows">${tableRows()}</tbody></table></div><div class="table-bottom"><span>แสดง <strong id="row-count">${filteredAssets().length}</strong> จาก <span id="row-total">${view === 'dashboard' ? assets.filter(inDashboardYear).filter(inDashboardPick).length : total}</span> รายการ</span><div class="pagination"><button disabled>${icon('chevron-left', 15)}</button><button class="current-page">1</button><button disabled>2</button><button disabled>3</button><span>…</span><button disabled>12</button><button disabled>${icon('chevron-right', 15)}</button></div></div></section>`;
   const footerHtml = `<footer class="app-footer"><span class="app-legal">© 2026 วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช · คณะพยาบาลศาสตร์ สถาบันพระบรมราชชนก</span><span>BCN CKR IT ASSET SYSTEM <i class="footer-dot"></i> v0.1.0</span></footer>`;
   if (view === 'dashboard') {
     if (dashboardYear !== 'ทั้งหมด' && !dashboardYears().includes(Number(dashboardYear))) dashboardYear = 'ทั้งหมด';
@@ -781,7 +842,7 @@ function openAssetModal(existing = null) {
   const editing = Boolean(existing?.id);
   const modal = document.createElement('div'); modal.className = 'modal-backdrop';
   const fieldLabel = (_name, text) => '<label class="field-label">' + text + '</label>';
-  const selectOptions = (values, placeholder) => '<option value="">' + placeholder + '</option>' + (values || []).map(item => '<option value="' + escapeHtml(item) + '">' + escapeHtml(item) + '</option>').join('');
+  const selectOptions = (values, placeholder) => '<option value="">' + placeholder + '</option>' + otherLast(values).map(item => '<option value="' + escapeHtml(item) + '">' + escapeHtml(item) + '</option>').join('');
   const categories = selectOptions(assetCategories, 'เลือกหมวดหมู่ครุภัณฑ์');
   const statuses = selectOptions(statusMetrics.map(item => item.name), 'เลือกสถานะ');
   const locations = selectOptions(catalogs.locations, catalogs.locations.length ? 'เลือกสถานที่' : 'เพิ่มสถานที่ในตั้งค่าระบบ');
