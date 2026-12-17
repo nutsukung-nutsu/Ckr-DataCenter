@@ -87,19 +87,19 @@ function filterRows(rows, results) {
 
 function resultPill(results, esc, r) { return r ? `<span class="ir-pill ${tone(results, r)}">${esc(r)}</span>` : '<span class="ir-pill is-none">ยังไม่ตรวจ</span>'; }
 
-function detailTable(rows, results, esc, compact) {
-  return `<div class="ir-table-wrap"><table class="ir-table"><thead><tr><th>ลำดับ</th><th>เลขครุภัณฑ์</th><th>รายการ</th><th>หน่วยงาน</th><th>สถานที่</th><th>ผลการตรวจสอบ</th><th>วันที่ตรวจ</th><th>ผู้ตรวจ</th>${state.mode === 'year' ? '<th>จำนวนครั้ง</th>' : ''}<th>หมายเหตุ</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="ir-code">${esc(r.a.asset_code || '—')}</td><td>${esc(r.a.name || '—')}</td><td>${esc(r.a.department || '—')}</td><td>${esc(r.a.location || '—')}</td><td>${resultPill(results, esc, r.last?.changes?.result)}</td><td>${r.last ? (compact ? thDate(r.last.changed_at) : thDateTime(r.last.changed_at)) : '—'}</td><td>${esc(r.last?.changed_by_name || '—')}</td>${state.mode === 'year' ? `<td class="ir-num">${r.list.length}</td>` : ''}<td class="ir-note">${esc(r.last?.changes?.note || '')}</td></tr>`).join('') || `<tr><td colspan="10" class="ir-empty">ไม่มีรายการ</td></tr>`}</tbody></table></div>`;
+function detailTable(rows, results, esc, compact, hist) {
+  return `<div class="ir-table-wrap"><table class="ir-table"><thead><tr><th>ลำดับ</th><th>เลขครุภัณฑ์</th><th>รายการ</th><th>หน่วยงาน</th><th>สถานที่</th><th>ผลการตรวจสอบ</th><th>วันที่ตรวจ</th><th>ผู้ตรวจ</th>${state.mode === 'year' ? '<th>จำนวนครั้ง</th>' : ''}<th>หมายเหตุ</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="ir-code">${esc(r.a.asset_code || '—')}</td><td>${esc(r.a.name || '—')}</td><td>${esc(r.a.department || '—')}</td><td>${esc(r.a.location || '—')}</td><td>${resultPill(results, esc, r.last?.changes?.result)}</td><td>${r.last ? (compact ? thDate(r.last.changed_at) : thDateTime(r.last.changed_at)) : '—'}</td><td>${esc(r.last?.changed_by_name || '—')}</td>${state.mode === 'year' ? `<td class="ir-num">${r.list.length}</td>` : ''}<td class="ir-note"><div class="ir-note-cell"><span>${esc(r.last?.changes?.note || '')}</span>${hist ? `<button type="button" class="ir-hist-btn" data-ir-history="${esc(String(r.a.id))}" title="ดูประวัติการบันทึกข้อมูล" aria-label="ดูประวัติการบันทึกข้อมูล ${esc(r.a.asset_code || '')}">${hist}</button>` : ''}</div></td></tr>`).join('') || `<tr><td colspan="10" class="ir-empty">ไม่มีรายการ</td></tr>`}</tbody></table></div>`;
 }
 
 // ---------- Layout A: dashboard-style report ----------
-function layoutA(rows, s, results, icon, esc) {
+function layoutA(rows, s, results, icon, esc, hist) {
   const card = (cls, ic, label, value, sub) => `<div class="ir-kpi ${cls}"><i>${icon(ic, 18)}</i><div><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ''}</div></div>`;
   const max = Math.max(1, ...s.list.map(([, n]) => n));
   const tabs = [['all', 'ทั้งหมด', s.total], ['done', 'ตรวจแล้ว', s.done], ['todo', 'ยังไม่ตรวจ', s.todo], ['problem', 'พบปัญหา', s.problems]];
   return `<div class="ir-kpis">${card('k-all', 'boxes', 'ครุภัณฑ์ทั้งหมด', s.total, 'รายการ')}${card('k-done', 'clipboard-check', 'ตรวจแล้ว', s.done, `${s.pct}% ของทั้งหมด`)}${card('k-todo', 'clock-alert', 'ยังไม่ได้ตรวจ', s.todo, 'รายการ')}${card('k-bad', 'triangle-alert', 'พบปัญหา', s.problems, 'ชำรุด / ซ่อม / รอจำหน่าย')}</div>
   <div class="ir-grid"><section class="panel ir-box ir-prog-box"><h3>${icon('gauge', 16)} ความคืบหน้าการตรวจ</h3><div class="ir-prog"><div class="ir-ring" style="--p:${s.pct}"><div><b>${s.pct}%</b><small>ตรวจแล้ว</small></div></div><div class="ir-prog-side"><p class="ir-progress-text"><b>${s.done}</b> จาก ${s.total} รายการ</p><div class="ir-stack">${s.list.map(([r, n]) => `<i class="${tone(results, r)}" style="flex:${n}" title="${esc(r)} ${n}"></i>`).join('')}${s.todo ? `<i class="is-none" style="flex:${s.todo}" title="ยังไม่ตรวจ ${s.todo}"></i>` : ''}</div><div class="ir-stack-legend">${s.list.map(([r, n]) => `<span><i class="${tone(results, r)}"></i>${esc(r)} ${n}</span>`).join('')}<span><i class="is-none"></i>ยังไม่ตรวจ ${s.todo}</span></div></div></div></section>
   <section class="panel ir-box"><h3>${icon('chart-bar', 16)} สรุปผลการตรวจสอบ</h3>${s.list.length ? s.list.map(([r, n]) => `<div class="ir-bar"><span><i class="ir-swatch ${tone(results, r)}"></i>${esc(r)}</span><div><i class="${tone(results, r)}" style="width:${n * 100 / max}%"></i></div><b>${n}</b></div>`).join('') : `<div class="ir-empty-state">${icon('clipboard-list', 34)}<b>ยังไม่มีการตรวจในช่วงนี้</b><span>เปิดข้อมูลครุภัณฑ์ แล้วกด "บันทึกการตรวจสอบ" เพื่อเริ่มตรวจ</span></div>`}</section></div>
-  <section class="panel ir-box"><div class="ir-tabs">${tabs.map(([k, l, n]) => `<button type="button" data-ir-filter="${k}" class="${state.filter === k ? 'active' : ''}">${l} <small>${n}</small></button>`).join('')}</div>${detailTable(filterRows(rows, results), results, esc)}</section>`;
+  <section class="panel ir-box"><div class="ir-tabs">${tabs.map(([k, l, n]) => `<button type="button" data-ir-filter="${k}" class="${state.filter === k ? 'active' : ''}">${l} <small>${n}</small></button>`).join('')}</div>${detailTable(filterRows(rows, results), results, esc, false, hist)}</section>`;
 }
 
 function toCsv(rows) {
@@ -108,7 +108,7 @@ function toCsv(rows) {
   return '\ufeff' + [head, ...rows.map((r, i) => [i + 1, r.a.asset_code, r.a.name, r.a.department, r.a.location, r.last?.changes?.result || 'ยังไม่ตรวจ', r.last ? thDateTime(r.last.changed_at) : '', r.last?.changed_by_name || '', r.list.length, r.last?.changes?.note || ''])].map(l => l.map(q).join(',')).join('\r\n');
 }
 
-export async function renderInspectionReport({ content, supabase, assets: allAssets, results, icon, renderIcons, escapeHtml: esc, mode }) {
+export async function renderInspectionReport({ content, supabase, assets: allAssets, results, icon, renderIcons, escapeHtml: esc, openHistory, mode }) {
   const now = bkk(new Date());
   if (!state.month) state.month = [now.y, now.m];
   if (!state.fy) state.fy = fyOf(now);
@@ -140,7 +140,7 @@ export async function renderInspectionReport({ content, supabase, assets: allAss
     scope.innerHTML = `<b>${esc(periodLabel())}</b> · ${esc(scopeLabel() || 'ครุภัณฑ์ทั้งหมด')}`;
     if (focused) filters.querySelector(`[data-ir-f="${focused}"]`)?.focus({ preventScroll: true });
   };
-  const paintBody = () => { body.innerHTML = layoutA(rows, s, results, icon, esc); hasBody = true; };
+  const paintBody = () => { body.innerHTML = layoutA(rows, s, results, icon, esc, openHistory ? icon('history', 16) : ''); hasBody = true; };
   const refresh = async () => {
     const my = ++token;
     paintFilters();
@@ -166,7 +166,8 @@ export async function renderInspectionReport({ content, supabase, assets: allAss
   page.addEventListener('click', e => {
     const t = e.target.closest('button');
     if (!t) return;
-    if (t.id === 'ir-clear') { FILTERS.forEach(([k]) => { state[k] = ''; }); state.filter = 'all'; refresh(); }
+    if (t.dataset.irHistory) { const a = allAssets.find(x => String(x.id) === t.dataset.irHistory); if (a) openHistory?.(a); }
+    else if (t.id === 'ir-clear') { FILTERS.forEach(([k]) => { state[k] = ''; }); state.filter = 'all'; refresh(); }
     else if (t.dataset.irMode && t.dataset.irMode !== state.mode) { state.mode = t.dataset.irMode; state.filter = 'all'; paintTop(); refresh(); }
     else if (t.dataset.irFilter) { state.filter = t.dataset.irFilter; paintBody(); renderIcons(); }
     else if (t.id === 'ir-print') window.print();
