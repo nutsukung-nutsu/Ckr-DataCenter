@@ -1,15 +1,11 @@
 /* Bulk edit dialog (src/bulk-edit.js). Builds on csv-preview.css (.cp-*). */
 .be-dialog { width: min(100%, 1180px); }
-.be-mode-slot:empty { display: none; }
-.be-modes { display: flex; gap: 4px; padding: 3px; border-radius: 11px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .28); }
-.be-modes button { height: 30px; padding: 0 11px; border: 0; border-radius: 8px; background: transparent; color: #fff; font: 600 12.5px 'Sarabun', sans-serif; cursor: pointer; }
-.be-modes button.active { background: #fff; color: #0f7f7b; }
 
 .be-input { width: 100%; min-width: 130px; height: 34px; padding: 0 9px; border: 1px solid #d3e4e5; border-radius: 9px; background: #fff; color: #183b3f; font: 500 13px 'Sarabun', sans-serif; }
 .be-input:focus { outline: 2px solid #8fd3cf; border-color: #16a39a; }
 input.be-input { min-width: 96px; }
 
-/* Option A: one card per field */
+/* One card per field: set the same value for every row */
 .be-setall { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .be-card { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; border: 1px solid #d6e9ea; border-radius: 12px; background: #fff; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
 .be-card:hover { border-color: #9fd2cf; }
@@ -19,27 +15,41 @@ input.be-input { min-width: 96px; }
 .be-card-top b { font-size: 13.5px; color: #183b3f; }
 .be-card small { font-size: 12px; color: #8aa1a2; padding-left: 25px; }
 
-/* Option C: one-line set-all strip */
-.be-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid #d6e9ea; border-radius: 12px; background: #fff; }
-.be-strip-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; color: #0d5f5c; margin-right: 4px; }
-.be-strip .be-input { width: auto; min-width: 170px; }
-.be-strip .be-strip-field { min-width: 140px; }
-.be-apply { height: 34px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 13px; border-radius: 9px; }
-
-/* Table */
+/* Table: every cell is an inline select that looks like plain text until hovered or focused */
 .be-table td { vertical-align: middle; }
+.be-table thead th svg { display: inline-block; opacity: .45; vertical-align: -1px; margin-left: 2px; }
+.be-table .cp-state { min-width: 0; width: 1%; white-space: nowrap; }
 .be-table .be-asset { min-width: 170px; }
 .be-table .be-asset b { display: block; color: #0b5d6b; font-variant-numeric: tabular-nums; }
 .be-table .be-asset small { display: block; font-size: 12px; color: #5f7576; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
-.be-table td.be-edit { padding: 6px 8px; }
+.be-table td.be-cell { padding: 5px 6px; }
+.be-cell .be-input { width: auto; min-width: 0; max-width: 260px; height: 32px; padding: 0 22px 0 6px; border-color: transparent; background-color: transparent; cursor: pointer; appearance: none; -webkit-appearance: none; background-image: none; transition: border-color .12s, background-color .12s; }
+.be-cell input.be-input { width: 84px; padding-right: 6px; cursor: text; }
+.be-cell select.be-input { background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2399b3b4' fill='none' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 7px center; }
+.be-cell .be-input:hover { border-color: #b9dcda; background-color: #fff; }
+.be-cell .be-input:focus { border-color: #16a39a; background-color: #fff; outline: 2px solid #8fd3cf; }
 .be-table td.be-changed { background: #fff8e6; }
 .be-table tr:hover td.be-changed { background: #fff3d6; }
-.be-table td.be-edit.be-changed .be-input { border-color: #e9b949; background: #fffdf5; }
-.be-table td.be-changed:not(.be-edit) { color: #1d2b2d; }
-.be-table td.be-changed svg { display: inline-block; margin: 0 5px; color: #c98314; vertical-align: -1px; }
-.be-old { color: #9a8f7c; text-decoration: line-through; }
-.be-table td.be-changed b { color: #8a5a00; }
+.be-table td.be-changed .be-input { color: #8a5a00; font-weight: 700; border-color: #f0d48a; background-color: #fffdf5; }
+.be-was { display: flex; align-items: center; gap: 4px; margin: 1px 0 0 7px; font-size: 11.5px; color: #9a8f7c; }
+.be-was s { text-decoration-color: rgba(154, 143, 124, .7); }
+.be-undo { display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #b07d1a; cursor: pointer; }
+.be-undo:hover { background: #fbe7c4; }
 .cp-badge.be-same { background: #eef3f3; color: #7b9293; }
+
+/* Row picking + search inside the dialog */
+.be-scope { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: #4b6468; }
+.be-scope svg { color: #0f7f7b; }
+.be-scope b { color: #0d5f5c; }
+.be-search { flex: 1; max-width: 420px; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid #d6e9ea; border-radius: 10px; background: #fff; color: #7b9293; }
+.be-search:focus-within { border-color: #16a39a; box-shadow: 0 0 0 3px rgba(22, 163, 154, .12); }
+.be-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font: 500 13.5px 'Sarabun', sans-serif; color: #183b3f; }
+.be-table .be-pick { width: 34px; padding-left: 4px; padding-right: 4px; }
+.be-table .be-pick input { width: 17px; height: 17px; accent-color: #0f7f7b; cursor: pointer; vertical-align: middle; }
+.be-table tr.be-pickable { cursor: pointer; }
+.be-table tr.be-pickable:not(.be-picked) td:not(.be-changed) { background: #fafbfb; }
+.be-table tr.be-pickable:not(.be-picked) .be-asset b, .be-table tr.be-pickable:not(.be-picked) .be-asset small { opacity: .55; }
+.be-table tr.be-picked td.be-pick, .be-table tr.be-picked td.be-asset, .be-table tr.be-picked td.cp-num { background: #eef8f7; }
 
 /* Selection: checkbox column + floating action bar on the asset table */
 .asset-table .sel-cell { width: 38px; padding-right: 0 !important; }
@@ -53,15 +63,17 @@ input.be-input { min-width: 96px; }
 .bulk-bar .bulk-clear-btn { background: rgba(255, 255, 255, .12); color: #fff; }
 
 @media (max-width: 760px) {
-  .be-modes button { padding: 0 8px; }
   .be-setall { grid-template-columns: 1fr 1fr; gap: 8px; }
-  .be-strip .be-input, .be-strip .be-strip-field { flex: 1 1 100%; min-width: 0; }
-  .be-apply { flex: 1 1 100%; justify-content: center; }
   .bulk-bar { left: 10px; right: 10px; transform: none; bottom: 12px; }
   @keyframes bulk-in { from { opacity: 0; } to { opacity: 1; } }
   .bulk-bar { padding: 8px 8px 8px 14px; gap: 8px; }
   .bulk-bar strong { flex: 1; font-size: 13px; }
   .bulk-bar .bulk-clear-btn { padding: 0 10px; }
   .bulk-bar .bulk-clear-btn span { display: none; }
-  .be-dialog .cp-file span { max-width: none; }
+  .be-search { max-width: none; flex-basis: 100%; }
+  .be-dialog .cp-file span { max-width: none; overflow: visible; }
+  .be-setall { gap: 6px; }
+  .be-card { padding: 8px 10px; gap: 6px; }
+  .be-card small { display: none; }
+  .be-card.on { grid-column: 1 / -1; }
 }

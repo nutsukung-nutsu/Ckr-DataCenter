@@ -747,8 +747,6 @@ function departmentAssigneeNames(department) {
   const list = systemOptions.filter(o => o.option_type === 'assignees' && o.is_active !== false && (!dept || String(o.department_id || '') === String(dept.id))).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).map(o => o.value);
   return otherLast([...new Set(list)]);
 }
-// Preview switcher: ?be=a|b|c picks the pop-up style until the user chooses one.
-function bulkEditMode() { const q = new URLSearchParams(location.search).get('be'); if (q) localStorage.setItem('bcn-ckr-bulk-mode', q); return q || localStorage.getItem('bcn-ckr-bulk-mode') || 'a'; }
 async function openBulkEdit() {
   const rows = assets.filter(a => selectedAssetIds.has(String(a.id)));
   if (!rows.length) return;
@@ -763,7 +761,7 @@ async function openBulkEdit() {
   ];
   // Changing หน่วยงาน clears ผู้รับผิดชอบ when that person is not under the new department (same as the edit form).
   const onDepartmentChange = (next, prev) => (next.department !== prev.department && next.assignee && next.department && !departmentAssigneeNames(next.department).includes(next.assignee) ? { assignee: '' } : {});
-  const patches = await bulkEdit({ rows, fields, mode: bulkEditMode(), showModeSwitch: true, onDepartmentChange });
+  const patches = await bulkEdit({ rows, fields, onDepartmentChange });
   if (!patches?.size) return;
   await saveBulkPatches(patches);
 }
