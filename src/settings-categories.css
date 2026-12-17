@@ -7,12 +7,12 @@
 .ck-add .button{height:38px;padding:0 14px;gap:5px}
 .ck-card.ck-b{grid-column:1/-1}
 .ck-split{display:grid;grid-template-columns:270px minmax(0,1fr);gap:14px;align-items:start}
-.ck-split-side{display:grid;gap:8px;align-content:start}
+.ck-split-side{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:8px;align-content:start}
 .ck-cat-add{display:flex;gap:6px}
 .ck-cat-add input{flex:1;min-width:0;height:38px;padding:0 11px;border:1px solid #dce8ea;border-radius:9px;background:#fff;color:#27485b;font:400 14px 'Sarabun',sans-serif}
 .ck-cat-add input:focus,.ck-cat-edit-form input:focus{outline:0;border-color:#26a997;box-shadow:0 0 0 3px #e4f6f2}
 .ck-cat-add .button{width:38px;height:38px;padding:0;display:inline-grid;place-items:center}
-.ck-split-list{display:grid;gap:4px;padding:6px;border:1px solid #e4edef;border-radius:12px;background:#f8fbfb;max-height:560px;overflow-x:hidden;overflow-y:auto}
+.ck-split-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:6px;border:1px solid #e4edef;border-radius:12px;background:#f8fbfb;max-height:560px;overflow-x:hidden;overflow-y:auto}
 .ck-split-row{position:relative;display:flex;align-items:center;border:1px solid transparent;border-radius:9px}
 .ck-split-row:hover{background:#fff}
 .ck-split-row.active{background:#fff;border-color:color-mix(in srgb,var(--c) 40%,#e4edef);box-shadow:0 3px 10px rgba(17,80,90,.07)}
