@@ -164,44 +164,24 @@ function radarPanel(radar, esc) {
 // ---- Asset age bands (pairs with the spider chart) ----
 const AGE_TITLE = 'อายุการใช้งานครุภัณฑ์';
 const AGE_ICONS = ['sparkles', 'shield-check', 'hourglass', 'triangle-alert'];
-const AGE_NOTES = ['เครื่องใหม่', 'สภาพดี', 'เริ่มเฝ้าระวัง', 'ควรวางแผนทดแทน'];
 function agePanel(ages, esc, icon) {
   if (!ages || !ages.total) return panel(AGE_TITLE, '<div class="dv-empty">ยังไม่มีวันที่จัดซื้อสำหรับคำนวณอายุ</div>', 'ag-panel');
-  const style = ages.style || 'a';
   const { bands, known, avg, unknown } = ages;
   const pct = n => (known ? Math.round(100 * n / known) : 0);
   const num = n => `<bdi data-num="${n}">${n.toLocaleString('th-TH')}</bdi>`;
   const avgTxt = known ? avg.toLocaleString('th-TH', { maximumFractionDigits: 1 }) : '-';
   const foot = `<div class="ag-foot">${unknown ? `ไม่มีวันที่จัดซื้อ ${num(unknown)} รายการ (ไม่นับรวม) · ` : ''}คำนวณจากวันที่ตรวจรับ/จัดซื้อ</div>`;
-  let body;
-  if (style === 'b') {
-    // Gauge: 0-10+ years, needle at the average age.
-    const cx = 160, cy = 150, R = 118, maxY = 10;
-    const pa = y => Math.PI * (1 - Math.min(y, maxY) / maxY);
-    const pt = (y, r) => [(cx + Math.cos(pa(y)) * r).toFixed(1), (cy - Math.sin(pa(y)) * r).toFixed(1)];
-    const lims = [0, 3, 5, 7, maxY];
-    const arcs = bands.map((b, i) => { const [x1, y1] = pt(lims[i], R), [x2, y2] = pt(lims[i + 1], R); return `<path class="ag-g-arc" style="--c:${b.color}" d="M${x1},${y1} A${R},${R} 0 0 1 ${x2},${y2}"/>`; }).join('');
-    const ticks = lims.map(y => { const [x, yy] = pt(y, R + 26); return `<text class="ag-g-tick" x="${x}" y="${yy}" text-anchor="middle">${y === maxY ? '10+' : y}</text>`; }).join('');
-    const [nx, ny] = pt(known ? avg : 0, R - 30);
-    body = `<div class="ag-e"><div class="ag-gauge"><svg viewBox="0 0 320 180">${arcs}${ticks}<line class="ag-g-needle" x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}"/><circle class="ag-g-hub" cx="${cx}" cy="${cy}" r="9"/></svg><div class="ag-g-c"><strong>${avgTxt}</strong><small>ปี · อายุเฉลี่ย</small></div></div>
-      <div class="ag-tiles">${bands.map((b, i) => `<div class="ag-tile" style="--c:${b.color}"><span class="ag-tile-ic">${icon(AGE_ICONS[i], 16)}</span><div><small>${esc(b.name)}</small><b>${num(b.count)}</b><em>${pct(b.count)}%</em></div></div>`).join('')}</div></div>`;
-  } else if (style === 'c') {
-    // Waffle: 100 squares, each about 1% of assets.
-    const cells = []; let used = 0;
-    bands.forEach((b, i) => { const n = i === bands.length - 1 ? 100 - used : Math.round(100 * b.count / (known || 1)); for (let k = 0; k < n && used < 100; k += 1, used += 1) cells.push(b); });
-    while (cells.length < 100) cells.push(null);
-    body = `<div class="ag-f"><div class="ag-waffle">${cells.map(b => `<i style="--c:${b ? b.color : '#e6eef0'}"></i>`).join('')}</div>
-      <ul class="ag-wlist">${bands.map((b, i) => `<li style="--c:${b.color}"><i></i><div><b>${esc(b.name)}</b><small>${AGE_NOTES[i]}</small></div><strong>${num(b.count)}<em> · ${pct(b.count)}%</em></strong></li>`).join('')}</ul>
-      <div class="ag-wnote">1 ช่อง ≈ 1% ของครุภัณฑ์ · อายุเฉลี่ย <b>${avgTxt} ปี</b></div></div>`;
-  } else {
-    // Lifecycle: one 100% stacked bar + icon cards.
-    body = `<div class="ag-d"><div class="ag-life-h"><span>อายุเฉลี่ย</span><strong>${avgTxt}</strong><span>ปี</span></div>
-      <div class="ag-life">${bands.filter(b => b.count).map(b => `<div style="--c:${b.color};flex:${b.count}" title="${esc(b.name)}: ${b.count} รายการ"><span>${pct(b.count)}%</span></div>`).join('')}</div>
-      <div class="ag-life-axis"><span>ใหม่</span><span>เก่า</span></div>
-      <div class="ag-icards">${bands.map((b, i) => `<div class="ag-icard" style="--c:${b.color}"><span class="ag-icard-ic">${icon(AGE_ICONS[i], 18)}</span><small>${esc(b.name)}</small><strong>${num(b.count)}<em>รายการ</em></strong><span class="ag-icard-n">${AGE_NOTES[i]}</span></div>`).join('')}</div></div>`;
-  }
-  const sw = `<div class="ag-switch">${[['a', 'D · แถบวงจรชีวิต'], ['b', 'E · เกจวัด'], ['c', 'F · ตารางจุด']].map(([k, l]) => `<a href="?age=${k}" class="${k === style ? 'on' : ''}">${l}</a>`).join('')}</div>`;
-  return panel(AGE_TITLE, sw + body + foot, `ag-panel ag-${style}`);
+  // Gauge: 0-10+ years, needle at the average age (user picked this design).
+  const cx = 160, cy = 150, R = 118, maxY = 10;
+  const pa = y => Math.PI * (1 - Math.min(y, maxY) / maxY);
+  const pt = (y, r) => [(cx + Math.cos(pa(y)) * r).toFixed(1), (cy - Math.sin(pa(y)) * r).toFixed(1)];
+  const lims = [0, 3, 5, 7, maxY];
+  const arcs = bands.map((b, i) => { const [x1, y1] = pt(lims[i], R), [x2, y2] = pt(lims[i + 1], R); return `<path class="ag-g-arc" style="--c:${b.color}" d="M${x1},${y1} A${R},${R} 0 0 1 ${x2},${y2}"/>`; }).join('');
+  const ticks = lims.map(y => { const [x, yy] = pt(y, R + 26); return `<text class="ag-g-tick" x="${x}" y="${yy}" text-anchor="middle">${y === maxY ? '10+' : y}</text>`; }).join('');
+  const [nx, ny] = pt(known ? avg : 0, R - 30);
+  const body = `<div class="ag-e"><div class="ag-gauge"><svg viewBox="0 0 320 180">${arcs}${ticks}<line class="ag-g-needle" x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}"/><circle class="ag-g-hub" cx="${cx}" cy="${cy}" r="9"/></svg><div class="ag-g-c"><strong>${avgTxt}</strong><small>ปี · อายุเฉลี่ย</small></div></div>
+    <div class="ag-tiles">${bands.map((b, i) => `<div class="ag-tile" style="--c:${b.color}"><span class="ag-tile-ic">${icon(AGE_ICONS[i], 16)}</span><div><small>${esc(b.name)}</small><b>${num(b.count)}</b><em>${pct(b.count)}%</em></div></div>`).join('')}</div></div>`;
+  return panel(AGE_TITLE, body + foot, 'ag-panel');
 }
 
 function panel(title, body, extraClass = '', badge = '') {

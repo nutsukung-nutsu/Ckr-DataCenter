@@ -51,8 +51,6 @@ let statusFilter = 'ทั้งหมด';
 let view = 'dashboard';
 let dashboardYear = localStorage.getItem('bcn-ckr-dashboard-year') || 'ทั้งหมด';
 let dashboardDept = localStorage.getItem('bcn-ckr-dashboard-dept') || 'ทั้งหมด';
-// Preview only: asset-age chart variant (?age=a|b|c).
-const AGE_STYLE = (() => { const q = new URLSearchParams(location.search).get('age'); if (q) localStorage.setItem('bcn-ckr-age-style', q); const v = localStorage.getItem('bcn-ckr-age-style'); return ['a', 'b', 'c'].includes(v) ? v : 'a'; })();
 const AGE_BANDS = [['ไม่ถึง 3 ปี', 3, '#26b39a'], ['3–5 ปี', 5, '#2f8fe0'], ['5–7 ปี', 7, '#f2a541'], ['เกิน 7 ปี', Infinity, '#ef6f8a']];
 function assetAgeYears(asset) {
   const raw = asset.received_date || asset.purchase_date;
@@ -66,7 +64,7 @@ function ageSummary(list) {
   const ages = list.map(assetAgeYears); const known = ages.filter(a => a !== null);
   const bands = AGE_BANDS.map(([name, , color]) => ({ name, color, count: 0 }));
   known.forEach(a => { bands[AGE_BANDS.findIndex(([, lim]) => a < lim)].count += 1; });
-  return { style: AGE_STYLE, bands, total: list.length, known: known.length, unknown: list.length - known.length, avg: known.length ? known.reduce((x, y) => x + y, 0) / known.length : 0 };
+  return { bands, total: list.length, known: known.length, unknown: list.length - known.length, avg: known.length ? known.reduce((x, y) => x + y, 0) / known.length : 0 };
 }
 const fxStyle = 'c'; // in-place animated updates + click charts to cross-filter (user picked option C)
 let dashPick = null; // { type: 'cat' | 'status' | 'bld', key, label }
