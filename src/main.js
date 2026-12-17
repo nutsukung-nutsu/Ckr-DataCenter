@@ -1218,7 +1218,7 @@ function assetAudit(a) {
 function assetAuditHtml(a) {
   const { created, updated, createdBy, updatedBy } = assetAudit(a);
   if (!created) return '';
-  const initial = n => escapeHtml((n || '?').replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().replace(/^[เแโใไ]/, '').charAt(0) || '?');
+  const initial = n => n === 'ไม่ทราบชื่อ' ? '?' : escapeHtml((n || '?').replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().replace(/^[เแโใไ]/, '').charAt(0) || '?');
   const card = (cls, ic, title, name, t, empty) => `<div class="axa-card ${cls}"><div class="axa-card-top">${icon(ic, 15)} ${title}</div>${t ? `<div class="axa-who"><i>${initial(name)}</i><div><b>${escapeHtml(name)}</b><small>${t.date} เวลา ${t.time}</small></div></div>` : `<div class="axa-empty">${empty}</div>`}</div>`;
   return `<div class="axa-sec"><h3>${icon('clock', 15)} ประวัติการบันทึกข้อมูล</h3><div class="axa-cards">${card('is-new', 'file-plus-2', 'ลงข้อมูลครั้งแรก', createdBy, created)}${card('is-upd', 'history', 'อัปเดตล่าสุด', updatedBy, updated, 'ยังไม่มีการอัปเดต')}</div></div>`;
 }
