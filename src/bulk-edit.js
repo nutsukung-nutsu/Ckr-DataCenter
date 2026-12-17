@@ -12,7 +12,8 @@ const norm = value => (value === null || value === undefined ? '' : String(value
 
 // Dropdowns are searchable pop-overs: pencil renames a settings value (onRename), and when the search finds
 // nothing an add button creates it (onAdd). Both only when canManage and the field has optionType.
-export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = false, onAdd = null, onRename = null, onDelete = null, usageCount = null }) {
+export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = false, onAdd = null, onRename = null, onDelete = null, usageCount = null, photos = null }) {
+  // photos: { getThumb(row) -> Promise<url|null> } turns on the ภาพ column and card. New photos are uploaded on save.
   const original = new Map(rows.map(row => [String(row.id), Object.fromEntries(fields.map(f => [f.key, norm(row[f.key])]))]));
   const drafts = new Map([...original].map(([id, values]) => [id, { ...values }]));
   const overrides = new Map([...original.keys()].map(id => [id, {}])); // per-cell edits made in the table
@@ -37,7 +38,16 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
       drafts.set(id, next);
     }
   };
-  const changedKeys = id => fields.filter(f => drafts.get(id)[f.key] !== original.get(id)[f.key]).map(f => f.key);
+  // ---------- Photos: per-row picks override the "same photo for ticked rows" card ----------
+  const MAX_PHOTOS = 2, PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+  const rowPhotos = new Map(); // id -> File[]
+  const allPhotos = { on: false, files: [] };
+  const thumbs = new Map(); // row id -> current photo url
+  const objectUrls = new Map();
+  const fileUrl = file => { if (!objectUrls.has(file)) objectUrls.set(file, URL.createObjectURL(file)); return objectUrls.get(file); };
+  const photoFor = id => rowPhotos.get(id) || (allPhotos.on && allPhotos.files.length && picked.has(id) ? allPhotos.files : null);
+  const fieldKeys = id => fields.filter(f => drafts.get(id)[f.key] !== original.get(id)[f.key]).map(f => f.key);
+  const changedKeys = id => (photos && photoFor(id) ? [...fieldKeys(id), 'photo'] : fieldKeys(id));
   const changedRows = () => [...drafts.keys()].filter(id => changedKeys(id).length);
   const changedCellCount = () => [...drafts.keys()].reduce((sum, id) => sum + changedKeys(id).length, 0);
 
@@ -52,10 +62,34 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
     ? `<input type="number" class="be-input" min="2500" max="3000" value="${esc(value)}" placeholder="—" ${attrs} />`
     : `<button type="button" class="be-input be-trigger" data-be-open ${attrs}><span>${value ? esc(value) : '<em>— ไม่ระบุ —</em>'}</span>${ic('chevron-down', 14)}</button>`;
 
+  const photoCard = () => {
+    if (!photos) return '';
+    const body = !allPhotos.on ? '<small>ไม่เปลี่ยน</small>'
+      : allPhotos.files.length ? `<span class="be-card-photos">${allPhotos.files.map(f => `<img src="${fileUrl(f)}" alt="" />`).join('')}<button type="button" class="be-photo-btn" data-be-photo-all>${ic('refresh-cw', 13)} เปลี่ยน</button></span>`
+      : `<button type="button" class="be-photo-btn be-photo-pick" data-be-photo-all>${ic('image-plus', 14)} เลือกภาพ (สูงสุด ${MAX_PHOTOS})</button>`;
+    return `<label class="be-card be-card-photo ${allPhotos.on ? 'on' : ''}"><span class="be-card-top"><input type="checkbox" data-be-toggle-photo ${allPhotos.on ? 'checked' : ''}/><b>ภาพ</b></span>${body}</label>`;
+  };
   const setAllPanel = () => `<div class="be-setall">${fields.map(f => {
     const s = setAll[f.key];
     return `<label class="be-card ${s.on ? 'on' : ''}"><span class="be-card-top"><input type="checkbox" data-be-toggle="${f.key}" ${s.on ? 'checked' : ''}/><b>${esc(f.label)}</b></span>${s.on ? control(f, s.value, `data-be-all="${f.key}"`) : '<small>ไม่เปลี่ยน</small>'}</label>`;
-  }).join('')}</div>`;
+  }).join('')}${photoCard()}</div>`;
+  const photoCell = id => {
+    if (!photos) return '';
+    const next = photoFor(id), cur = thumbs.get(id);
+    const img = url => (url ? `<img src="${esc(url)}" alt="" />` : `<span class="be-noimg">${ic('image', 16)}</span>`);
+    if (!next) return `<td class="be-photo"><button type="button" class="be-photo-cell" data-be-photo="${esc(id)}" title="คลิกเพื่อเปลี่ยนภาพ">${img(cur)}<i>${ic('camera', 12)}</i></button></td>`;
+    const own = rowPhotos.has(id);
+    return `<td class="be-photo be-changed"><button type="button" class="be-photo-cell is-new" data-be-photo="${esc(id)}" title="คลิกเพื่อเปลี่ยนภาพ">${next.map(f => `<img src="${fileUrl(f)}" alt="" />`).join('')}<em>ใหม่</em></button><small class="be-was">เดิม: ${cur ? `<img class="be-was-img" src="${esc(cur)}" alt="" />` : 'ไม่มีภาพ'}${own ? `<button type="button" class="be-undo" data-be-photo-undo="${esc(id)}" title="กลับเป็นภาพเดิม">${ic('undo-2', 12)}</button>` : ''}</small></td>`;
+  };
+  const pickFiles = () => new Promise(resolve => {
+    const input = document.createElement('input'); input.type = 'file'; input.accept = PHOTO_TYPES.join(','); input.multiple = true;
+    input.onchange = () => {
+      const files = Array.from(input.files || []).slice(0, MAX_PHOTOS);
+      if (files.some(f => !PHOTO_TYPES.includes(f.type) || f.size > 10 * 1024 * 1024)) { alert('กรุณาเลือกภาพ JPG, PNG หรือ WebP ขนาดไม่เกิน 10 MB'); return resolve(null); } // eslint-disable-line no-alert
+      resolve(files.length ? files : null);
+    };
+    input.click();
+  });
 
   const matches = id => {
     if (!search) return true;
@@ -75,9 +109,9 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
       const state = n ? `<span class="cp-badge cp-update">${ic('pencil', 12)}แก้ไข ${n} ช่อง</span>` : '<span class="cp-badge be-same">ไม่เปลี่ยน</span>';
       const num = [...drafts.keys()].indexOf(id) + 1;
       const on = picked.has(id);
-      return `<tr class="cp-row be-pickable ${on ? 'be-picked' : ''} ${n ? 'be-row-changed' : ''}" data-be-row="${esc(id)}"><td class="cp-num">${num}</td><td class="be-pick"><input type="checkbox" data-be-pick="${esc(id)}" ${on ? 'checked' : ''} aria-label="เลือกแถว ${esc(r.asset_code || '')}" /></td><td class="be-asset"><b>${esc(r.asset_code || '—')}</b><small>${esc(r.name || '')}</small></td><td class="cp-state">${state}</td>${fields.map(f => cell(id, f)).join('')}</tr>`;
+      return `<tr class="cp-row be-pickable ${on ? 'be-picked' : ''} ${n ? 'be-row-changed' : ''}" data-be-row="${esc(id)}"><td class="cp-num">${num}</td><td class="be-pick"><input type="checkbox" data-be-pick="${esc(id)}" ${on ? 'checked' : ''} aria-label="เลือกแถว ${esc(r.asset_code || '')}" /></td><td class="be-asset"><b>${esc(r.asset_code || '—')}</b><small>${esc(r.name || '')}</small></td>${photoCell(id)}<td class="cp-state">${state}</td>${fields.map(f => cell(id, f)).join('')}</tr>`;
     }).join('');
-    return `<div class="cp-table-wrap"><table class="cp-table be-table"><thead><tr><th class="cp-num">#</th><th class="be-pick"><input type="checkbox" data-be-pick-all ${ids.every(id => picked.has(id)) ? 'checked' : ''} aria-label="เลือกทุกแถวที่แสดง" /></th><th>ครุภัณฑ์</th><th>ผลการแก้ไข</th>${fields.map(f => `<th>${esc(f.label)} ${ic('pencil', 11)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+    return `<div class="cp-table-wrap"><table class="cp-table be-table"><thead><tr><th class="cp-num">#</th><th class="be-pick"><input type="checkbox" data-be-pick-all ${ids.every(id => picked.has(id)) ? 'checked' : ''} aria-label="เลือกทุกแถวที่แสดง" /></th><th>ครุภัณฑ์</th>${photos ? `<th>ภาพ ${ic('camera', 11)}</th>` : ''}<th>ผลการแก้ไข</th>${fields.map(f => `<th>${esc(f.label)} ${ic('pencil', 11)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
   }
   const tab = (key, label, count, tone = '') => `<button type="button" class="cp-tab ${tone} ${filter === key ? 'active' : ''}" data-cp-filter="${key}"><span>${label}</span><b>${count}</b></button>`;
   function bodyHtml() {
@@ -104,8 +138,11 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
       const numHead = bodyEl.querySelector('.be-table th.cp-num'); if (numHead) bodyEl.querySelector('.be-table').style.setProperty('--be-num-w', `${numHead.offsetWidth}px`);
       createIcons({ icons });
     };
-    const result = () => new Map(changedRows().map(id => [id, Object.fromEntries(changedKeys(id).map(k => [k, fieldByKey[k].type === 'number' ? (drafts.get(id)[k] ? Number(drafts.get(id)[k]) : null) : (drafts.get(id)[k] || null)]))]));
-    const close = value => { closePop(); document.removeEventListener('keydown', onKey); window.removeEventListener('resize', closePop); modal.remove(); resolve(value); };
+    const result = () => ({
+      patches: new Map(changedRows().filter(id => fieldKeys(id).length).map(id => [id, Object.fromEntries(fieldKeys(id).map(k => [k, fieldByKey[k].type === 'number' ? (drafts.get(id)[k] ? Number(drafts.get(id)[k]) : null) : (drafts.get(id)[k] || null)]))])),
+      photos: new Map(photos ? [...drafts.keys()].filter(photoFor).map(id => [id, photoFor(id)]) : []),
+    });
+    const close = value => { objectUrls.forEach(url => URL.revokeObjectURL(url)); closePop(); document.removeEventListener('keydown', onKey); window.removeEventListener('resize', closePop); modal.remove(); resolve(value); };
     const onKey = event => { if (event.key !== 'Escape') return; if (pop) return closePop(); if (changedRows().length && !confirm('ยกเลิกการแก้ไขทั้งหมด?')) return; close(null); }; // eslint-disable-line no-alert
 
     // ---------- Searchable dropdown pop-over ----------
@@ -226,12 +263,17 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
       if (event.target.closest('[data-be-pick-all]')) { const ids = visibleIds(); const all = ids.every(id => picked.has(id)); ids.forEach(id => (all ? picked.delete(id) : picked.add(id))); rebuild(); return render(); }
       const row = event.target.closest('[data-be-row]');
       if (row && !event.target.closest('select, input:not([data-be-pick]), button, label')) { const id = row.dataset.beRow; if (picked.has(id)) picked.delete(id); else picked.add(id); rebuild(); return render(); }
+      const photoBtn = event.target.closest('[data-be-photo]');
+      if (photoBtn) { pickFiles().then(files => { if (files) { rowPhotos.set(photoBtn.dataset.bePhoto, files); render(); } }); return; }
+      const photoUndo = event.target.closest('[data-be-photo-undo]'); if (photoUndo) { rowPhotos.delete(photoUndo.dataset.bePhotoUndo); return render(); }
+      if (event.target.closest('[data-be-photo-all]')) { event.preventDefault(); pickFiles().then(files => { if (files) { allPhotos.files = files; render(); } }); return; }
       const undo = event.target.closest('[data-be-undo]'); if (undo) { delete overrides.get(undo.dataset.beUndo)[undo.dataset.beKey]; rebuild(); return render(); }
     });
     modal.addEventListener('input', event => { if (event.target.matches('[data-be-search]')) { search = event.target.value.trim(); render(); } });
     modal.addEventListener('change', event => {
       const t = event.target;
       // Setting a field for all rows replaces earlier per-cell edits of that field.
+      if ('beTogglePhoto' in t.dataset) { allPhotos.on = t.checked; return render(); }
       if (t.dataset.beToggle) { setAll[t.dataset.beToggle].on = t.checked; if (t.checked) clearOverrides(t.dataset.beToggle); rebuild(); return render(); }
       if (t.dataset.beAll) return choose(t.dataset.beAll, null, t.value);
       if (t.dataset.beCell) return choose(t.dataset.beKey, t.dataset.beCell, t.value);
@@ -239,5 +281,6 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
     document.addEventListener('keydown', onKey);
     document.body.append(modal);
     render();
+    if (photos?.getThumb) Promise.all(rows.map(async r => { const url = await photos.getThumb(r).catch(() => null); if (url) thumbs.set(String(r.id), url); })).then(() => { if (modal.isConnected && !pop) render(); });
   });
 }

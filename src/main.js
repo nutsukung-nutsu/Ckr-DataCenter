@@ -806,11 +806,33 @@ async function openBulkEdit() {
     toast(replacement ? `ลบ “${value}” แล้ว · ครุภัณฑ์ที่ใช้ชื่อนี้เปลี่ยนเป็น “${replacement}”` : `ลบ “${value}” แล้ว`);
     return true;
   };
-  const patches = await bulkEdit({ rows, fields, onDepartmentChange, canManage: canManageSettings(), onAdd, onRename, onDelete, usageCount });
-  if (!patches?.size) { renderContent(); renderIcons(); return; }
-  await saveBulkPatches(patches);
+  // Current photo of each row for the ภาพ column (signed URL, cached like the table thumbnails).
+  const getThumb = async asset => {
+    const path = primaryAssetImage(asset); if (!path || !supabase) return null;
+    const cached = thumbUrls.get(path); if (cached && Date.now() - cached.at < 25 * 60 * 1000) return cached.url;
+    const { data } = await supabase.storage.from('it-asset-images').createSignedUrl(path, 1800);
+    if (data?.signedUrl) thumbUrls.set(path, { url: data.signedUrl, at: Date.now() });
+    return data?.signedUrl || null;
+  };
+  const res = await bulkEdit({ rows, fields, onDepartmentChange, canManage: canManageSettings(), onAdd, onRename, onDelete, usageCount, photos: { getThumb } });
+  if (!res || (!res.patches.size && !res.photos.size)) { renderContent(); renderIcons(); return; }
+  await saveBulkPatches(res.patches, res.photos);
 }
-async function saveBulkPatches(patches) {
+async function saveBulkPatches(patches, photos = new Map()) {
+  if (photos.size && !(supabase && session?.user)) toast('โหมดตัวอย่างไม่สามารถจัดเก็บภาพถาวรได้', true);
+  if (photos.size && supabase && session?.user) {
+    // Upload each row's new photos, then save their paths with that row's other changes.
+    let done = 0;
+    for (const [id, files] of photos) {
+      const asset = assets.find(a => String(a.id) === id); if (!asset) continue;
+      toast(`กำลังอัปโหลดภาพ ${++done}/${photos.size}…`);
+      try {
+        const paths = await uploadAssetImages({ ...asset, ...(patches.get(id) || {}) }, files);
+        patches.set(id, { ...(patches.get(id) || {}), image_paths: paths, image_path: paths[0] || null });
+      } catch (err) { toast(`${asset.asset_code || asset.name}: ${err.message}`, true); break; }
+    }
+  }
+  if (!patches.size) { selectedAssetIds.clear(); renderContent(); renderIcons(); return; }
   if (supabase && session?.user) {
     const groups = new Map();
     for (const [id, patch] of patches) { const key = JSON.stringify(patch); if (!groups.has(key)) groups.set(key, { patch, ids: [] }); groups.get(key).ids.push(id); }
