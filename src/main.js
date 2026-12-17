@@ -687,7 +687,7 @@ function renderContent() {
   if (view === 'profile') { renderProfile({ content, supabase, session, userRole, icon, renderIcons, toast, escapeHtml }); return; }
   if (view === 'users') { if (!canManageUsers()) { view = 'dashboard'; activeNav = 'หน้าแรกแดชบอร์ด'; renderApp(); return; } renderUserAccess({ content, supabase, session, supabaseUrl, icon, renderIcons, toast, escapeHtml }); return; }
   if (view === 'settings') { renderSettings(content); return; }
-  if (view === 'reports' || view === 'annual-inventory') { renderInspectionReport({ content, supabase, assets, results: INSPECT_RESULTS, icon, renderIcons, escapeHtml, toast, mode: view === 'annual-inventory' ? 'year' : undefined }); return; }
+  if (view === 'reports' || view === 'annual-inventory') { renderInspectionReport({ content, supabase, assets, results: INSPECT_RESULTS, icon, renderIcons, escapeHtml, toast, openHistory: openAssetHistoryFor, mode: view === 'annual-inventory' ? 'year' : undefined }); return; }
   if (view === 'materials') { renderMaterialsPage({ content, supabase, session, userRole, catalogs, icon, renderIcons, toast, escapeHtml }); return; }
   if (view !== 'dashboard' && view !== 'assets') { content.innerHTML = `<div class="page-heading"><div><span class="section-kicker">WORKSPACE</span><h1>${escapeHtml(activeNav)}</h1><p>${moduleDescriptions[view] || `ส่วนนี้เตรียมไว้สำหรับการจัดการ${escapeHtml(activeNav)}ในขั้นถัดไป`}</p></div></div><div class="empty-module">${icon('layers-3', 28)}<strong>กำลังเตรียมพื้นที่ทำงาน</strong><span>กำลังจัดเตรียมเครื่องมือและการเชื่อมต่อข้อมูลสำหรับเมนูนี้</span><button class="button secondary" id="go-assets">ไปที่ทะเบียนครุภัณฑ์ ${icon('arrow-right', 15)}</button></div>`; document.querySelector('#go-assets').addEventListener('click', () => { view = 'assets'; activeNav = 'ทะเบียนครุภัณฑ์'; renderApp(); }); renderIcons(); return; }
   const scopedAssets = view === 'assets' && categoryFilter !== 'ทั้งหมด' ? assets.filter(asset => normalizeAssetCategory(asset.category) === normalizeAssetCategory(categoryFilter)) : assets;
@@ -1382,15 +1382,20 @@ function openAssetHistoryPopup(a, rows) {
   const onKey = e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); document.removeEventListener('keydown', onKey, true); } };
   document.addEventListener('keydown', onKey, true);
 }
+async function fetchAssetHistory(a) {
+  if (!supabase) return [...(demoInspections[a.id] || []), ...demoHistory(a)];
+  const { data, error } = await supabase.from('it_asset_history').select('action,changes,changed_by_name,changed_at').eq('asset_id', a.id).order('changed_at', { ascending: false }).limit(200);
+  if (error) throw error;
+  return data || [];
+}
+async function openAssetHistoryFor(a) {
+  try { openAssetHistoryPopup(a, await fetchAssetHistory(a)); }
+  catch (err) { toast('โหลดประวัติไม่สำเร็จ: ' + (err.message || ''), true); }
+}
 async function loadAssetHistory(a, box, modal) {
   if (!box) return;
   let rows;
-  if (!supabase) rows = [...(demoInspections[a.id] || []), ...demoHistory(a)];
-  else {
-    const { data, error } = await supabase.from('it_asset_history').select('action,changes,changed_by_name,changed_at').eq('asset_id', a.id).order('changed_at', { ascending: false }).limit(200);
-    if (error) { box.innerHTML = ''; return; }
-    rows = data || [];
-  }
+  try { rows = await fetchAssetHistory(a); } catch { box.innerHTML = ''; return; }
   const count = rows.filter(h => historyChanges(h).length).length;
   const last = rows.find(h => h.action === 'inspect');
   const lastHtml = last ? (() => { const t = thaiDateTime(last.changed_at); const r = last.changes?.result || '—'; return `<div class="ins-last ${inspectTone(r)}">${icon('clipboard-check', 16)}<span>ตรวจสอบล่าสุด <b>${t.date} · ${t.time}</b> โดย ${escapeHtml(last.changed_by_name || 'ไม่ทราบชื่อ')}</span><em>${escapeHtml(r)}</em></div>`; })() : `<div class="ins-last is-none">${icon('clipboard-check', 16)}<span>ยังไม่เคยบันทึกการตรวจสอบ</span></div>`;
