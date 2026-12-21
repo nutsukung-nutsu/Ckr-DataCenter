@@ -19,6 +19,7 @@ import { bulkEdit } from './bulk-edit.js';
 import { pageSlice, mountFooter } from './table-pager.js';
 import './table-pager.css';
 import './nav-dropdown.css';
+import { renderQrLabels, renderScanPage, scanTargetId, clearScanTarget } from './qr-labels.js';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -613,6 +614,7 @@ function navDropdown(key, label, active, panelHtml) {
 }
 
 function renderApp() {
+  if (scanTargetId() && session) { renderScan(); return; }
   const name = session?.user?.email?.split('@')[0] || 'ผู้ดูแลระบบ';
   const firstChar = (name[0] || 'ผ').toUpperCase();
   document.querySelector('#app').innerHTML = `
@@ -707,6 +709,7 @@ function renderContent() {
   if (view === 'users') { if (!canManageUsers()) { view = 'dashboard'; activeNav = 'หน้าแรกแดชบอร์ด'; renderApp(); return; } renderUserAccess({ content, supabase, session, supabaseUrl, icon, renderIcons, toast, escapeHtml }); return; }
   if (view === 'settings') { renderSettings(content); return; }
   if (view === 'reports' || view === 'annual-inventory') { renderInspectionReport({ content, supabase, assets, results: INSPECT_RESULTS, icon, renderIcons, escapeHtml, toast, openHistory: openAssetHistoryFor, mode: view === 'annual-inventory' ? 'year' : undefined }); return; }
+  if (view === 'qr-labels') { renderQrLabels({ content, assets, icon, renderIcons, escapeHtml, normalizeAssetCategory }); return; }
   if (view === 'materials') { renderMaterialsPage({ content, supabase, session, userRole, catalogs, icon, renderIcons, toast, escapeHtml }); return; }
   if (view !== 'dashboard' && view !== 'assets') { content.innerHTML = `<div class="page-heading"><div><span class="section-kicker">WORKSPACE</span><h1>${escapeHtml(activeNav)}</h1><p>${moduleDescriptions[view] || `ส่วนนี้เตรียมไว้สำหรับการจัดการ${escapeHtml(activeNav)}ในขั้นถัดไป`}</p></div></div><div class="empty-module">${icon('layers-3', 28)}<strong>กำลังเตรียมพื้นที่ทำงาน</strong><span>กำลังจัดเตรียมเครื่องมือและการเชื่อมต่อข้อมูลสำหรับเมนูนี้</span><button class="button secondary" id="go-assets">ไปที่ทะเบียนครุภัณฑ์ ${icon('arrow-right', 15)}</button></div>`; document.querySelector('#go-assets').addEventListener('click', () => { view = 'assets'; activeNav = 'ทะเบียนครุภัณฑ์'; renderApp(); }); renderIcons(); return; }
   const scopedAssets = view === 'assets' && categoryFilter !== 'ทั้งหมด' ? assets.filter(asset => normalizeAssetCategory(asset.category) === normalizeAssetCategory(categoryFilter)) : assets;
@@ -1700,6 +1703,19 @@ async function initializeSession(nextSession) {
 async function loadAssets() { if (!supabase || !session?.user) return; const { data, error } = await supabase.from('it_assets').select('*').order('created_at', { ascending: false }).limit(500); if (!error && data) assets = data; else if (error) toast(`โหลดข้อมูลไม่ได้: ${error.message}`, true); }
 async function signOut() { if (supabase) await supabase.auth.signOut(); session = null; userRole = null; assets = loadDemoAssets(); systemOptions = loadDemoSystemOptions(); applySystemOptions(); view = 'dashboard'; renderLogin(); }
 let toastTimer; function toast(message, error = false) { let el = document.querySelector('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.append(el); } el.className = `toast ${error ? 'toast-error' : ''}`; el.innerHTML = `${icon(error ? 'circle-alert' : 'circle-check', 17)}<span>${escapeHtml(message)}</span>`; renderIcons(); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.remove(), 3000); }
+
+function renderScan() {
+  const id = scanTargetId();
+  const asset = assets.find(x => String(x.id) === String(id) || (x.asset_code && x.asset_code === id));
+  const root = document.querySelector('#app');
+  const goHome = () => { clearScanTarget(); view = 'dashboard'; activeNav = 'หน้าแรกแดชบอร์ด'; renderApp(); };
+  renderScanPage({ root, asset, icon, renderIcons, escapeHtml, normalizeAssetCategory, statusClass, thaiDateTime, canEdit: canManageAssets(),
+    onHome: goHome,
+    onInspect: () => openInspectionPopup(asset, () => renderScan()),
+    onHistory: () => openAssetHistoryFor(asset),
+    onEdit: () => { clearScanTarget(); view = 'assets'; activeNav = 'ทะเบียนครุภัณฑ์'; renderApp(); openAssetModal(asset); },
+    loadImages: box => { const p = asset && primaryAssetImage(asset); if (!p) return; box.innerHTML = `<img class="asset-thumb" data-image-path="${escapeHtml(p)}" alt="ภาพครุภัณฑ์" />`; loadAssetThumbnails(); } });
+}
 
 async function boot() { startBackgroundServiceHealthChecks(); if (supabase) { const { data: { session: savedSession } } = await supabase.auth.getSession(); supabase.auth.onAuthStateChange((_event, nextSession) => { setTimeout(() => initializeSession(nextSession), 0); }); if (savedSession) { await initializeSession(savedSession); return; } } renderLogin(); }
 boot();
