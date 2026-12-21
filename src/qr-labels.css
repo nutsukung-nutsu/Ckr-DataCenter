@@ -260,3 +260,7 @@
   .sp-body>.sp-actions{position:static;transform:none;width:auto;margin:14px 0 0;padding:0;background:none;border:0;backdrop-filter:none}
   .sp-act{height:52px;font-size:15px}
 }
+/* all screens: actions sit right under the photo (user: fixed bottom bar is too far away) */
+.sp{padding-bottom:32px}
+.sp-body>.sp-actions{position:static;transform:none;width:auto;margin:12px 14px 0;padding:0;background:none;border:0;backdrop-filter:none}
+@media(min-width:900px){.sp-body>.sp-actions{margin:14px 0 0}}
