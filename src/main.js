@@ -1718,7 +1718,19 @@ function renderScan() {
     onInspect: () => openInspectionPopup(asset, () => renderScan()),
     onHistory: () => openAssetHistoryFor(asset),
     onEdit: () => { clearScanTarget(); view = 'assets'; activeNav = 'ทะเบียนครุภัณฑ์'; renderApp(); openAssetModal(asset); },
-    loadImages: box => { const p = asset && primaryAssetImage(asset); if (!p) return; box.innerHTML = `<img class="asset-thumb" data-image-path="${escapeHtml(p)}" alt="ภาพครุภัณฑ์" />`; box.onclick = () => { const i = box.querySelector('img'); if (i?.src) openPhotoViewer([i.src], 0); }; loadAssetThumbnails(); } });
+    loadImages: box => {
+      const paths = asset ? assetImagePaths(asset) : []; if (!paths.length) return;
+      box.innerHTML = `<div class="sp-track">${paths.map((p, n) => `<div class="sp-slide"><img class="asset-thumb" data-image-path="${escapeHtml(p)}" alt="ภาพครุภัณฑ์ ${n + 1}" /></div>`).join('')}</div>${paths.length > 1 ? `<button type="button" class="sp-nav prev" aria-label="ภาพก่อนหน้า">${icon('chevron-left', 22)}</button><button type="button" class="sp-nav next" aria-label="ภาพถัดไป">${icon('chevron-right', 22)}</button><div class="sp-dots">${paths.map((_, n) => `<i class="${n ? '' : 'on'}"></i>`).join('')}</div><span class="sp-count">1 / ${paths.length}</span>` : ''}`;
+      renderIcons();
+      const track = box.querySelector('.sp-track'), dots = [...box.querySelectorAll('.sp-dots i')], count = box.querySelector('.sp-count');
+      const cur = () => Math.round(track.scrollLeft / track.clientWidth);
+      const go = n => track.scrollTo({ left: Math.max(0, Math.min(paths.length - 1, n)) * track.clientWidth, behavior: 'smooth' });
+      track.addEventListener('scroll', () => { const n = cur(); dots.forEach((d, k) => d.classList.toggle('on', k === n)); if (count) count.textContent = `${n + 1} / ${paths.length}`; }, { passive: true });
+      box.querySelector('.sp-nav.prev')?.addEventListener('click', e => { e.stopPropagation(); go(cur() - 1); });
+      box.querySelector('.sp-nav.next')?.addEventListener('click', e => { e.stopPropagation(); go(cur() + 1); });
+      track.addEventListener('click', e => { const img = e.target.closest('img'); if (!img?.src) return; const all = [...track.querySelectorAll('img')].filter(i => i.src); openPhotoViewer(all.map(i => i.src), all.indexOf(img)); });
+      loadAssetThumbnails();
+    } });
 }
 
 async function boot() { startBackgroundServiceHealthChecks(); if (supabase) { const { data: { session: savedSession } } = await supabase.auth.getSession(); supabase.auth.onAuthStateChange((_event, nextSession) => { setTimeout(() => initializeSession(nextSession), 0); }); if (savedSession) { await initializeSession(savedSession); return; } } renderLogin(); }

@@ -206,3 +206,17 @@
   .sp-actions{width:min(100%,1100px)}
   .sp-top{padding-left:max(24px,calc((100% - 1100px) / 2));padding-right:max(24px,calc((100% - 1100px) / 2))}
 }
+/* v5: photo carousel */
+.sp-photo{position:relative;display:block}
+.sp-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;height:100%}
+.sp-track::-webkit-scrollbar{display:none}
+.sp-slide{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;min-height:220px}
+.sp-slide img{width:100%;height:auto;max-height:62vh;object-fit:contain;cursor:zoom-in}
+.sp-nav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#0b5560;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.sp-nav.prev{left:10px}.sp-nav.next{right:10px}
+.sp-dots{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:6px;pointer-events:none}
+.sp-dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.7);box-shadow:0 0 0 1px rgba(0,0,0,.15);transition:.2s}
+.sp-dots i.on{width:22px;border-radius:5px;background:#0e7f8f}
+.sp-count{position:absolute;top:10px;right:10px;background:rgba(11,47,51,.7);color:#fff;font-size:12px;padding:2px 9px;border-radius:999px}
+@media(min-width:900px){.sp-slide img{max-height:calc(58dvh / var(--uz, 1))}}
+@media(hover:none){.sp-nav{width:36px;height:36px;opacity:.85}}
