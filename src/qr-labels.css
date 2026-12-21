@@ -160,3 +160,6 @@
 .qs-c .qs-text{flex:1;min-width:0}
 .qs-c .qs-qrwrap{width:calc(var(--lh) - 8.5mm);height:auto;justify-content:center}
 .qs-c .qs-qr{width:100%;flex:none;aspect-ratio:1}
+.sp-photo{display:block;position:relative;overflow:hidden;height:240px}
+.sp-photo .sp-noimg{height:100%;align-content:center}
+.sp-photo img{display:block;width:100%;height:100%;object-fit:cover;border-radius:0}
