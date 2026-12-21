@@ -2,8 +2,7 @@
 import QRCode from 'qrcode';
 import './qr-labels.css';
 
-// รูปแบบสติ๊กเกอร์ (ตัวเลือกให้ผู้ใช้ดู) · ?ql=a|b|c
-export const LABEL_VARIANT = (() => { const v = new URLSearchParams(location.search).get('ql'); return ['a', 'b', 'c'].includes(v) ? v : 'a'; })();
+const STYLES = [['a', 'ขาวคลีน'], ['b', 'แถบหัวสีเขียว'], ['c', 'พื้นเข้ม']];
 
 const SIZES = [
   { id: 'std', label: 'มาตรฐาน 63.5 × 38.1 มม.', note: '21 ดวง/แผ่น A4', w: 63.5, h: 38.1, cols: 3 },
@@ -25,6 +24,7 @@ export function renderQrLabels({ content, assets, icon, renderIcons, escapeHtml,
     q: '', cat: 'ทั้งหมด', loc: 'ทั้งหมด',
     picked: new Set(assets.slice(0, 6).map(a => String(a.id))),
     size: localStorage.getItem('bcn-ckr-ql-size') || 'std',
+    style: ['a', 'b', 'c'].includes(localStorage.getItem('bcn-ckr-ql-style')) ? localStorage.getItem('bcn-ckr-ql-style') : 'b',
     copies: 1, skip: 0, cut: true,
     show: { loc: true, sn: false, fy: false },
   };
@@ -37,11 +37,9 @@ export function renderQrLabels({ content, assets, icon, renderIcons, escapeHtml,
       && (state.loc === 'ทั้งหมด' || a.location === state.loc)
       && (!q || [a.asset_code, a.name, a.location, a.serial_number, a.department].some(v => String(v || '').toLowerCase().includes(q))));
   };
-  const variantName = { a: 'แบบ A · ขาวคลีน', b: 'แบบ B · แถบหัวสีเขียว', c: 'แบบ C · พื้นเข้มพรีเมียม' }[LABEL_VARIANT];
 
   content.innerHTML = `
-  <div class="page-heading ql-heading"><div><span class="section-kicker">ทะเบียนครุภัณฑ์</span><h1>QR Code / พิมพ์สติ๊กเกอร์</h1><p>เลือกครุภัณฑ์ จัดรูปแบบสติ๊กเกอร์ แล้วสั่งพิมพ์ลงกระดาษสติ๊กเกอร์ A4 · สแกนแล้วเปิดหน้าข้อมูลครุภัณฑ์ทันที</p></div>
-    <div class="ql-variant-switch" title="ตัวเลือกดีไซน์ (สำหรับเลือกแบบ)">${['a', 'b', 'c'].map(v => `<a href="?ql=${v}" class="${v === LABEL_VARIANT ? 'on' : ''}">แบบ ${v.toUpperCase()}</a>`).join('')}</div></div>
+  <div class="page-heading ql-heading"><div><span class="section-kicker">ทะเบียนครุภัณฑ์</span><h1>QR Code / พิมพ์สติ๊กเกอร์</h1><p>เลือกครุภัณฑ์ จัดรูปแบบสติ๊กเกอร์ แล้วสั่งพิมพ์ลงกระดาษสติ๊กเกอร์ A4 · สแกนแล้วเปิดหน้าข้อมูลครุภัณฑ์ทันที</p></div></div>
   <div class="ql-work">
     <aside class="ql-pick">
       <div class="ql-card-head"><span class="ql-step">1</span><div><strong>เลือกครุภัณฑ์</strong><small id="ql-picked-count"></small></div></div>
@@ -55,9 +53,9 @@ export function renderQrLabels({ content, assets, icon, renderIcons, escapeHtml,
     </aside>
     <section class="ql-main">
       <div class="ql-opts">
-        <div class="ql-card-head"><span class="ql-step">2</span><div><strong>รูปแบบการพิมพ์</strong><small>${esc(variantName)}</small></div></div>
+        <div class="ql-card-head"><span class="ql-step">2</span><div><strong>รูปแบบการพิมพ์</strong><small>เลือกแบบ ขนาด และข้อมูลที่จะพิมพ์</small></div></div>
         <div class="ql-opt-grid">
-          <div class="ql-field"><span>ขนาดสติ๊กเกอร์</span><div class="ql-sizes">${SIZES.map(s => `<button type="button" data-size="${s.id}" class="${s.id === state.size ? 'on' : ''}"><b>${esc(s.label)}</b><small>${esc(s.note)}</small></button>`).join('')}</div></div>
+          <div class="ql-field"><span>แบบสติ๊กเกอร์</span><div class="ql-variant-switch ql-styles">${STYLES.map(([v, n]) => `<button type="button" data-style="${v}" class="${v === state.style ? 'on' : ''}">${n}</button>`).join('')}</div><span class="ql-sub">ขนาดสติ๊กเกอร์</span><div class="ql-sizes">${SIZES.map(s => `<button type="button" data-size="${s.id}" class="${s.id === state.size ? 'on' : ''}"><b>${esc(s.label)}</b><small>${esc(s.note)}</small></button>`).join('')}</div></div>
           <div class="ql-field"><span>ข้อมูลบนสติ๊กเกอร์</span><div class="ql-toggles">
             <label class="ql-check"><input type="checkbox" checked disabled /><span>เลขครุภัณฑ์ + ชื่อ</span></label>
             <label class="ql-check"><input type="checkbox" data-show="loc" checked /><span>สถานที่</span></label>
@@ -92,8 +90,8 @@ export function renderQrLabels({ content, assets, icon, renderIcons, escapeHtml,
     const s = state.show;
     const meta = [s.loc && a.location ? `<span>${icon('map-pin', 9)}${esc(a.location)}</span>` : '', s.sn && a.serial_number ? `<span>S/N ${esc(a.serial_number)}</span>` : '', s.fy && a.fiscal_year ? `<span>ปีงบ ${esc(a.fiscal_year)}</span>` : ''].filter(Boolean).join('');
     const brand = `<div class="qs-brand"><img src="/ckr-logo.jpg" alt="" /><span>วพบ.จักรีรัช</span></div>`;
-    if (LABEL_VARIANT === 'b') return `<div class="qs qs-b"><div class="qs-band"><img src="/ckr-logo.jpg" alt="" /><span>ครุภัณฑ์ วพบ.จักรีรัช</span></div><div class="qs-body"><div class="qs-qr">${qr}</div><div class="qs-text"><b class="qs-code">${esc(a.asset_code || '—')}</b><em class="qs-name">${esc(a.name || '')}</em><div class="qs-meta">${meta}</div></div></div><div class="qs-foot">สแกนเพื่อดูข้อมูลครุภัณฑ์</div></div>`;
-    if (LABEL_VARIANT === 'c') return `<div class="qs qs-c"><div class="qs-text">${brand}<b class="qs-code">${esc(a.asset_code || '—')}</b><em class="qs-name">${esc(a.name || '')}</em><div class="qs-meta">${meta}</div></div><div class="qs-qrwrap"><div class="qs-qr">${qr}</div><small>SCAN ME</small></div></div>`;
+    if (state.style === 'b') return `<div class="qs qs-b"><div class="qs-band"><img src="/ckr-logo.jpg" alt="" /><span>ครุภัณฑ์ วพบ.จักรีรัช</span></div><div class="qs-body"><div class="qs-qr">${qr}</div><div class="qs-text"><b class="qs-code">${esc(a.asset_code || '—')}</b><em class="qs-name">${esc(a.name || '')}</em><div class="qs-meta">${meta}</div></div></div><div class="qs-foot">สแกนเพื่อดูข้อมูลครุภัณฑ์</div></div>`;
+    if (state.style === 'c') return `<div class="qs qs-c"><div class="qs-text">${brand}<b class="qs-code">${esc(a.asset_code || '—')}</b><em class="qs-name">${esc(a.name || '')}</em><div class="qs-meta">${meta}</div></div><div class="qs-qrwrap"><div class="qs-qr">${qr}</div><small>SCAN ME</small></div></div>`;
     return `<div class="qs qs-a"><div class="qs-qr">${qr}</div><div class="qs-text">${brand}<b class="qs-code">${esc(a.asset_code || '—')}</b><em class="qs-name">${esc(a.name || '')}</em><div class="qs-meta">${meta}</div></div></div>`;
   };
 
@@ -128,6 +126,7 @@ export function renderQrLabels({ content, assets, icon, renderIcons, escapeHtml,
   content.querySelector('#ql-all').addEventListener('change', e => { filtered().forEach(a => e.target.checked ? state.picked.add(String(a.id)) : state.picked.delete(String(a.id))); refresh(); });
   content.querySelector('#ql-clear').addEventListener('click', () => { state.picked.clear(); refresh(); });
   content.querySelectorAll('[data-size]').forEach(b => b.addEventListener('click', () => { state.size = b.dataset.size; localStorage.setItem('bcn-ckr-ql-size', state.size); content.querySelectorAll('[data-size]').forEach(x => x.classList.toggle('on', x === b)); renderPreview(); }));
+  content.querySelectorAll('[data-style]').forEach(b => b.addEventListener('click', () => { state.style = b.dataset.style; localStorage.setItem('bcn-ckr-ql-style', state.style); content.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', x === b)); renderPreview(); }));
   content.querySelectorAll('[data-show]').forEach(c => c.addEventListener('change', () => { state.show[c.dataset.show] = c.checked; renderPreview(); }));
   content.querySelector('#ql-copies').addEventListener('input', e => { state.copies = Math.min(20, Math.max(1, Number(e.target.value) || 1)); renderPreview(); });
   content.querySelector('#ql-skip').addEventListener('input', e => { state.skip = Math.max(0, (Number(e.target.value) || 1) - 1); renderPreview(); });
