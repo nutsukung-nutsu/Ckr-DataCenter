@@ -1408,6 +1408,7 @@ function historyValue(field, v) {
 function historyChanges(h) {
   if (h.action === 'insert') return [{ text: 'ลงข้อมูลครั้งแรก' }];
   if (h.action === 'delete') return [{ text: 'ลบรายการ' }];
+  if (h.action === 'move') { const c = h.changes || {}; return [...Object.entries(c.fields || {}).map(([k, v]) => ({ label: HISTORY_FIELD_LABELS[k] || k, from: historyValue(k, v?.old), to: historyValue(k, v?.new) })), ...(c.moved_on ? [{ label: 'วันที่ย้าย', text: thaiLongDate(c.moved_on), ico: 'calendar-days' }] : []), ...(c.reason ? [{ label: 'เหตุผล', text: c.reason, ico: 'message-square-text' }] : [])]; }
   if (h.action === 'inspect') { const c = h.changes || {}; const checks = Object.entries(c.checks || {}).filter(([, v]) => v).map(([k]) => INSPECT_CHECKS[k] || k); return [{ label: 'ผลตรวจ', text: c.result || '—' }, ...(checks.length ? [{ label: 'รายการที่ผ่าน', items: checks }] : []), ...(c.note ? [{ label: 'หมายเหตุ', text: c.note, ico: 'message-square-text' }] : [])]; }
   return Object.entries(h.changes || {}).filter(([k]) => !HISTORY_SKIP.has(k)).map(([k, c]) => k === 'image_paths' ? { label: 'รูปภาพ', text: 'อัปเดตรูปภาพ' } : { label: HISTORY_FIELD_LABELS[k] || k, from: historyValue(k, c.old), to: historyValue(k, c.new) });
 }
@@ -1417,7 +1418,7 @@ function historyChangeHtml(c) {
   if (!c.from) return `<span class="axh-chg">${c.label ? `<b>${escapeHtml(c.label)}</b> ` : ''}${escapeHtml(c.text)}</span>`;
   return `<span class="axh-chg"><b>${escapeHtml(c.label)}</b> <s>${escapeHtml(c.from)}</s> ${icon('arrow-right', 12)} <ins>${escapeHtml(c.to)}</ins></span>`;
 }
-const HISTORY_ACTIONS = { inspect: ['ตรวจสอบ', 'is-chk', 'clipboard-check'], insert: ['เพิ่มข้อมูล', 'is-new', 'file-plus-2'], update: ['แก้ไข', 'is-upd', 'pencil'], delete: ['ลบ', 'is-del', 'trash-2'] };
+const HISTORY_ACTIONS = { inspect: ['ตรวจสอบ', 'is-chk', 'clipboard-check'], move: ['ย้ายที่ตั้ง', 'is-mov', 'truck'], insert: ['เพิ่มข้อมูล', 'is-new', 'file-plus-2'], update: ['แก้ไข', 'is-upd', 'pencil'], delete: ['ลบ', 'is-del', 'trash-2'] };
 const HISTORY_VARIANT = (() => { const v = new URLSearchParams(location.search).get('hx'); return ['a', 'b', 'c'].includes(v) ? v : 'a'; })();
 function historySummaryChips(list) {
   return list.map(c => `<span class="axh-chip">${escapeHtml(c.label ? (c.label === 'ผลตรวจ' ? `ผลตรวจ: ${c.text}` : c.label) : c.text)}</span>`).join('');
@@ -1549,6 +1550,55 @@ function bindInspectForm(root) {
   root.querySelector('.ins-add-btn')?.addEventListener('click', add);
   input?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
   list?.addEventListener('click', e => { const del = e.target.closest('.ins-del'); if (del) { e.preventDefault(); del.closest('label').remove(); } });
+}
+function assigneesOfDepartment(dept) {
+  const d = systemOptions.find(o => o.option_type === 'departments' && o.value === dept);
+  return otherLast(systemOptions.filter(o => o.option_type === 'assignees' && o.is_active !== false && (!d || String(o.department_id || '') === String(d.id))).map(o => o.value));
+}
+function openMovePopup(a, onSaved) {
+  const FIELDS = [['building', 'อาคาร', 'building-2', () => catalogs.buildings], ['floor', 'ชั้น', 'layers', () => catalogs.floors], ['location', 'สถานที่', 'map-pin', () => catalogs.locations], ['department', 'หน่วยงาน', 'network', () => catalogs.departments], ['assignee', 'ผู้รับผิดชอบ', 'user-round', null]];
+  const opts = (list, cur) => `<option value="">— ไม่ระบุ —</option>` + [...new Set([...(cur ? [cur] : []), ...otherLast(list || [])])].map(v => `<option value="${escapeHtml(v)}" ${v === cur ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('');
+  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  const pop = document.createElement('div'); pop.className = 'modal-backdrop axh-backdrop';
+  pop.innerHTML = `<section class="asset-modal af mv-pop" role="dialog" aria-modal="true" aria-labelledby="mv-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('truck', 22)}</div><div class="axd-head-text"><h2 id="mv-title">ย้ายที่ตั้งครุภัณฑ์</h2><p>${escapeHtml(a.asset_code || '—')} · ${escapeHtml(a.name || '')}</p></div><button type="button" class="icon-button af-close" id="mv-close" aria-label="ปิด">${icon('x', 18)}</button></header>
+  <div class="af-body"><div class="mv-flow">
+    <section class="mv-box mv-from"><h3>${icon('map-pin-off', 16)} ที่ตั้งปัจจุบัน</h3>${FIELDS.map(([k, l]) => `<div class="mv-row"><span>${l}</span><b>${escapeHtml(a[k] || '—')}</b></div>`).join('')}</section>
+    <div class="mv-arrow">${icon('arrow-right', 22)}</div>
+    <section class="mv-box mv-to"><h3>${icon('map-pin-check', 16)} ที่ตั้งใหม่</h3>${FIELDS.map(([k, l, ic, list]) => `<label class="mv-field" data-k="${k}"><span>${icon(ic, 14)} ${l}${k === 'location' ? ' <em>*</em>' : ''}</span><select name="${k}">${opts(list ? list() : assigneesOfDepartment(a.department), a[k] || '')}</select></label>`).join('')}</section>
+  </div>
+  <div class="mv-extra"><label class="mv-field"><span>${icon('calendar-days', 14)} วันที่ย้าย</span><input type="date" name="moved_on" value="${today}" /></label><label class="mv-field mv-wide"><span>${icon('message-square-text', 14)} เหตุผลการย้าย / หมายเหตุ</span><input name="reason" maxlength="300" placeholder="เช่น ย้ายไปใช้งานที่ห้องประชุม, ส่งคืนงานไอที" /></label></div>
+  <p class="mv-summary" id="mv-summary"></p></div>
+  <div class="modal-actions af-foot"><button type="button" class="button secondary" id="mv-cancel">ยกเลิก</button><button type="button" class="button primary mv-save" id="mv-save" disabled>${icon('truck', 15)} บันทึกการย้าย</button></div></section>`;
+  document.body.appendChild(pop); renderIcons();
+  const close = () => pop.remove();
+  pop.querySelector('#mv-close').onclick = close; pop.querySelector('#mv-cancel').onclick = close; pop.onclick = e => { if (e.target === pop) close(); };
+  const val = k => pop.querySelector(`[name="${k}"]`).value;
+  const changed = () => FIELDS.filter(([k]) => (val(k) || '') !== (a[k] || ''));
+  const refresh = () => {
+    const ch = changed();
+    FIELDS.forEach(([k]) => pop.querySelector(`.mv-field[data-k="${k}"]`).classList.toggle('changed', ch.some(([x]) => x === k)));
+    pop.querySelector('#mv-summary').innerHTML = ch.length ? `${icon('info', 14)} จะเปลี่ยน ${ch.map(([, l]) => l).join(', ')}` : 'เลือกที่ตั้งใหม่อย่างน้อย 1 รายการ';
+    pop.querySelector('#mv-save').disabled = !ch.length || !val('location'); renderIcons();
+  };
+  pop.querySelector('[name="department"]').addEventListener('change', () => { const sel = pop.querySelector('[name="assignee"]'); sel.innerHTML = opts(assigneesOfDepartment(val('department')), ''); refresh(); });
+  pop.querySelectorAll('select').forEach(sel => sel.addEventListener('change', refresh));
+  refresh();
+  pop.querySelector('#mv-save').onclick = async () => {
+    const patch = Object.fromEntries(changed().map(([k]) => [k, val(k) || null]));
+    const btn = pop.querySelector('#mv-save'); btn.disabled = true;
+    const movedOn = val('moved_on') || today, reason = pop.querySelector('[name="reason"]').value.trim();
+    if (supabase && session?.user) {
+      const { error } = await supabase.rpc('record_asset_move', { p_asset_id: a.id, p_to: patch, p_moved_on: movedOn, p_reason: reason || null });
+      if (error) { btn.disabled = false; return toast(/record_asset_move|schema cache/.test(error.message) ? 'ยังไม่ได้รัน SQL สำหรับการย้ายครุภัณฑ์ใน Supabase' : `ย้ายไม่สำเร็จ: ${error.message}`, true); }
+      const { data } = await supabase.from('it_assets').select('*').eq('id', a.id).single();
+      Object.assign(a, data || patch);
+    } else {
+      const fields = Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, { old: a[k] ?? null, new: v }]));
+      (demoInspections[a.id] ||= []).unshift({ action: 'move', changed_at: new Date().toISOString(), changed_by_name: session?.user?.email || 'ผู้ใช้ตัวอย่าง', changes: { fields, moved_on: movedOn, reason } });
+      Object.assign(a, patch, { updated_at: new Date().toISOString() }); saveDemoAssets();
+    }
+    close(); toast('บันทึกการย้ายที่ตั้งแล้ว'); onSaved?.();
+  };
 }
 function openInspectionPopup(a, onSaved) {
   const pop = document.createElement('div'); pop.className = 'modal-backdrop axh-backdrop';
@@ -1729,6 +1779,7 @@ function renderScan() {
   renderScanPage({ root, asset, infoHtml: asset ? assetInfoGridHtml(asset) : '', icon, renderIcons, escapeHtml, normalizeAssetCategory, statusClass, thaiDateTime, canEdit: canManageAssets(),
     onHome: goHome,
     onInspect: () => openInspectionPopup(asset, () => renderScan()),
+    onMove: () => openMovePopup(asset, () => renderScan()),
     onHistory: () => openAssetHistoryFor(asset),
     onEdit: () => { clearScanTarget(); view = 'assets'; activeNav = 'ทะเบียนครุภัณฑ์'; renderApp(); openAssetModal(asset); },
     loadImages: box => {
