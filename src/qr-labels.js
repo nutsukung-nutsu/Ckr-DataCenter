@@ -148,6 +148,16 @@ export function renderQrLabels({ content, assets, icon, renderIcons, escapeHtml,
 export function scanTargetId() { return new URLSearchParams(location.search).get('asset'); }
 export function clearScanTarget() { const u = new URL(location.href); u.searchParams.delete('asset'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
 
+const SCAN_HEADER = (() => { const v = new URLSearchParams(location.search).get('sh'); return ['a', 'b', 'c'].includes(v) ? v : 'a'; })();
+function scanHeader(a, { icon, esc, statusClass, normalizeAssetCategory }) {
+  const home = `<button class="sp-x" id="sp-home" aria-label="ไปหน้าหลัก" title="ไปหน้าหลัก">${icon('house', 18)}</button>`;
+  const cat = normalizeAssetCategory(a.category);
+  if (SCAN_HEADER === 'b') return `<header class="sp-top sh-b"><div class="sh-row"><img src="/ckr-logo.jpg" alt="" /><span class="sh-org">วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช</span>${home}</div>
+    <div class="sh-hero"><span class="sh-kicker">${icon('qr-code', 14)} ข้อมูลครุภัณฑ์${cat ? ` · ครุภัณฑ์${esc(cat)}` : ''}</span><h1>${esc(a.name || '—')}</h1><div class="sh-meta"><span class="sh-code">${esc(a.asset_code || 'ไม่มีเลขครุภัณฑ์')}</span><span class="status-pill ${statusClass(a.status)}"><i></i>${esc(a.status || '—')}</span></div></div></header>`;
+  if (SCAN_HEADER === 'c') return `<header class="sp-top sh-c"><div class="sh-in"><img src="/ckr-logo.jpg" alt="" /><div class="sh-txt"><strong>ข้อมูลครุภัณฑ์</strong><small>${icon('house', 11)} ทะเบียนครุภัณฑ์ <b>›</b> ${esc(a.asset_code || '—')}</small></div><span class="status-pill ${statusClass(a.status)}"><i></i>${esc(a.status || '—')}</span>${home}</div></header>`;
+  return `<header class="sp-top sh-a"><i class="sh-orb o1"></i><i class="sh-orb o2"></i><div class="sh-in"><img src="/ckr-logo.jpg" alt="" /><div class="sh-txt"><small>วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช</small><strong>ข้อมูลครุภัณฑ์</strong><span class="sh-sub">${icon('scan-line', 13)} สแกนจาก QR Code · CKR DATA CENTER</span></div>${home}</div></header>`;
+}
+
 export function renderScanPage({ root, asset, infoHtml, icon, renderIcons, escapeHtml, normalizeAssetCategory, statusClass, thaiDateTime, canEdit, onInspect, onHistory, onEdit, onHome, loadImages }) {
   const esc = escapeHtml;
   if (!asset) {
@@ -157,7 +167,7 @@ export function renderScanPage({ root, asset, infoHtml, icon, renderIcons, escap
   const a = asset;
   const updated = thaiDateTime(a.updated_at || a.created_at);
   root.innerHTML = `<div class="sp">
-    <header class="sp-top"><img src="/ckr-logo.jpg" alt="" /><div><strong>ข้อมูลครุภัณฑ์</strong><small>วพบ.จักรีรัช · CKR DATA CENTER</small></div><button class="sp-x" id="sp-home" aria-label="ไปหน้าหลัก">${icon('house', 18)}</button></header>
+    ${scanHeader(a, { icon, esc, statusClass, normalizeAssetCategory })}
     <div class="sp-body"><div class="sp-main"><section class="sp-hero">
       <div class="sp-photo" id="sp-photo"><div class="sp-noimg">${icon('image', 30)}<span>ไม่มีภาพ</span></div></div>
     </section>

@@ -229,3 +229,39 @@
 .ql-styles button{flex:1;border:0;background:none;padding:7px 6px;border-radius:7px;font-size:13px;color:#4d6a6e;font-weight:600}
 .ql-styles button.on{background:#0e7f8f;color:#fff}
 .ql-field>span.ql-sub{margin-top:12px}
+/* ===== scan header variants (?sh=a|b|c) ===== */
+.sp-top.sh-a,.sp-top.sh-b,.sp-top.sh-c{display:block}
+.sh-in,.sh-row{display:flex;align-items:center;gap:12px;max-width:1100px;margin:0 auto;position:relative;z-index:1}
+.sh-txt{flex:1;min-width:0}
+/* A: gradient with decorative orbs, 3-line brand */
+.sp-top.sh-a{position:relative;overflow:hidden;padding:18px 18px 58px;background:linear-gradient(120deg,#083a42 0%,#0e7f8f 55%,#2bc0c4 100%)}
+.sh-a .sh-orb{position:absolute;border-radius:50%;pointer-events:none}
+.sh-a .o1{width:260px;height:260px;right:-60px;top:-120px;background:radial-gradient(circle,rgba(255,255,255,.22),transparent 65%)}
+.sh-a .o2{width:180px;height:180px;left:30%;bottom:-120px;border:1px solid rgba(255,255,255,.18)}
+.sh-a img{width:54px;height:54px;border-radius:50%;background:#fff;padding:2px;box-shadow:0 0 0 3px rgba(255,255,255,.25),0 6px 16px rgba(0,0,0,.18)}
+.sh-a .sh-txt small{display:block;font-size:12px;color:#bfeff0;letter-spacing:.02em}
+.sh-a .sh-txt strong{display:block;font-size:22px;line-height:1.25;color:#fff}
+.sh-a .sh-sub{display:inline-flex;align-items:center;gap:5px;margin-top:4px;font-size:11.5px;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);padding:2px 9px;border-radius:999px}
+.sh-a .sp-x,.sh-b .sp-x{width:42px;height:42px;background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.4)}
+/* B: identity hero — name & code in header */
+.sp-top.sh-b{padding:14px 18px 62px;background:radial-gradient(120% 140% at 100% 0%,#2bc0c4 0%,transparent 45%),linear-gradient(135deg,#072f36,#0e6f7e 70%)}
+.sh-b .sh-row img{width:34px;height:34px;border-radius:50%;background:#fff}
+.sh-b .sh-org{flex:1;font-size:13px;color:#cfeef0;font-weight:600}
+.sh-hero{max-width:1100px;margin:16px auto 0}
+.sh-kicker{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#ffe3a3;font-weight:700;letter-spacing:.02em}
+.sh-hero h1{margin:4px 0 10px;font-size:24px;line-height:1.3;color:#fff}
+.sh-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sh-code{font-size:15px;font-weight:800;color:#0b3c45;background:#fff;padding:4px 12px;border-radius:999px;letter-spacing:.02em}
+.sh-meta .status-pill{font-size:13px;padding:5px 11px;border-radius:999px;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
+/* C: light bar, breadcrumb, status on the right */
+.sp-top.sh-c{padding:12px 18px 52px;background:linear-gradient(#fff 0 calc(100% - 40px),transparent calc(100% - 40px)),linear-gradient(90deg,#0e7f8f,#25b9c0);color:#0b2f33;box-shadow:inset 0 -40px 0 #e3f3f4}
+.sp-top.sh-c{box-shadow:0 2px 10px rgba(14,111,126,.08);background:#fff;border-bottom:4px solid transparent;border-image:linear-gradient(90deg,#0e6f7e,#25b9c0,#f2b33d) 1;padding-bottom:12px}
+.sh-c img{width:44px;height:44px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #e3f3f4}
+.sh-c .sh-txt strong{display:block;font-size:19px;color:#0b3c45}
+.sh-c .sh-txt small{display:flex;align-items:center;gap:4px;font-size:12px;color:#6c8588}
+.sh-c .sh-txt small b{color:#25b9c0}
+.sh-c .status-pill{font-size:13px;padding:5px 11px;border-radius:999px}
+.sh-c .sp-x{width:42px;height:42px;background:#effafa;color:#0e7f8f;border:1px solid #cfe5e7}
+.sp-top.sh-c+.sp-body .sp-hero,.sp-top.sh-c+.sp-body{margin-top:16px}
+@media(max-width:520px){.sh-c .status-pill{display:none}.sh-a .sh-txt strong{font-size:20px}.sh-hero h1{font-size:21px}}
+@media(min-width:900px){.sp-top.sh-a,.sp-top.sh-b,.sp-top.sh-c{padding-left:24px;padding-right:24px}.sp-top.sh-a{padding-bottom:64px}.sp-top.sh-b{padding-bottom:68px}}
