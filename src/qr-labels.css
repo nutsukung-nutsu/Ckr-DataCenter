@@ -229,3 +229,28 @@
 .ql-styles button{flex:1;border:0;background:none;padding:7px 6px;border-radius:7px;font-size:13px;color:#4d6a6e;font-weight:600}
 .ql-styles button.on{background:#0e7f8f;color:#fff}
 .ql-field>span.ql-sub{margin-top:12px}
+.sh-txt{flex:1;min-width:0}
+/* A: gradient with decorative orbs, 3-line brand */
+/* B: identity hero — name & code in header */
+/* C: light bar, breadcrumb, status on the right */
+.sp-top.sh-c{box-shadow:0 2px 10px rgba(14,111,126,.08);background:#fff;border-bottom:4px solid transparent;border-image:linear-gradient(90deg,#0e6f7e,#25b9c0,#f2b33d) 1;padding-bottom:12px}
+.sh-c img{width:44px;height:44px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #e3f3f4}
+.sh-c .sh-txt strong{display:block;font-size:19px;color:#0b3c45}
+.sh-c .sh-txt small{display:flex;align-items:center;gap:4px;font-size:12px;color:#6c8588}
+.sh-c .sh-txt small b{color:#25b9c0}
+.sh-c .status-pill{font-size:13px;padding:5px 11px;border-radius:999px}
+.sh-c .sp-x{width:42px;height:42px;background:#effafa;color:#0e7f8f;border:1px solid #cfe5e7}
+.sp-top.sh-c+.sp-body .sp-hero,.sp-top.sh-c+.sp-body{margin-top:16px}
+@media(max-width:520px){.sh-c .status-pill{display:none}}
+@media(min-width:900px){.sp-top.sh-c{padding-left:24px;padding-right:24px}}
+/* C v2: system header colours + roomier two lines */
+.sp-top.sh-c{background:linear-gradient(100deg,var(--teal-800,#0e6f7e) 0%,var(--teal-600,#1595a2) 45%,var(--teal-400,#25b9c0) 100%);color:#fff;border-bottom:0;border-image:none;box-shadow:0 6px 22px rgba(11,93,107,.22);padding-top:14px;padding-bottom:14px}
+.sh-c img{box-shadow:0 0 0 3px rgba(255,255,255,.35);background:#fff}
+.sh-c .sh-txt strong{color:#fff;line-height:1.25}
+.sh-c .sh-txt small{color:#d6f3f4;margin-top:6px}
+.sh-c .sh-txt small b{color:#ffe3a3}
+.sh-c .status-pill{box-shadow:0 0 0 2px rgba(255,255,255,.55)}
+.sh-c .sp-x{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.4)}
+.sh-c .sh-txt small{margin-top:7px}
+@media(min-width:900px){.sp-top.sh-c{padding-top:16px;padding-bottom:16px}.sh-c img{width:52px;height:52px}.sh-c .sh-txt strong{font-size:22px}.sh-c .sh-txt small{font-size:14px;margin-top:8px}.sh-c .status-pill{font-size:14px}}
+.sh-in{display:flex;align-items:center;gap:12px;max-width:1100px;margin:0 auto;position:relative;z-index:1}

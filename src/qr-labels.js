@@ -148,6 +148,11 @@ export function renderQrLabels({ content, assets, icon, renderIcons, escapeHtml,
 export function scanTargetId() { return new URLSearchParams(location.search).get('asset'); }
 export function clearScanTarget() { const u = new URL(location.href); u.searchParams.delete('asset'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
 
+function scanHeader(a, { icon, esc, statusClass }) {
+  const home = `<button class="sp-x" id="sp-home" aria-label="ไปหน้าหลัก" title="ไปหน้าหลัก">${icon('house', 18)}</button>`;
+  return `<header class="sp-top sh-c"><div class="sh-in"><img src="/ckr-logo.jpg" alt="" /><div class="sh-txt"><strong>ข้อมูลครุภัณฑ์</strong><small>${icon('house', 11)} ทะเบียนครุภัณฑ์ <b>›</b> ${esc(a.asset_code || '—')}</small></div><span class="status-pill ${statusClass(a.status)}"><i></i>${esc(a.status || '—')}</span>${home}</div></header>`;
+}
+
 export function renderScanPage({ root, asset, infoHtml, icon, renderIcons, escapeHtml, normalizeAssetCategory, statusClass, thaiDateTime, canEdit, onInspect, onHistory, onEdit, onHome, loadImages }) {
   const esc = escapeHtml;
   if (!asset) {
@@ -157,7 +162,7 @@ export function renderScanPage({ root, asset, infoHtml, icon, renderIcons, escap
   const a = asset;
   const updated = thaiDateTime(a.updated_at || a.created_at);
   root.innerHTML = `<div class="sp">
-    <header class="sp-top"><img src="/ckr-logo.jpg" alt="" /><div><strong>ข้อมูลครุภัณฑ์</strong><small>วพบ.จักรีรัช · CKR DATA CENTER</small></div><button class="sp-x" id="sp-home" aria-label="ไปหน้าหลัก">${icon('house', 18)}</button></header>
+    ${scanHeader(a, { icon, esc, statusClass, normalizeAssetCategory })}
     <div class="sp-body"><div class="sp-main"><section class="sp-hero">
       <div class="sp-photo" id="sp-photo"><div class="sp-noimg">${icon('image', 30)}<span>ไม่มีภาพ</span></div></div>
     </section>
