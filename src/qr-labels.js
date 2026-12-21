@@ -167,14 +167,15 @@ export function renderScanPage({ root, asset, infoHtml, icon, renderIcons, escap
       <div class="sp-photo" id="sp-photo"><div class="sp-noimg">${icon('image', 30)}<span>ไม่มีภาพ</span></div></div>
     </section>
     </div>
-<nav class="sp-actions">
+
+<div class="sp-side"><section class="sp-card"><h2>ข้อมูลครุภัณฑ์</h2>${infoHtml}
+    </section>
+    ${updated ? `<p class="sp-upd">${icon('clock-3', 13)} อัปเดตล่าสุด ${esc(updated.date)} ${esc(updated.time)}</p>` : ''}
+    <nav class="sp-actions">
       ${canEdit ? `<button class="sp-act main" id="sp-inspect">${icon('clipboard-check', 18)}<span>บันทึกการตรวจสอบ</span></button>` : ''}
       <button class="sp-act" id="sp-history">${icon('history', 18)}<span>ประวัติ</span></button>
       ${canEdit ? `<button class="sp-act" id="sp-edit">${icon('pencil', 18)}<span>แก้ไข</span></button>` : ''}
-    </nav>
-<div class="sp-side"><section class="sp-card"><h2>ข้อมูลครุภัณฑ์</h2>${infoHtml}
-    </section>
-    ${updated ? `<p class="sp-upd">${icon('clock-3', 13)} อัปเดตล่าสุด ${esc(updated.date)} ${esc(updated.time)}</p>` : ''}</div></div>
+    </nav></div></div>
 
   </div>`;
   renderIcons();
