@@ -19,6 +19,7 @@ import { bulkEdit } from './bulk-edit.js';
 import { pageSlice, mountFooter } from './table-pager.js';
 import './table-pager.css';
 import './nav-dropdown.css';
+import { renderQrLabels, renderScanPage, scanTargetId, clearScanTarget } from './qr-labels.js';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -613,6 +614,7 @@ function navDropdown(key, label, active, panelHtml) {
 }
 
 function renderApp() {
+  if (scanTargetId() && session) { renderScan(); return; }
   const name = session?.user?.email?.split('@')[0] || 'ผู้ดูแลระบบ';
   const firstChar = (name[0] || 'ผ').toUpperCase();
   document.querySelector('#app').innerHTML = `
@@ -707,6 +709,7 @@ function renderContent() {
   if (view === 'users') { if (!canManageUsers()) { view = 'dashboard'; activeNav = 'หน้าแรกแดชบอร์ด'; renderApp(); return; } renderUserAccess({ content, supabase, session, supabaseUrl, icon, renderIcons, toast, escapeHtml }); return; }
   if (view === 'settings') { renderSettings(content); return; }
   if (view === 'reports' || view === 'annual-inventory') { renderInspectionReport({ content, supabase, assets, results: INSPECT_RESULTS, icon, renderIcons, escapeHtml, toast, openHistory: openAssetHistoryFor, mode: view === 'annual-inventory' ? 'year' : undefined }); return; }
+  if (view === 'qr-labels') { renderQrLabels({ content, assets, icon, renderIcons, escapeHtml, normalizeAssetCategory }); return; }
   if (view === 'materials') { renderMaterialsPage({ content, supabase, session, userRole, catalogs, icon, renderIcons, toast, escapeHtml }); return; }
   if (view !== 'dashboard' && view !== 'assets') { content.innerHTML = `<div class="page-heading"><div><span class="section-kicker">WORKSPACE</span><h1>${escapeHtml(activeNav)}</h1><p>${moduleDescriptions[view] || `ส่วนนี้เตรียมไว้สำหรับการจัดการ${escapeHtml(activeNav)}ในขั้นถัดไป`}</p></div></div><div class="empty-module">${icon('layers-3', 28)}<strong>กำลังเตรียมพื้นที่ทำงาน</strong><span>กำลังจัดเตรียมเครื่องมือและการเชื่อมต่อข้อมูลสำหรับเมนูนี้</span><button class="button secondary" id="go-assets">ไปที่ทะเบียนครุภัณฑ์ ${icon('arrow-right', 15)}</button></div>`; document.querySelector('#go-assets').addEventListener('click', () => { view = 'assets'; activeNav = 'ทะเบียนครุภัณฑ์'; renderApp(); }); renderIcons(); return; }
   const scopedAssets = view === 'assets' && categoryFilter !== 'ทั้งหมด' ? assets.filter(asset => normalizeAssetCategory(asset.category) === normalizeAssetCategory(categoryFilter)) : assets;
@@ -1544,6 +1547,10 @@ function openInspectionPopup(a, onSaved) {
   pop.addEventListener('click', e => { if (e.target === pop || e.target.closest('[data-close]')) close(); });
   pop.querySelector('[data-save]').onclick = async e => { e.currentTarget.disabled = true; if (await saveInspection(a, pop)) { close(); onSaved?.(); } else e.currentTarget.disabled = false; };
 }
+function assetInfoGridHtml(a) {
+  const row = (label, value) => `<div class="axd-row"><span>${label}</span><em>${escapeHtml(value || '—')}</em></div>`;
+  return `<div class="axd-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}${a.notes ? `<div class="axd-row axd-notes axd-half"><span>หมายเหตุ</span><em>${escapeHtml(a.notes)}</em></div>` : ''}<div class="axd-row axd-status${a.notes ? ' axd-half' : ''}"><span>สถานะ</span><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status || '—')}</span></div></div>`;
+}
 function openAssetDetail(id) {
   let a = assets.find(x => String(x.id) === String(id)); if (!a) return;
   if (!supabase && !a.created_at) a = { ...a, created_at: '2025-07-07T02:12:00Z', created_by_name: 'นายอภิสิทธิ์ สุทธิศาล', updated_at: '2026-12-16T07:45:00Z', updated_by_name: 'เจ้าหน้าที่ไอที ตัวอย่าง' };
@@ -1552,7 +1559,7 @@ function openAssetDetail(id) {
   const modal = document.createElement('div'); modal.className = 'modal-backdrop';
   const imagesHtml = images.length ? images.map(p => `<img class="asset-thumb" data-image-path="${escapeHtml(p)}" alt="ภาพครุภัณฑ์" />`).join('') : `<div class="axd-noimg">${icon(categoryIcon(a.category), 28)}<span>ไม่มีภาพ</span></div>`;
   const canEdit = canManageAssets();
-  modal.innerHTML = `<section class="asset-modal af axd" role="dialog" aria-modal="true" aria-labelledby="axd-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('package-search', 22)}</div><div class="axd-head-text"><h2 id="axd-title">ข้อมูลครุภัณฑ์: ${escapeHtml(a.name || '—')}</h2><p>เลขครุภัณฑ์: ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" id="axd-close" aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body"><div class="axd-images" id="axd-images">${imagesHtml}</div>${canEdit ? `<div class="axd-image-tools"><button type="button" class="button secondary axd-photo-btn" id="axd-photo">${icon('image-up', 15)} อัปเดตรูปภาพ</button><input type="file" id="axd-photo-input" accept="image/jpeg,image/png,image/webp" multiple hidden /><small>เลือกได้สูงสุด 2 ภาพ · ภาพใหม่จะแทนที่ภาพเดิม</small></div>` : ''}<div class="axd-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}${a.notes ? `<div class="axd-row axd-notes axd-half"><span>หมายเหตุ</span><em>${escapeHtml(a.notes)}</em></div>` : ''}<div class="axd-row axd-status${a.notes ? ' axd-half' : ''}"><span>สถานะ</span><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status || '—')}</span></div></div>${assetAuditHtml(a)}<div id="axh-box"></div></div><div class="modal-actions af-foot"><button type="button" class="button secondary" id="axd-done">ปิด</button>${canEdit ? `<button type="button" class="button ins-btn" id="ins-open">${icon('clipboard-check', 15)} บันทึกการตรวจสอบ</button>` : ''}${canEdit ? `<button type="button" class="button primary" id="axd-edit">${icon('refresh-cw', 15)} อัปเดต</button>` : ''}</div></section>`;
+  modal.innerHTML = `<section class="asset-modal af axd" role="dialog" aria-modal="true" aria-labelledby="axd-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('package-search', 22)}</div><div class="axd-head-text"><h2 id="axd-title">ข้อมูลครุภัณฑ์: ${escapeHtml(a.name || '—')}</h2><p>เลขครุภัณฑ์: ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" id="axd-close" aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body"><div class="axd-images" id="axd-images">${imagesHtml}</div>${canEdit ? `<div class="axd-image-tools"><button type="button" class="button secondary axd-photo-btn" id="axd-photo">${icon('image-up', 15)} อัปเดตรูปภาพ</button><input type="file" id="axd-photo-input" accept="image/jpeg,image/png,image/webp" multiple hidden /><small>เลือกได้สูงสุด 2 ภาพ · ภาพใหม่จะแทนที่ภาพเดิม</small></div>` : ''}${assetInfoGridHtml(a)}${assetAuditHtml(a)}<div id="axh-box"></div></div><div class="modal-actions af-foot"><button type="button" class="button secondary" id="axd-done">ปิด</button>${canEdit ? `<button type="button" class="button ins-btn" id="ins-open">${icon('clipboard-check', 15)} บันทึกการตรวจสอบ</button>` : ''}${canEdit ? `<button type="button" class="button primary" id="axd-edit">${icon('refresh-cw', 15)} อัปเดต</button>` : ''}</div></section>`;
   document.body.append(modal); renderIcons(); loadAssetThumbnails();
   const close = () => modal.remove();
   const reloadHistory = () => { const pill = modal.querySelector('.axd-status .status-pill'); if (pill) { pill.className = `status-pill ${statusClass(a.status)}`; pill.innerHTML = `<i></i>${escapeHtml(a.status || '—')}`; } try { updateRows(); } catch {} return loadAssetHistory(a, modal.querySelector('#axh-box'), modal); };
@@ -1700,6 +1707,31 @@ async function initializeSession(nextSession) {
 async function loadAssets() { if (!supabase || !session?.user) return; const { data, error } = await supabase.from('it_assets').select('*').order('created_at', { ascending: false }).limit(500); if (!error && data) assets = data; else if (error) toast(`โหลดข้อมูลไม่ได้: ${error.message}`, true); }
 async function signOut() { if (supabase) await supabase.auth.signOut(); session = null; userRole = null; assets = loadDemoAssets(); systemOptions = loadDemoSystemOptions(); applySystemOptions(); view = 'dashboard'; renderLogin(); }
 let toastTimer; function toast(message, error = false) { let el = document.querySelector('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.append(el); } el.className = `toast ${error ? 'toast-error' : ''}`; el.innerHTML = `${icon(error ? 'circle-alert' : 'circle-check', 17)}<span>${escapeHtml(message)}</span>`; renderIcons(); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.remove(), 3000); }
+
+function renderScan() {
+  const id = scanTargetId();
+  const asset = assets.find(x => String(x.id) === String(id) || (x.asset_code && x.asset_code === id));
+  const root = document.querySelector('#app');
+  const goHome = () => { clearScanTarget(); view = 'dashboard'; activeNav = 'หน้าแรกแดชบอร์ด'; renderApp(); };
+  renderScanPage({ root, asset, infoHtml: asset ? assetInfoGridHtml(asset) : '', icon, renderIcons, escapeHtml, normalizeAssetCategory, statusClass, thaiDateTime, canEdit: canManageAssets(),
+    onHome: goHome,
+    onInspect: () => openInspectionPopup(asset, () => renderScan()),
+    onHistory: () => openAssetHistoryFor(asset),
+    onEdit: () => { clearScanTarget(); view = 'assets'; activeNav = 'ทะเบียนครุภัณฑ์'; renderApp(); openAssetModal(asset); },
+    loadImages: box => {
+      const paths = asset ? assetImagePaths(asset) : []; if (!paths.length) return;
+      box.innerHTML = `<div class="sp-track">${paths.map((p, n) => `<div class="sp-slide"><img class="asset-thumb" data-image-path="${escapeHtml(p)}" alt="ภาพครุภัณฑ์ ${n + 1}" /></div>`).join('')}</div>${paths.length > 1 ? `<button type="button" class="sp-nav prev" aria-label="ภาพก่อนหน้า">${icon('chevron-left', 22)}</button><button type="button" class="sp-nav next" aria-label="ภาพถัดไป">${icon('chevron-right', 22)}</button><div class="sp-dots">${paths.map((_, n) => `<i class="${n ? '' : 'on'}"></i>`).join('')}</div><span class="sp-count">1 / ${paths.length}</span>` : ''}`;
+      renderIcons();
+      const track = box.querySelector('.sp-track'), dots = [...box.querySelectorAll('.sp-dots i')], count = box.querySelector('.sp-count');
+      const cur = () => Math.round(track.scrollLeft / track.clientWidth);
+      const go = n => track.scrollTo({ left: Math.max(0, Math.min(paths.length - 1, n)) * track.clientWidth, behavior: 'smooth' });
+      track.addEventListener('scroll', () => { const n = cur(); dots.forEach((d, k) => d.classList.toggle('on', k === n)); if (count) count.textContent = `${n + 1} / ${paths.length}`; }, { passive: true });
+      box.querySelector('.sp-nav.prev')?.addEventListener('click', e => { e.stopPropagation(); go(cur() - 1); });
+      box.querySelector('.sp-nav.next')?.addEventListener('click', e => { e.stopPropagation(); go(cur() + 1); });
+      track.addEventListener('click', e => { const img = e.target.closest('img'); if (!img?.src) return; const all = [...track.querySelectorAll('img')].filter(i => i.src); openPhotoViewer(all.map(i => i.src), all.indexOf(img)); });
+      loadAssetThumbnails();
+    } });
+}
 
 async function boot() { startBackgroundServiceHealthChecks(); if (supabase) { const { data: { session: savedSession } } = await supabase.auth.getSession(); supabase.auth.onAuthStateChange((_event, nextSession) => { setTimeout(() => initializeSession(nextSession), 0); }); if (savedSession) { await initializeSession(savedSession); return; } } renderLogin(); }
 boot();
