@@ -269,7 +269,6 @@
 .sp-side>.sp-upd{margin-top:12px}
 @media(min-width:900px){.sp-side>.sp-actions{margin:10px 0 0}}
 /* move button + popup */
-.sp-act.sp-move{background:#fff7e6;border-color:#f6d9a0;color:#9a5b00}
 .sp-actions{flex-wrap:wrap}
 @media(max-width:899px){.sp-side>.sp-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sp-side>.sp-actions .sp-act{flex:none}}
 .mv-pop{width:min(100%,860px)}
@@ -295,14 +294,7 @@
 .mv-save{background:linear-gradient(135deg,#f2b33d,#e08e0b)!important;box-shadow:0 6px 14px rgba(224,142,11,.3)!important}
 @media(max-width:720px){.mv-flow{grid-template-columns:1fr}.mv-arrow{transform:rotate(90deg)}.mv-extra{grid-template-columns:1fr}}
 .axh-act.is-mov,.axh-dot.is-mov,.axh-ico.is-mov,.axh-pill.is-mov{background:#f1ebff;color:#6b46c1}
-/* ===== move button variants (?mb=a|b|c) ===== */
-.sp-side>.sp-actions.mb-a,.sp-side>.sp-actions.mb-c{display:flex;flex-direction:column;gap:8px}
-.mb-row{display:flex;gap:8px}
-.mb-row .sp-act{flex:1}
-.mb-a>.sp-act.main{flex:none;width:100%}
-/* A: violet solid button in the row under the main action */
-.sp-act.mb-mov{background:linear-gradient(135deg,#8b5cf6,#6b46c1);color:#fff;border:0;box-shadow:0 6px 16px rgba(107,70,193,.3)}
-/* B: four icon tiles */
+/* ===== action tiles (user picked B) ===== */
 .sp-side>.sp-actions.mb-b{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .mb-tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;border-radius:14px;border:1px solid #e3eeef;background:#fff;font-size:13px;font-weight:700;color:#123f47;box-shadow:0 3px 10px rgba(14,111,126,.06)}
 .mb-tile .mb-ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center}
@@ -311,11 +303,3 @@
 .t-his .mb-ic{background:#e6f0fb;color:#1f6fb2}
 .t-edt .mb-ic{background:#f1ebff;color:#6b46c1}
 .mb-tile:active{transform:scale(.97)}
-/* C: wide card showing the current location */
-.mb-card{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;border-radius:14px;border:1px solid #f6d9a0;background:linear-gradient(135deg,#fffaf0,#fff3dc);color:#7a4a00;box-shadow:0 4px 14px rgba(224,142,11,.12)}
-.mb-card .mb-ic{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#f2b33d,#e08e0b);color:#fff;flex-shrink:0}
-.mb-card .mb-txt{flex:1;min-width:0}
-.mb-card b{display:block;font-size:16px;color:#5c3700}
-.mb-card small{display:flex;align-items:center;gap:4px;font-size:13px;color:#8a6a2f;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(max-width:899px){.sp-side>.sp-actions.mb-a,.sp-side>.sp-actions.mb-c{display:flex}.mb-row .sp-act{padding:0 6px;font-size:13px}.mb-row .sp-act.main{flex:1.6}}
-.sp-side>.sp-actions .mb-row .sp-act{flex:1}.sp-side>.sp-actions.mb-c .mb-row .sp-act.main{flex:1.6}
