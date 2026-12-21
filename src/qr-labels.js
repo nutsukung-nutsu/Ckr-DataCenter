@@ -153,7 +153,12 @@ function scanHeader(a, { icon, esc, statusClass }) {
   return `<header class="sp-top sh-c"><div class="sh-in"><img src="/ckr-logo.jpg" alt="" /><div class="sh-txt"><strong>ข้อมูลครุภัณฑ์</strong><small>${icon('house', 11)} ทะเบียนครุภัณฑ์ <b>›</b> ${esc(a.asset_code || '—')}</small></div><span class="status-pill ${statusClass(a.status)}"><i></i>${esc(a.status || '—')}</span>${home}</div></header>`;
 }
 
-export function renderScanPage({ root, asset, infoHtml, icon, renderIcons, escapeHtml, normalizeAssetCategory, statusClass, thaiDateTime, canEdit, onInspect, onHistory, onEdit, onHome, loadImages }) {
+function actionsHtml(a, { icon, canEdit }) {
+  const tile = (id, ic, t, cls) => `<button class="mb-tile ${cls}" id="${id}"><span class="mb-ic">${icon(ic, 22)}</span><span>${t}</span></button>`;
+  return `<nav class="sp-actions mb-b">${canEdit ? tile('sp-inspect', 'clipboard-check', 'ตรวจสอบ', 't-ins') + tile('sp-move', 'truck', 'ย้ายที่ตั้ง', 't-mov') : ''}${tile('sp-history', 'history', 'ประวัติ', 't-his')}${canEdit ? tile('sp-edit', 'pencil', 'แก้ไข', 't-edt') : ''}</nav>`;
+}
+
+export function renderScanPage({ root, asset, infoHtml, icon, renderIcons, escapeHtml, normalizeAssetCategory, statusClass, thaiDateTime, canEdit, onInspect, onMove, onHistory, onEdit, onHome, loadImages }) {
   const esc = escapeHtml;
   if (!asset) {
     root.innerHTML = `<div class="sp"><header class="sp-top"><img src="/ckr-logo.jpg" alt="" /><div><strong>ข้อมูลครุภัณฑ์</strong><small>วพบ.จักรีรัช · CKR DATA CENTER</small></div></header><div class="sp-missing">${icon('search-x', 34)}<strong>ไม่พบครุภัณฑ์ตาม QR Code นี้</strong><span>รายการอาจถูกลบออกจากทะเบียนแล้ว หรือ QR Code ไม่ถูกต้อง</span><button class="button primary" id="sp-home">${icon('house', 16)} ไปหน้าหลัก</button></div></div>`;
@@ -171,16 +176,13 @@ export function renderScanPage({ root, asset, infoHtml, icon, renderIcons, escap
 <div class="sp-side"><section class="sp-card"><h2>ข้อมูลครุภัณฑ์</h2>${infoHtml}
     </section>
     ${updated ? `<p class="sp-upd">${icon('clock-3', 13)} อัปเดตล่าสุด ${esc(updated.date)} ${esc(updated.time)}</p>` : ''}
-    <nav class="sp-actions">
-      ${canEdit ? `<button class="sp-act main" id="sp-inspect">${icon('clipboard-check', 18)}<span>บันทึกการตรวจสอบ</span></button>` : ''}
-      <button class="sp-act" id="sp-history">${icon('history', 18)}<span>ประวัติ</span></button>
-      ${canEdit ? `<button class="sp-act" id="sp-edit">${icon('pencil', 18)}<span>แก้ไข</span></button>` : ''}
-    </nav></div></div>
+    ${actionsHtml(a, { icon, esc, canEdit })}
 
   </div>`;
   renderIcons();
   root.querySelector('#sp-home').onclick = onHome;
   root.querySelector('#sp-inspect')?.addEventListener('click', onInspect);
+  root.querySelector('#sp-move')?.addEventListener('click', onMove);
   root.querySelector('#sp-history')?.addEventListener('click', onHistory);
   root.querySelector('#sp-edit')?.addEventListener('click', onEdit);
   loadImages?.(root.querySelector('#sp-photo'));
