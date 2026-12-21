@@ -220,3 +220,8 @@
 .sp-count{position:absolute;top:10px;right:10px;background:rgba(11,47,51,.7);color:#fff;font-size:12px;padding:2px 9px;border-radius:999px}
 @media(min-width:900px){.sp-slide img{max-height:calc(58dvh / var(--uz, 1))}}
 @media(hover:none){.sp-nav{width:36px;height:36px;opacity:.85}}
+.sp-nav{width:50px;height:50px;background:linear-gradient(135deg,#1595a2,#0e6f7e);color:#fff;border:3px solid #fff;box-shadow:0 6px 18px rgba(11,47,51,.3);transition:transform .15s,box-shadow .15s}
+.sp-nav svg{width:26px;height:26px;stroke-width:2.6}
+.sp-nav:hover{transform:translateY(-50%) scale(1.08);box-shadow:0 8px 22px rgba(11,47,51,.38)}
+.sp-nav.prev{left:14px}.sp-nav.next{right:14px}
+@media(hover:none){.sp-nav{width:42px;height:42px;opacity:.95}.sp-nav svg{width:22px;height:22px}}
