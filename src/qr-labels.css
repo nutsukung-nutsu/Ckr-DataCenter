@@ -254,3 +254,9 @@
 .sh-c .sh-txt small{margin-top:7px}
 @media(min-width:900px){.sp-top.sh-c{padding-top:16px;padding-bottom:16px}.sh-c img{width:52px;height:52px}.sh-c .sh-txt strong{font-size:22px}.sh-c .sh-txt small{font-size:14px;margin-top:8px}.sh-c .status-pill{font-size:14px}}
 .sh-in{display:flex;align-items:center;gap:12px;max-width:1100px;margin:0 auto;position:relative;z-index:1}
+/* desktop: actions right under the photo, not pinned to the far bottom */
+@media(min-width:900px){
+  .sp{padding-bottom:32px}
+  .sp-body>.sp-actions{position:static;transform:none;width:auto;margin:14px 0 0;padding:0;background:none;border:0;backdrop-filter:none}
+  .sp-act{height:52px;font-size:15px}
+}
