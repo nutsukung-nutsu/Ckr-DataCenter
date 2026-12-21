@@ -153,6 +153,24 @@ function scanHeader(a, { icon, esc, statusClass }) {
   return `<header class="sp-top sh-c"><div class="sh-in"><img src="/ckr-logo.jpg" alt="" /><div class="sh-txt"><strong>ข้อมูลครุภัณฑ์</strong><small>${icon('house', 11)} ทะเบียนครุภัณฑ์ <b>›</b> ${esc(a.asset_code || '—')}</small></div><span class="status-pill ${statusClass(a.status)}"><i></i>${esc(a.status || '—')}</span>${home}</div></header>`;
 }
 
+const MOVE_BTN = (() => { const v = new URLSearchParams(location.search).get('mb'); return ['a', 'b', 'c'].includes(v) ? v : 'a'; })();
+function actionsHtml(a, { icon, esc, canEdit }) {
+  const ins = canEdit ? `<button class="sp-act main" id="sp-inspect">${icon('clipboard-check', 18)}<span>บันทึกการตรวจสอบ</span></button>` : '';
+  const his = `<button class="sp-act" id="sp-history">${icon('history', 18)}<span>ประวัติ</span></button>`;
+  const edt = canEdit ? `<button class="sp-act" id="sp-edit">${icon('pencil', 18)}<span>แก้ไข</span></button>` : '';
+  const where = [a.building, a.floor ? `ชั้น ${a.floor}` : '', a.location].filter(Boolean).join(' · ') || 'ยังไม่ระบุที่ตั้ง';
+  if (MOVE_BTN === 'b') {
+    const tile = (id, ic, t, cls = '') => `<button class="mb-tile ${cls}" id="${id}"><span class="mb-ic">${icon(ic, 22)}</span><span>${t}</span></button>`;
+    return `<nav class="sp-actions mb-b">${canEdit ? tile('sp-inspect', 'clipboard-check', 'ตรวจสอบ', 't-ins') + tile('sp-move', 'truck', 'ย้ายที่ตั้ง', 't-mov') : ''}${tile('sp-history', 'history', 'ประวัติ', 't-his')}${canEdit ? tile('sp-edit', 'pencil', 'แก้ไข', 't-edt') : ''}</nav>`;
+  }
+  if (MOVE_BTN === 'c') {
+    const mv = canEdit ? `<button class="mb-card" id="sp-move"><span class="mb-ic">${icon('truck', 22)}</span><span class="mb-txt"><b>ย้ายที่ตั้งครุภัณฑ์</b><small>${icon('map-pin', 12)} ปัจจุบัน: ${esc(where)}</small></span>${icon('chevron-right', 20)}</button>` : '';
+    return `<nav class="sp-actions mb-c">${mv}<div class="mb-row">${ins}${his}${edt}</div></nav>`;
+  }
+  const mv = canEdit ? `<button class="sp-act mb-mov" id="sp-move">${icon('truck', 18)}<span>ย้ายที่ตั้ง</span></button>` : '';
+  return `<nav class="sp-actions mb-a">${ins}<div class="mb-row">${mv}${his}${edt}</div></nav>`;
+}
+
 export function renderScanPage({ root, asset, infoHtml, icon, renderIcons, escapeHtml, normalizeAssetCategory, statusClass, thaiDateTime, canEdit, onInspect, onMove, onHistory, onEdit, onHome, loadImages }) {
   const esc = escapeHtml;
   if (!asset) {
@@ -171,12 +189,7 @@ export function renderScanPage({ root, asset, infoHtml, icon, renderIcons, escap
 <div class="sp-side"><section class="sp-card"><h2>ข้อมูลครุภัณฑ์</h2>${infoHtml}
     </section>
     ${updated ? `<p class="sp-upd">${icon('clock-3', 13)} อัปเดตล่าสุด ${esc(updated.date)} ${esc(updated.time)}</p>` : ''}
-    <nav class="sp-actions">
-      ${canEdit ? `<button class="sp-act main" id="sp-inspect">${icon('clipboard-check', 18)}<span>บันทึกการตรวจสอบ</span></button>` : ''}
-      ${canEdit ? `<button class="sp-act sp-move" id="sp-move">${icon('truck', 18)}<span>ย้ายที่ตั้ง</span></button>` : ''}
-      <button class="sp-act" id="sp-history">${icon('history', 18)}<span>ประวัติ</span></button>
-      ${canEdit ? `<button class="sp-act" id="sp-edit">${icon('pencil', 18)}<span>แก้ไข</span></button>` : ''}
-    </nav></div></div>
+    ${actionsHtml(a, { icon, esc, canEdit })}
 
   </div>`;
   renderIcons();
