@@ -195,3 +195,14 @@
 .sp-v .status-pill{font-size:13px;padding:3px 10px;border-radius:999px}
 @media(max-width:380px){.sp-grid{grid-template-columns:1fr}.sp-grid .sp-kv:nth-last-child(2){border-bottom:1px solid #eef3f3}}
 @media(min-width:900px){.sp-v{font-size:16px}.sp-k{font-size:15px}}
+/* v4: same info table as the asset detail dialog */
+.sp-side .sp-card{padding:16px 18px 10px}
+.sp-card .axd-row em{overflow-wrap:anywhere}
+@media(min-width:900px){.sp-body{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}}
+@media(min-width:900px){
+  .sp-body{display:block;max-width:1100px}
+  .sp-side .sp-card{margin-top:16px;padding:18px 22px 12px}
+  .sp-photo,.sp-photo img{max-height:calc(58dvh / var(--uz, 1))}
+  .sp-actions{width:min(100%,1100px)}
+  .sp-top{padding-left:max(24px,calc((100% - 1100px) / 2));padding-right:max(24px,calc((100% - 1100px) / 2))}
+}

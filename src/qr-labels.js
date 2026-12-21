@@ -149,7 +149,7 @@ export function renderQrLabels({ content, assets, icon, renderIcons, escapeHtml,
 export function scanTargetId() { return new URLSearchParams(location.search).get('asset'); }
 export function clearScanTarget() { const u = new URL(location.href); u.searchParams.delete('asset'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
 
-export function renderScanPage({ root, asset, icon, renderIcons, escapeHtml, normalizeAssetCategory, statusClass, thaiDateTime, canEdit, onInspect, onHistory, onEdit, onHome, loadImages }) {
+export function renderScanPage({ root, asset, infoHtml, icon, renderIcons, escapeHtml, normalizeAssetCategory, statusClass, thaiDateTime, canEdit, onInspect, onHistory, onEdit, onHome, loadImages }) {
   const esc = escapeHtml;
   if (!asset) {
     root.innerHTML = `<div class="sp"><header class="sp-top"><img src="/ckr-logo.jpg" alt="" /><div><strong>ข้อมูลครุภัณฑ์</strong><small>วพบ.จักรีรัช · CKR DATA CENTER</small></div></header><div class="sp-missing">${icon('search-x', 34)}<strong>ไม่พบครุภัณฑ์ตาม QR Code นี้</strong><span>รายการอาจถูกลบออกจากทะเบียนแล้ว หรือ QR Code ไม่ถูกต้อง</span><button class="button primary" id="sp-home">${icon('house', 16)} ไปหน้าหลัก</button></div></div>`;
@@ -157,19 +157,13 @@ export function renderScanPage({ root, asset, icon, renderIcons, escapeHtml, nor
   }
   const a = asset;
   const updated = thaiDateTime(a.updated_at || a.created_at);
-  const kv = (label, valueHtml, cls = '') => `<div class="sp-kv ${cls}"><span class="sp-k">${label}:</span><span class="sp-v">${valueHtml}</span></div>`;
-  const row = (label, value) => kv(label, esc(value || '—'));
   root.innerHTML = `<div class="sp">
     <header class="sp-top"><img src="/ckr-logo.jpg" alt="" /><div><strong>ข้อมูลครุภัณฑ์</strong><small>วพบ.จักรีรัช · CKR DATA CENTER</small></div><button class="sp-x" id="sp-home" aria-label="ไปหน้าหลัก">${icon('house', 18)}</button></header>
     <div class="sp-body"><div class="sp-main"><section class="sp-hero">
       <div class="sp-photo" id="sp-photo"><div class="sp-noimg">${icon('image', 30)}<span>ไม่มีภาพ</span></div></div>
-      <div class="sp-id sp-grid">${kv('เลขครุภัณฑ์', `<b class="sp-codev">${esc(a.asset_code || '—')}</b>`)}${kv('ครุภัณฑ์', esc(normalizeAssetCategory(a.category) || '—'))}${kv('สถานะ', `<span class="status-pill ${statusClass(a.status)}"><i></i>${esc(a.status || '—')}</span>`)}${kv('ชื่อผลิตภัณฑ์', `<b>${esc(a.name || '—')}</b>`)}</div>
-
     </section>
-    </div><div class="sp-side"><section class="sp-card"><h2>ข้อมูลทั่วไป</h2><div class="sp-grid">
-      ${row('สถานที่ตั้ง', a.location)}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee || a.custodian || a.responsible_person)}${row('ประเภทอุปกรณ์', a.asset_type || a.brand)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year)}</div>
+    </div><div class="sp-side"><section class="sp-card"><h2>ข้อมูลครุภัณฑ์</h2>${infoHtml}
     </section>
-    ${a.notes ? `<section class="sp-card"><h2>หมายเหตุ</h2><p class="sp-note">${esc(a.notes)}</p></section>` : ''}
     ${updated ? `<p class="sp-upd">${icon('clock-3', 13)} อัปเดตล่าสุด ${esc(updated.date)} ${esc(updated.time)}</p>` : ''}</div></div>
     <nav class="sp-actions">
       ${canEdit ? `<button class="sp-act main" id="sp-inspect">${icon('clipboard-check', 18)}<span>บันทึกการตรวจสอบ</span></button>` : ''}
