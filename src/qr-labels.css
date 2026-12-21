@@ -163,3 +163,23 @@
 .sp-photo{display:block;position:relative;overflow:hidden;height:240px}
 .sp-photo .sp-noimg{height:100%;align-content:center}
 .sp-photo img{display:block;width:100%;height:100%;object-fit:cover;border-radius:0}
+/* v2: full photo, labels, full-width desktop */
+.sp-photo{height:auto;min-height:220px;max-height:62vh;background:radial-gradient(circle at 50% 40%,#f7fbfb,#e3eff0);display:flex;align-items:center;justify-content:center}
+.sp-photo img{width:100%;height:auto;max-height:62vh;object-fit:contain;cursor:zoom-in}
+.sp-code{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;background:#e6f6f7;color:#0b5560;font-size:15px;padding:5px 12px;border-radius:12px}
+.sp-code b{font-weight:800;letter-spacing:.01em}
+.sp-lbl{font-size:13px;font-weight:600;color:#4d7d82;background:#fff;border:1px solid #cfe5e7;border-radius:6px;padding:1px 7px;margin-right:2px;vertical-align:middle}
+.sp-id h1 .sp-lbl{display:inline-block;margin:0 8px 0 0;position:relative;top:-2px}
+@media(min-width:900px){
+  .sp{max-width:none;padding-bottom:110px}
+  .sp-top{padding:16px max(24px,calc((100% - 1320px) / 2)) 60px}
+  .sp-top img{width:48px;height:48px}
+  .sp-top strong{font-size:20px}
+  .sp-body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(360px,1fr);gap:20px;max-width:1320px;margin:-44px auto 0;padding:0 24px;align-items:start}
+  .sp-hero{margin:0}
+  .sp-photo,.sp-photo img{max-height:calc(70dvh / var(--uz, 1))}
+  .sp-id{padding:18px 22px 22px}
+  .sp-id h1{font-size:26px}
+  .sp-card{margin:0 0 16px}
+  .sp-actions{width:min(100%,1320px)}
+}

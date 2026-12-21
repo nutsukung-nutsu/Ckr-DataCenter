@@ -160,16 +160,16 @@ export function renderScanPage({ root, asset, icon, renderIcons, escapeHtml, nor
   const row = (ic, label, value) => `<div class="sp-row"><span class="sp-ic">${icon(ic, 16)}</span><div><small>${label}</small><b>${esc(value || '—')}</b></div></div>`;
   root.innerHTML = `<div class="sp">
     <header class="sp-top"><img src="/ckr-logo.jpg" alt="" /><div><strong>ข้อมูลครุภัณฑ์</strong><small>วพบ.จักรีรัช · CKR DATA CENTER</small></div><button class="sp-x" id="sp-home" aria-label="ไปหน้าหลัก">${icon('house', 18)}</button></header>
-    <section class="sp-hero">
+    <div class="sp-body"><div class="sp-main"><section class="sp-hero">
       <div class="sp-photo" id="sp-photo"><div class="sp-noimg">${icon('image', 30)}<span>ไม่มีภาพ</span></div></div>
-      <div class="sp-id"><span class="sp-code">${icon('qr-code', 14)} ${esc(a.asset_code || 'ไม่มีเลขครุภัณฑ์')}</span><h1>${esc(a.name || '—')}</h1>
+      <div class="sp-id"><div class="sp-code">${icon('qr-code', 15)}<span class="sp-lbl">เลขครุภัณฑ์</span><b>${esc(a.asset_code || 'ไม่มีเลขครุภัณฑ์')}</b></div><h1><span class="sp-lbl">ชื่อผลิตภัณฑ์</span>${esc(a.name || '—')}</h1>
       <div class="sp-tags"><span class="status-pill ${statusClass(a.status)}"><i></i>${esc(a.status || '—')}</span>${a.category ? `<span class="sp-tag">ครุภัณฑ์${esc(normalizeAssetCategory(a.category))}</span>` : ''}</div></div>
     </section>
-    <section class="sp-card"><h2>ข้อมูลทั่วไป</h2>
+    </div><div class="sp-side"><section class="sp-card"><h2>ข้อมูลทั่วไป</h2>
       ${row('map-pin', 'สถานที่ตั้ง', a.location)}${row('building-2', 'หน่วยงาน', a.department)}${row('user-round', 'ผู้รับผิดชอบ', a.assignee || a.custodian || a.responsible_person)}${row('cpu', 'ประเภทอุปกรณ์', a.asset_type || a.brand)}${row('hash', 'หมายเลขเครื่อง (S/N)', a.serial_number)}${row('calendar', 'ปีงบประมาณ', a.fiscal_year)}
     </section>
     ${a.notes ? `<section class="sp-card"><h2>หมายเหตุ</h2><p class="sp-note">${esc(a.notes)}</p></section>` : ''}
-    ${updated ? `<p class="sp-upd">${icon('clock-3', 13)} อัปเดตล่าสุด ${esc(updated.date)} ${esc(updated.time)}</p>` : ''}
+    ${updated ? `<p class="sp-upd">${icon('clock-3', 13)} อัปเดตล่าสุด ${esc(updated.date)} ${esc(updated.time)}</p>` : ''}</div></div>
     <nav class="sp-actions">
       ${canEdit ? `<button class="sp-act main" id="sp-inspect">${icon('clipboard-check', 18)}<span>บันทึกการตรวจสอบ</span></button>` : ''}
       <button class="sp-act" id="sp-history">${icon('history', 18)}<span>ประวัติ</span></button>

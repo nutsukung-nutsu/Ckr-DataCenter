@@ -1714,7 +1714,7 @@ function renderScan() {
     onInspect: () => openInspectionPopup(asset, () => renderScan()),
     onHistory: () => openAssetHistoryFor(asset),
     onEdit: () => { clearScanTarget(); view = 'assets'; activeNav = 'ทะเบียนครุภัณฑ์'; renderApp(); openAssetModal(asset); },
-    loadImages: box => { const p = asset && primaryAssetImage(asset); if (!p) return; box.innerHTML = `<img class="asset-thumb" data-image-path="${escapeHtml(p)}" alt="ภาพครุภัณฑ์" />`; loadAssetThumbnails(); } });
+    loadImages: box => { const p = asset && primaryAssetImage(asset); if (!p) return; box.innerHTML = `<img class="asset-thumb" data-image-path="${escapeHtml(p)}" alt="ภาพครุภัณฑ์" />`; box.onclick = () => { const i = box.querySelector('img'); if (i?.src) openPhotoViewer([i.src], 0); }; loadAssetThumbnails(); } });
 }
 
 async function boot() { startBackgroundServiceHealthChecks(); if (supabase) { const { data: { session: savedSession } } = await supabase.auth.getSession(); supabase.auth.onAuthStateChange((_event, nextSession) => { setTimeout(() => initializeSession(nextSession), 0); }); if (savedSession) { await initializeSession(savedSession); return; } } renderLogin(); }
