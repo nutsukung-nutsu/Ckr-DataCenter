@@ -265,3 +265,13 @@
 .sp-top.sh-c+.sp-body .sp-hero,.sp-top.sh-c+.sp-body{margin-top:16px}
 @media(max-width:520px){.sh-c .status-pill{display:none}.sh-a .sh-txt strong{font-size:20px}.sh-hero h1{font-size:21px}}
 @media(min-width:900px){.sp-top.sh-a,.sp-top.sh-b,.sp-top.sh-c{padding-left:24px;padding-right:24px}.sp-top.sh-a{padding-bottom:64px}.sp-top.sh-b{padding-bottom:68px}}
+/* C v2: system header colours + roomier two lines */
+.sp-top.sh-c{background:linear-gradient(100deg,var(--teal-800,#0e6f7e) 0%,var(--teal-600,#1595a2) 45%,var(--teal-400,#25b9c0) 100%);color:#fff;border-bottom:0;border-image:none;box-shadow:0 6px 22px rgba(11,93,107,.22);padding-top:14px;padding-bottom:14px}
+.sh-c img{box-shadow:0 0 0 3px rgba(255,255,255,.35);background:#fff}
+.sh-c .sh-txt strong{color:#fff;line-height:1.25}
+.sh-c .sh-txt small{color:#d6f3f4;margin-top:6px}
+.sh-c .sh-txt small b{color:#ffe3a3}
+.sh-c .status-pill{box-shadow:0 0 0 2px rgba(255,255,255,.55)}
+.sh-c .sp-x{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.4)}
+.sh-c .sh-txt small{margin-top:7px}
+@media(min-width:900px){.sp-top.sh-c{padding-top:16px;padding-bottom:16px}.sh-c img{width:52px;height:52px}.sh-c .sh-txt strong{font-size:22px}.sh-c .sh-txt small{font-size:14px;margin-top:8px}.sh-c .status-pill{font-size:14px}}
