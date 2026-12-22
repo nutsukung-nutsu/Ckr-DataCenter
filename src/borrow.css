@@ -275,3 +275,10 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-scope button{min-height:36px;padding:0 18px;border:0;border-radius:9px;background:none;color:#36585f;font:700 14px 'Sarabun',sans-serif;cursor:pointer}
 .bw-scope button.active{background:var(--teal-700);color:#fff}
 @media(max-width:600px){.bw-scope{display:flex}.bw-scope button{flex:1;padding:0 8px}}
+/* สวิตช์ขอบเขตและตัวกรองสถานะอยู่แถวเดียวกัน */
+.bw-filterbar{display:flex;align-items:center;gap:12px;margin-bottom:14px;min-width:0}
+.bw-filterbar .bw-scope{flex:none;margin:0;padding:3px}
+.bw-filterbar .bw-scope button{min-height:30px;padding:0 12px;font-size:13px;white-space:nowrap}
+.bw-filterbar .bw-chips{flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin:0;padding:2px 0 2px 12px;border-left:1px solid #d9e8ea;scrollbar-width:thin}
+.bw-filterbar .bw-chips button{flex:none;min-height:34px;padding:0 11px;font-size:13px;white-space:nowrap}
+@media(max-width:700px){.bw-filterbar{flex-direction:column;align-items:stretch;gap:8px}.bw-filterbar .bw-scope{display:flex}.bw-filterbar .bw-chips{flex:none;padding-left:0;border-left:0}}
