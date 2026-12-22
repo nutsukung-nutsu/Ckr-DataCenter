@@ -160,3 +160,6 @@ export const actions = {
   async extend(loan, due, reason, by) { if (remote.client) return act(loan, 'extend', { due, reason }); extendLoan(loan, due, reason, by); save(); },
   async returnItems(loan, rows, note, by) { if (remote.client) return act(loan, 'return', { rows, note }); returnItems(loan, rows, note, by); save(); return loan.state; },
 };
+
+// ครุภัณฑ์ที่ส่งมอบแล้วและยังไม่คืน (ใช้แสดงสถานะ โดยไม่แก้สถานะที่บันทึกในทะเบียน)
+export const lentAssets = () => new Set(db.loans.filter(l => l.state === 'out').flatMap(l => l.lines.filter(x => left(x)).map(x => itemOf(x.item)?.asset)).filter(Boolean));
