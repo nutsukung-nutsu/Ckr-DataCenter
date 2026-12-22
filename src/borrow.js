@@ -136,15 +136,36 @@ export function renderBorrow(ctx) {
   const empty = text => `<div class="bw-empty">${icon('inbox', 26)}<span>${text}</span></div>`;
 
   // ---------- ใบยืม ----------
+  // ไทม์ไลน์ขั้นตอนของใบยืม: ส่งคำขอ → อนุมัติ → รับของ → คืนของ
+  function steps(loan) {
+    const last = type => loan.events.filter(e => e.type === type).at(-1);
+    const approved = last('approve'); const out = last('out') || (approved && !['booked', 'request'].includes(loan.state) ? approved : null);
+    const back = last('return'); const stop = loan.state === 'cancelled' ? last('cancel') : null;
+    const day = e => e ? S.thStamp(e.at).split(' · ')[0] : '';
+    const list = [
+      { title: 'ส่งคำขอยืม', who: loan.borrower, when: day(last('book')), done: true },
+      { title: 'อนุมัติ', who: approved?.by || loan.owner || 'หน่วยงานเจ้าของ', when: day(approved), done: !!approved },
+      { title: 'รับของ', who: out?.by || '', when: out ? day(out) : `นัด ${S.thDate(loan.start)}`, done: !!out && loan.state !== 'booked' },
+      { title: 'คืนของ', who: back?.by || '', when: loan.state === 'returned' ? day(back) : `กำหนด ${S.thDate(loan.due)}`, done: loan.state === 'returned' },
+    ];
+    let now = list.findIndex(x => !x.done);
+    if (stop) {
+      now = approved ? 2 : 1;
+      list[now] = { title: loan.rejected ? 'ไม่อนุมัติ' : 'ยกเลิก', who: stop.by, when: day(stop), stop: true };
+      list.slice(now + 1).forEach(x => { x.who = ''; x.when = ''; });
+    }
+    return `<ol class="bw-steps">${list.map((x, i) => `<li class="${x.stop ? 'stop' : x.done ? 'done' : i === now ? 'now' : ''}"><i>${i + 1}</i><strong>${x.title}</strong><span>${h(x.who)}</span><small>${x.when}</small></li>`).join('')}</ol>`;
+  }
+
   function drawLoans() {
     const tests = { active: S.isActive, mine: isMine, request: l => l.state === 'request', out: l => l.state === 'out', booked: l => l.state === 'booked', soon: l => S.status(l).key === 'soon', overdue: l => S.status(l).key === 'overdue', all: () => true };
     const base = db.loans.filter(l => l.lines.some(x => matchItem(S.itemOf(x.item))) && hit(`${l.no} ${l.borrower} ${l.borrower_dept} ${l.purpose} ${l.lines.map(x => `${x.name} ${x.code}`).join(' ')}`));
     const rows = base.filter(tests[state.loans]).sort((a, b) => S.isActive(b) - S.isActive(a) || a.due.localeCompare(b.due));
     body.innerHTML = `<div class="bw-chips">${[['active', 'ที่ยังไม่จบ'], ['mine', 'ของฉัน'], ['request', 'รออนุมัติ'], ['booked', 'จองไว้'], ['out', 'กำลังยืม'], ['soon', 'ใกล้ครบกำหนด'], ['overdue', 'เกินกำหนด'], ['all', 'ทั้งหมด']].map(([k, t]) => `<button data-f="${k}" class="${k === state.loans ? 'active' : ''}">${t} <small>${base.filter(tests[k]).length}</small></button>`).join('')}</div>
-      ${rows.length ? `<div class="bw-loans">${rows.map(l => { const total = S.span(l.start, l.due); const gone = Math.min(total, Math.max(0, S.span(l.start, S.today()))); const s = S.status(l);
-        return `<article class="bw-loan"><div class="bw-loan-top"><small>${l.no}</small>${pill(l)}</div><h4>${h(l.borrower)}</h4><p>${h([l.borrower_dept, l.purpose].filter(Boolean).join(' · '))}</p>
+      ${rows.length ? `<div class="bw-loans">${rows.map(l => { const total = S.span(l.start, l.due); const gone = Math.min(total, Math.max(0, S.span(l.start, S.today()))); 
+        return `<article class="bw-loan bw-loan-wide"><div class="bw-loan-top"><small>${l.no}</small>${pill(l)}</div><h4>${h(l.borrower)}</h4><p>${h([l.borrower_dept, l.purpose].filter(Boolean).join(' · '))}</p>
           <ul>${l.lines.slice(0, 3).map(x => `<li><span>${h(x.name)}</span><b>${x.returns.length && S.left(x) ? `ค้าง ${S.left(x)} / ` : ''}${x.qty} ${h(x.unit)}</b></li>`).join('')}${l.lines.length > 3 ? `<li class="more">และอีก ${l.lines.length - 3} รายการ</li>` : ''}</ul>
-          <div class="bw-prog s-${s.key}"><i style="width:${l.state === 'returned' ? 100 : l.state === 'out' ? gone / total * 100 : 0}%"></i></div><div class="bw-loan-dates"><span>${S.thDate(l.start)}</span><b>${total} วัน</b><span>${S.thDate(l.due)}</span></div>
+          ${steps(l)}<div class="bw-loan-dates"><span>${S.thDate(l.start)}</span><b>${total} วัน</b><span>${S.thDate(l.due)}</span></div>
           <div class="bw-loan-act"><button class="button secondary" data-loan="${l.id}">ดูรายละเอียด</button>${l.state === 'request' && canLoan(l) ? `<button class="button primary" data-ok="${l.id}">${icon('check', 16)} อนุมัติ</button>` : ''}${l.state === 'out' && canLoan(l) ? `<button class="button primary" data-return="${l.id}">${icon('undo-2', 16)} รับคืน</button>` : ''}</div></article>`; }).join('')}</div>` : empty('ไม่มีใบยืมในกลุ่มนี้')}`;
     body.querySelectorAll('[data-ok]').forEach(b => b.addEventListener('click', () => doApprove(S.loanOf(b.dataset.ok))));
     body.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { state.loans = b.dataset.f; draw(); }));
@@ -290,7 +311,7 @@ export function renderBorrow(ctx) {
     const cancel = isMine(loan) && ['request', 'booked'].includes(loan.state) ? '<button type="button" class="button secondary bw-red" data-a="cancel">ยกเลิกคำขอ</button>' : '';
     const foot = !edit ? cancel : loan.state === 'request' ? `${cancel || '<button type="button" class="button secondary bw-red" data-a="reject">ไม่อนุมัติ</button>'}<button type="button" class="button primary" data-a="approve">อนุมัติ</button>` : loan.state === 'booked' ? `${cancel || '<button type="button" class="button secondary bw-red" data-a="cancel">ยกเลิกการจอง</button>'}<button type="button" class="button primary" data-a="hand">ส่งมอบของ</button>` : loan.state === 'out' ? `<button type="button" class="button secondary" data-a="extend">ขยายวันคืน</button><button type="button" class="button primary" data-a="return">รับคืน</button>` : '';
     const d = dialog({ title: `ใบยืม ${loan.no}`, sub: [loan.borrower, loan.borrower_dept].filter(Boolean).join(' · '), ic: 'clipboard-list', foot, html:
-      `<section class="af-section"><div class="bw-sum"><div>${pill(loan)}<p>${h([loan.purpose, loan.phone && `โทร. ${loan.phone}`].filter(Boolean).join(' · ') || `ของ${loan.owner || 'หน่วยงานเจ้าของ'}`)}</p></div><strong>${total}<small> วัน</small></strong></div><div class="bw-prog big s-${st.key}"><i style="width:${loan.state === 'returned' ? 100 : loan.state === 'out' ? gone / total * 100 : 0}%"></i></div><div class="bw-loan-dates"><span>ยืม ${S.thDate(loan.start)}</span><span>กำหนดคืน ${S.thDate(loan.due)}</span></div></section>
+      `<section class="af-section"><div class="bw-sum"><div>${pill(loan)}<p>${h([loan.purpose, loan.phone && `โทร. ${loan.phone}`].filter(Boolean).join(' · ') || `ของ${loan.owner || 'หน่วยงานเจ้าของ'}`)}</p></div><strong>${total}<small> วัน</small></strong></div>${steps(loan)}<div class="bw-loan-dates"><span>ยืม ${S.thDate(loan.start)}</span><span>กำหนดคืน ${S.thDate(loan.due)}</span></div></section>
        <section class="af-section"><h3 class="bw-h3">รายการที่ยืม ${loan.lines.length} รายการ</h3><ul class="bw-lines">${loan.lines.map(x => `<li><span><strong>${h(x.name)}</strong><small>${h(x.code)}</small></span><span>${x.qty} ${h(x.unit)}</span><span class="bw-pill ${S.left(x) ? 's-out' : condition(x) === 'ปกติ' ? 's-returned' : 's-overdue'}">${S.left(x) ? (x.returns.length ? `ค้าง ${S.left(x)}` : loan.state === 'out' ? 'ยังไม่คืน' : loan.state === 'request' ? 'รออนุมัติ' : 'รอส่งมอบ') : `คืนแล้ว · ${condition(x)}`}</span></li>`).join('')}</ul></section>
        <section class="af-section"><h3 class="bw-h3">ลำดับเหตุการณ์</h3><ol class="bw-events">${[...loan.events].reverse().map(e => `<li class="e-${e.type}"><i>${icon(EVENT_ICONS[e.type], 15)}</i><div><strong>${h(e.text)}</strong><small>${S.thStamp(e.at)} · ${h(e.by)}</small></div></li>`).join('')}</ol></section>` });
     d.$$('[data-a]').forEach(b => b.addEventListener('click', () => {
