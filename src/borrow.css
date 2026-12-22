@@ -300,3 +300,15 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 /* การ์ดเลือกหน่วยงานเรียงชิดซ้าย */
 .bw-choose{text-align:left}.bw-choose-grid{justify-content:flex-start}
 @media(max-width:700px){.bw-choose .bw-dep{width:100%}}
+/* เลือกได้หลายหน่วยงานพร้อมกัน */
+.bw-dep{position:relative}.bw-dep[aria-pressed="true"]{border-color:var(--teal-600);box-shadow:0 0 0 2px var(--teal-600)}
+.bw-dep-count i{background:#fff;border:2px solid #cfe0e2;color:transparent}.bw-dep[aria-pressed="true"] .bw-dep-count i{background:var(--teal-600);border-color:var(--teal-600);color:#fff}
+.bw-choose-bar{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:18px;color:#36585f;font-size:14px;font-weight:700}
+.bw-choose-bar .button:disabled{opacity:.45;cursor:not-allowed}
+.bw-back-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.bw-back-bar strong{padding:4px 12px;border-radius:999px;background:#e8f4f4;font-size:14px}
+.bw-dgroup{display:flex;align-items:center;gap:8px;margin:18px 0 10px;color:#123f47;font-size:17px}.bw-dgroup small{color:#5d7b82;font-size:13px;font-weight:400}
+.bw-opt-head{position:sticky;top:0;z-index:1;padding:7px 12px;background:#eef7f7;color:#0b6c66;font-size:13px;font-weight:700}
+.bw-cart-dep{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%}.bw-cart-dep small{width:100%;color:#5d7b82}
+.bw-split{display:flex;align-items:center;gap:6px;width:100%;margin:6px 0 0;color:#b45309;font-size:13px}
+.bw-filters label[hidden]{display:none}
+.bw-back-bar{padding-left:0;padding-right:0}
