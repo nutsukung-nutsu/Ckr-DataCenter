@@ -11,7 +11,7 @@ export const CONDITIONS = ['ปกติ', 'ชำรุด', 'สูญหา�
 const KEY = 'bcn-ckr-borrow-preview';
 const blank = () => ({ items: [], hidden: [], loans: [], seq: 0 });
 export const db = (() => { try { return { ...blank(), ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return blank(); } })();
-export const remote = { client: null, loadedAt: 0, missing: false };
+export const remote = { client: null, loadedAt: 0, missing: false, changed: null };
 export const save = () => { if (!remote.client) localStorage.setItem(KEY, JSON.stringify(db)); };
 export const reset = () => { Object.assign(db, blank()); save(); };
 // ชื่อ เลข และหน่วยงานของครุภัณฑ์ยึดตามทะเบียนเสมอ
@@ -118,6 +118,7 @@ const call = async (name, args) => {
   const { data, error } = await remote.client.rpc(name, args);
   await load(remote.client); // โหลดใหม่ทั้งตอนสำเร็จและตอนถูกปฏิเสธ เพราะสถานะอาจเปลี่ยนจากเครื่องอื่น
   if (error) throw new Error(error.message);
+  await remote.changed?.(); // สถานะครุภัณฑ์ในทะเบียนอาจเปลี่ยนตาม
   return data;
 };
 const act = (loan, action, data = {}) => call('borrow_act', { p_loan: loan.id, p_action: action, p_data: data });

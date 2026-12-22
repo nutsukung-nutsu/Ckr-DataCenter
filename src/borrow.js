@@ -12,6 +12,7 @@ const clampLoan = days => Math.min(366, Math.max(1, days));
 const fail = (ctx, error) => ctx.toast(error.message, true);
 export function renderBorrow(ctx) {
   prettySelects(ctx.content);
+  S.remote.changed = async () => { ctx.assets = await ctx.reloadAssets(); };
   if (ctx.supabase && !S.remote.loadedAt) {
     ctx.content.innerHTML = '<div id="bw-loading" class="bw-plain">กำลังโหลดข้อมูลยืม-คืน…</div>';
     const mark = ctx.content.firstElementChild;
