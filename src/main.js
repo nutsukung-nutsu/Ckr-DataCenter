@@ -170,11 +170,10 @@ function canManageSettings() { return can('manageSettings', userRole, Boolean(su
 function isDepartmentScoped() { return Boolean(supabase) && userRole === 'dept_staff'; }
 function editableDepartments() { return isDepartmentScoped() ? systemOptions.filter(o => o.option_type === 'departments' && userDepartmentIds.includes(String(o.id))).map(o => o.value) : catalogs.departments; }
 function canEditDepartment(name) { return !isDepartmentScoped() || editableDepartments().includes(String(name || '').trim()); }
-// The signed-in user's own department: from the account, else from the assignee list when the name matches.
-function borrowerDepartment() {
-  const name = headerDisplayName().replace(/\s+/g, ' ');
-  const id = isDepartmentScoped() ? userDepartmentIds[0] : systemOptions.find(o => o.option_type === 'assignees' && String(o.value).trim().replace(/\s+/g, ' ') === name)?.department_id;
-  return systemOptions.find(o => o.option_type === 'departments' && String(o.id) === String(id || ''))?.value || '';
+// Departments of the signed-in account (user_roles.department_ids, set on the users page).
+function accountDepartments() {
+  if (!supabase) { const sample = dashboardDepts().find(d => d !== 'ไม่ระบุหน่วยงาน'); return sample ? [sample] : []; }
+  return systemOptions.filter(o => o.option_type === 'departments' && userDepartmentIds.includes(String(o.id))).map(o => o.value);
 }
 function canEditAsset(asset) { return canManageAssets() && canEditDepartment(asset?.department); }
 const DEPARTMENT_DENIED = 'เลือกได้เฉพาะหน่วยงานที่บัญชีนี้รับผิดชอบ';
@@ -734,10 +733,10 @@ function renderContent() {
   const content = document.querySelector('#content');
   const moduleDescriptions = { 'qr-labels': 'สร้าง QR Code และจัดรูปแบบสติ๊กเกอร์สำหรับครุภัณฑ์', 'borrow-return': 'ติดตามรายการยืม คืน ผู้ยืม และกำหนดคืนครุภัณฑ์', 'annual-inventory': 'บันทึกและตรวจสอบผลตรวจนับครุภัณฑ์ประจำปี', reports: 'รวมรายงานครุภัณฑ์และเอกสารที่ใช้ดำเนินงาน' };
   if (view === 'profile') { renderProfile({ content, supabase, session, userRole, icon, renderIcons, toast, escapeHtml, onNameChange: updateHeaderName }); return; }
-  if (view === 'users') { if (!canManageUsers()) { view = 'dashboard'; activeNav = 'หน้าแรกแดชบอร์ด'; renderApp(); return; } renderUserAccess({ content, departments: systemOptions.filter(o => o.option_type === 'departments' && o.is_active !== false), supabase, session, supabaseUrl, icon, renderIcons, toast, escapeHtml }); return; }
+  if (view === 'users') { if (!canManageUsers()) { view = 'dashboard'; activeNav = 'หน้าแรกแดชบอร์ด'; renderApp(); return; } renderUserAccess({ content, onOwnDepartments: ids => { userDepartmentIds = ids.map(String); }, departments: systemOptions.filter(o => o.option_type === 'departments' && o.is_active !== false), supabase, session, supabaseUrl, icon, renderIcons, toast, escapeHtml }); return; }
   if (view === 'settings') { renderSettings(content); return; }
   if (view === 'reports' || view === 'annual-inventory') { renderInspectionReport({ content, supabase, assets, results: INSPECT_RESULTS, icon, renderIcons, escapeHtml, toast, openHistory: openAssetHistoryFor, mode: view === 'annual-inventory' ? 'year' : undefined }); return; }
-  if (view === 'borrow-return') { renderBorrow({ content, assets, departments: dashboardDepts().filter(d => d !== 'ไม่ระบุหน่วยงาน'), units: catalogs.material_units || [], canManage: canManageAssets(), canEditDepartment, userName: headerDisplayName(), userId: String(session?.user?.id || session?.user?.email || 'demo'), hasFullName: Boolean((supabase ? userFullName : localStorage.getItem('bcn-ckr-demo-full-name') || '').trim()), userDepartment: borrowerDepartment(), getThumb: assetThumbUrl, icon, renderIcons, escapeHtml, toast }); return; }
+  if (view === 'borrow-return') { renderBorrow({ content, assets, departments: dashboardDepts().filter(d => d !== 'ไม่ระบุหน่วยงาน'), units: catalogs.material_units || [], canManage: canManageAssets(), canEditDepartment, userName: headerDisplayName(), userId: String(session?.user?.id || session?.user?.email || 'demo'), hasFullName: Boolean((supabase ? userFullName : localStorage.getItem('bcn-ckr-demo-full-name') || '').trim()), userDepartments: accountDepartments(), getThumb: assetThumbUrl, icon, renderIcons, escapeHtml, toast }); return; }
   if (view === 'qr-labels') { renderQrLabels({ content, assets, icon, renderIcons, escapeHtml, normalizeAssetCategory }); return; }
   if (view === 'materials') { renderMaterialsPage({ content, supabase, session, userRole, catalogs, icon, renderIcons, toast, escapeHtml }); return; }
   if (view !== 'dashboard' && view !== 'assets') { content.innerHTML = `<div class="page-heading"><div><span class="section-kicker">WORKSPACE</span><h1>${escapeHtml(activeNav)}</h1><p>${moduleDescriptions[view] || `ส่วนนี้เตรียมไว้สำหรับการจัดการ${escapeHtml(activeNav)}ในขั้นถัดไป`}</p></div></div><div class="empty-module">${icon('layers-3', 28)}<strong>กำลังเตรียมพื้นที่ทำงาน</strong><span>กำลังจัดเตรียมเครื่องมือและการเชื่อมต่อข้อมูลสำหรับเมนูนี้</span><button class="button secondary" id="go-assets">ไปที่ทะเบียนครุภัณฑ์ ${icon('arrow-right', 15)}</button></div>`; document.querySelector('#go-assets').addEventListener('click', () => { view = 'assets'; activeNav = 'ทะเบียนครุภัณฑ์'; renderApp(); }); renderIcons(); return; }

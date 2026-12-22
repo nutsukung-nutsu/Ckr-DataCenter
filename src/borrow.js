@@ -223,7 +223,7 @@ export function renderBorrow(ctx) {
       `<section class="af-section bw-simple"><div class="bw-when"><label class="field"><span class="field-label">วันที่ยืม <b>*</b></span><input type="date" id="bf-start"></label><label class="field"><span class="field-label">วันที่คืน <b>*</b></span><input type="date" id="bf-due"></label><label class="field"><span class="field-label">จำนวนวัน</span><input type="number" id="bf-days" min="1" max="366"></label></div><p class="bw-range" id="bf-range"></p>
         <div class="bw-pickers"><label class="field"><span class="field-label">หน่วยงานเจ้าของ</span><select id="bf-owner"><option value="">ทุกหน่วยงาน</option>${owners.map(o => `<option ${o === owner ? 'selected' : ''}>${h(o)}</option>`).join('')}</select></label><label class="field"><span class="field-label">ค้นหาของที่ยืม</span><input id="bf-q" type="text" placeholder="ชื่อหรือเลขครุภัณฑ์"></label></div>
         <div id="bf-items"></div><div id="bf-cart"></div>
-        <div class="bw-pickers"><div class="field"><span class="field-label">ผู้ยืม</span><div class="bw-me">${icon('user-round', 17)} <b>${h(ctx.userName)}</b></div>${ctx.hasFullName ? '' : '<small>ใส่ชื่อ-นามสกุลจริงได้ที่ “ข้อมูลของฉัน” มุมขวาบน</small>'}</div><label class="field"><span class="field-label">หน่วยงานผู้ยืม <b>*</b></span><select id="bf-dept"><option value="">เลือกหน่วยงาน</option>${ctx.departments.map(x => `<option ${x === ctx.userDepartment ? 'selected' : ''}>${h(x)}</option>`).join('')}</select></label></div></section>` });
+        <div class="bw-pickers"><div class="field"><span class="field-label">ผู้ยืม</span><div class="bw-me">${icon('user-round', 17)} <b>${h(ctx.userName)}</b></div>${ctx.hasFullName ? '' : '<small>ใส่ชื่อ-นามสกุลจริงได้ที่ “ข้อมูลของฉัน” มุมขวาบน</small>'}</div>${ctx.userDepartments.length > 1 ? `<label class="field"><span class="field-label">หน่วยงานผู้ยืม <b>*</b></span><select id="bf-dept">${ctx.userDepartments.map(x => `<option>${h(x)}</option>`).join('')}</select></label>` : `<div class="field"><span class="field-label">หน่วยงานผู้ยืม</span><div class="bw-me ${ctx.userDepartments.length ? '' : 'missing'}">${icon('building-2', 17)} <b>${h(ctx.userDepartments[0] || 'บัญชีนี้ยังไม่ได้กำหนดหน่วยงาน')}</b></div>${ctx.userDepartments.length ? '' : '<small>ให้ผู้ดูแลระบบกำหนดที่เมนู “จัดการผู้ใช้งาน”</small>'}</div>`}</div></section>` });
     const paintDates = () => { d.$('#bf-start').value = start; d.$('#bf-due').value = due; d.$('#bf-days').value = S.span(start, due); d.$('#bf-range').textContent = `${S.thDate(start)} ถึง ${S.thDate(due)}`; paintItems(); };
     function paintItems() {
       const chosen = db.items.filter(i => cart.has(i.id)); const box = d.$('#bf-items'); const top = box.querySelector('.bw-pick')?.scrollTop || 0;
@@ -248,10 +248,10 @@ export function renderBorrow(ctx) {
     d.$('#bf-owner').addEventListener('change', e => { owner = e.target.value; paintItems(); });
     d.$('#bf-q').addEventListener('input', e => { q = e.target.value.trim().toLocaleLowerCase(); paintItems(); });
     d.onSubmit(() => {
-      const dept = d.$('#bf-dept').value;
+      const dept = d.$('#bf-dept')?.value || ctx.userDepartments[0];
       if (!cart.size) throw new Error('เลือกของที่ยืมอย่างน้อย 1 รายการ');
       if (start < S.today()) throw new Error('วันที่ยืมต้องไม่ก่อนวันนี้');
-      if (!dept) { d.$('#bf-dept').focus(); throw new Error('เลือกหน่วยงานผู้ยืม'); }
+      if (!dept) throw new Error('บัญชีนี้ยังไม่ได้กำหนดหน่วยงาน ให้ผู้ดูแลระบบกำหนดก่อนจึงจะยืมได้');
       const made = S.requestLoans({ borrower: ctx.userName, borrower_id: ctx.userId, borrower_dept: dept, phone: '', purpose: '', start, due, lines: [...cart].map(([id, qty]) => ({ item: id, qty })) }, ctx.userName);
       d.close(); draw(); toast(made.length > 1 ? `ส่งคำขอยืมแล้ว ${made.length} ใบ แยกตามหน่วยงานเจ้าของ` : `ส่งคำขอยืม ${made[0].no} แล้ว`);
     });
