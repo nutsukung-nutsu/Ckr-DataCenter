@@ -423,6 +423,8 @@ export function renderBorrow(ctx) {
     paintDates();
   }
 
+  // ชื่อท้ายเหตุการณ์คือใครในขั้นนั้น
+  const actorRole = e => e.type === 'cancel' ? (e.text.startsWith('ไม่อนุมัติ') ? 'ผู้ไม่อนุมัติ' : 'ผู้ยกเลิก') : ({ book: 'ผู้ยืม', approve: 'ผู้อนุมัติ', out: 'ผู้ส่งมอบ', return: 'ผู้รับคืน', extend: 'ผู้อนุมัติขยายกำหนดคืน', ask: 'ผู้ขอขยาย', decline: 'ผู้ไม่อนุมัติขยาย', notice: 'ผู้แจ้งคืน' })[e.type] || 'ผู้บันทึก';
   function openLoan(loan) {
     const st = S.status(loan); const total = S.span(loan.start, S.dueOf(loan)); const gone = Math.min(total, Math.max(0, S.span(loan.start, S.today()))); const edit = canLoan(loan);
     const cancel = isMine(loan) && ['request', 'booked'].includes(loan.state) ? '<button type="button" class="button secondary bw-red" data-a="cancel">ยกเลิกคำขอ</button>' : '';
@@ -432,7 +434,7 @@ export function renderBorrow(ctx) {
     const d = dialog({ title: `ใบยืม ${loan.no}`, sub: [loan.borrower, loan.borrower_dept].filter(Boolean).join(' · '), ic: 'clipboard-list', foot: actions, html:
       `<section class="af-section"><div class="bw-sum"><div>${pill(loan)}<p>${h([loan.purpose, loan.phone && `โทร. ${loan.phone}`].filter(Boolean).join(' · ') || `ของ${loan.owner || 'หน่วยงานเจ้าของ'}`)}</p></div><strong><em>รวมระยะเวลาการยืมทั้งสิ้น</em>${total}<small> วัน</small></strong></div>${steps(loan)}<div class="bw-loan-dates"><span>ยืม ${S.thDate(loan.start)}</span><span>กำหนดคืน ${S.thDate(S.dueOf(loan))}</span></div>${notices(loan, '', true)}</section>
        <section class="af-section"><h3 class="bw-h3">รายการที่ยืม ${loan.lines.length} รายการ</h3><ul class="bw-lines">${loan.lines.map(x => `<li><span><strong>${h(x.name)}</strong><small>${h(x.code)}</small></span><span>${x.qty} ${h(x.unit)}</span><span class="bw-pill ${S.left(x) ? 's-out' : condition(x) === 'ปกติ' ? 's-returned' : 's-overdue'}">${S.left(x) ? (x.returns.length ? `ค้าง ${S.left(x)}` : loan.state === 'out' ? 'ยังไม่คืน' : loan.state === 'request' ? 'รออนุมัติ' : 'รอส่งมอบ') : `คืนแล้ว · ${condition(x)}`}</span></li>`).join('')}</ul></section>
-       <section class="af-section"><h3 class="bw-h3">ลำดับเหตุการณ์</h3><ol class="bw-events">${loan.events.map((e, n) => `<li class="e-${e.type}"><i>${icon(EVENT_ICONS[e.type], 15)}</i><div><strong>${n + 1}. ${h(eventText(e))}</strong><small>${S.thStamp(e.at)} · ${h(e.by)}</small></div></li>`).join('')}</ol></section>` });
+       <section class="af-section"><h3 class="bw-h3">ลำดับเหตุการณ์</h3><ol class="bw-events">${loan.events.map((e, n) => `<li class="e-${e.type}"><i>${icon(EVENT_ICONS[e.type], 15)}</i><div><strong>${n + 1}. ${h(eventText(e))}</strong><small>${S.thStamp(e.at)}</small><small class="bw-actor">${actorRole(e)}: <b>${h(e.by)}</b></small></div></li>`).join('')}</ol></section>` });
     bindNotices(d.modal, () => d.close());
     d.$$('[data-a]').forEach(b => b.addEventListener('click', () => {
       d.close();

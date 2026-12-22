@@ -270,3 +270,4 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-card .bw-sum-state{font-size:12.5px}.bw-card .bw-sum-who{font-size:12px}
 .bw-sum strong em{display:block;color:#5d7b82;font-size:12px;font-weight:600;font-style:normal;text-align:center}
 .bw-sum strong:has(em){text-align:center}
+.bw-events small.bw-actor{display:block}.bw-events small.bw-actor b{color:#24474f}
