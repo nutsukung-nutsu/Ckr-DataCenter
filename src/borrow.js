@@ -173,6 +173,7 @@ export function renderBorrow(ctx) {
     body.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => { state.show = b.dataset.show; state.more = 24; draw(); }));
     body.querySelector('#bw-more')?.addEventListener('click', () => { state.more += 24; draw(); });
     on('hist', i => openItem(i)); on('borrow', i => openLoanForm({ item: i.id }));
+    on('next', i => openLoanForm({ item: i.id, start: nextFree(i) }));
     on('fix', i => run(async () => { await S.actions.fix(i); return `${i.name} พร้อมให้ยืมแล้ว`; }));
     on('photo', changePhoto);
     bindView(body);
@@ -195,6 +196,19 @@ export function renderBorrow(ctx) {
       ${l ? `<span class="bw-prog s-${status.key}"><i style="width:${Math.max(6, Math.min(100, S.span(l.start, S.today()) / total * 100))}%"></i></span>` : ''}
       <span class="bw-hold-dates"><span>${l ? 'ยืม' : 'วันยืม'} ${S.thDate(n.start)}</span><span>คืน ${S.thDate(n.due)}</span></span></button>`;
   }
+  // ปุ่มท้ายการ์ด: ของว่าง = ยืม, ไม่ว่าง = จองต่อ และผู้ดูแลหน่วยงานเจ้าของกดรับคืนได้จากการ์ดเลย
+  function mainActions(i, st) {
+    if (st.free) return `<button class="go" data-borrow="${h(i.id)}">${icon('plus', 16)} ยืม</button>`;
+    if (!S.usable(i)) return `<button class="off" disabled>${icon('ban', 16)} งดให้ยืม</button>`;
+    const out = st.now[0]; const back = out && canLoan(out);
+    return `<button class="next" data-next="${h(i.id)}" title="ยืมต่อในวันที่ของว่าง">${icon('calendar-plus', 16)} จองต่อ</button>${back ? `<button class="back" data-return="${out.id}">${icon('undo-2', 16)} รับคืน</button>` : ''}`;
+  }
+  // วันแรกนับจากพรุ่งนี้ที่ของชิ้นนี้ว่าง
+  function nextFree(item) {
+    let day = S.addDays(S.today(), 1);
+    for (let n = 0; n < 366 && !S.available(item, day, day); n++) day = S.addDays(day, 1);
+    return day;
+  }
   function card(i, st) {
     const badge = st.late ? ['overdue', 'เกินกำหนดคืน'] : st.free ? ['returned', i.kind === 'supply' ? `ว่าง ${st.free} ${i.unit}` : 'ว่าง'] : st.now.length ? ['out', 'กำลังถูกยืม'] : st.next && S.usable(i) ? ['request', st.next.state === 'request' ? 'มีคำขอยืม' : 'มีผู้จอง'] : ['cancelled', 'งดให้ยืม'];
     const now = availability(i, st);
@@ -203,7 +217,7 @@ export function renderBorrow(ctx) {
         ${i.code ? `<p class="bw-owner">${icon('building-2', 14)}<span>${h(i.department)}</span></p>` : ''}
         <dl class="bw-stats"><div class="${now.cls}"><dt>${now.label}</dt><dd>${now.value}</dd></div><div><dt>ยืมแล้ว</dt><dd>${st.times}<small> ครั้ง</small></dd></div><div><dt>รวมเวลา</dt><dd>${st.days}<small> วัน</small></dd></div></dl>
         ${holder(st)}${i.broken ? `<div class="bw-broken">${icon('wrench', 15)} ชำรุด ${i.broken} ${h(i.unit)}${canItem(i) ? `<button data-fix="${h(i.id)}">ซ่อมแล้ว</button>` : ''}</div>` : ''}</div>
-      <div class="bw-card-act"><button data-hist="${h(i.id)}">${icon('history', 16)} ประวัติ</button><button class="go" data-borrow="${h(i.id)}">${icon('plus', 16)} ยืม</button></div></article>`;
+      <div class="bw-card-act"><button data-hist="${h(i.id)}">${icon('history', 16)} ประวัติ</button>${mainActions(i, st)}</div></article>`;
   }
 
   // ปฏิทินรายเดือนของของชิ้นเดียว: สีบอกสถานะ รายชื่อผู้ยืมอยู่ใต้ปฏิทิน

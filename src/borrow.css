@@ -204,3 +204,7 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-stats>div.gone dd,.bw-item-top .gone dd{color:#64748b}
 .bw-stats>div.bad dd,.bw-item-top .bad dd{color:#c02a1f}
 .bw-card p.bw-owner{background:#fff;border:1px solid #e2eeef}
+.bw-card-act button{white-space:nowrap}
+.bw-card-act button.next,.bw-card-act button.next:first-child{border-color:#c9bdf0;background:#f6f3ff;color:#5b37b0}
+.bw-card-act button.back{border-color:#b45309;background:#b45309;color:#fff}
+.bw-card-act button.off{color:#8a9ea2;background:#f3f6f6;cursor:not-allowed}
