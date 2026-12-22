@@ -43,6 +43,8 @@ export function renderBorrow(ctx) {
     });
     input.click();
   };
+  const assetOf = item => item?.kind === 'asset' ? ctx.assets.find(a => String(a.id) === item.asset) : null;
+  const bindView = root => root.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => ctx.openAsset(b.dataset.view)));
   const period = loan => `${S.thDate(loan.start)} – ${S.thDate(loan.due)}`;
 
   // ---------- โครงหน้า ----------
@@ -170,6 +172,8 @@ export function renderBorrow(ctx) {
     on('line', i => openItem(i, 'line')); on('hist', i => openItem(i, 'hist')); on('borrow', i => openLoanForm({ item: i.id }));
     on('fix', i => { i.broken = 0; draw(); toast(`${i.name} พร้อมให้ยืมแล้ว`); });
     on('photo', changePhoto);
+    bindView(body);
+    body.querySelectorAll('.bw-photo .bw-img').forEach(slot => { const asset = assetOf(S.itemOf(slot.dataset.th)); if (asset) { slot.classList.add('can-view'); slot.addEventListener('click', () => ctx.openAsset(asset.id)); } });
     on('drop', i => {
       if (db.loans.some(l => S.isActive(l) && l.lines.some(x => x.item === i.id && S.left(x)))) return toast('ยังมีใบยืมหรือการจองค้างอยู่ จึงเลิกให้ยืมไม่ได้', true);
       const d = dialog({ title: 'เลิกให้ยืมรายการนี้?', sub: i.name, ic: 'trash-2', html: '<p class="bw-plain">รายการนี้จะไม่แสดงให้เลือกยืมอีก แต่ประวัติการยืมและข้อมูลในทะเบียนครุภัณฑ์ยังอยู่ครบ</p>', submit: 'เลิกให้ยืม', small: true });
@@ -182,7 +186,7 @@ export function renderBorrow(ctx) {
     const line = l ? `<div class="bw-who"><span><b>${h(l.borrower)}</b>${st.now.length > 1 ? ` และอีก ${st.now.length - 1} ราย` : ''}</span><span>คืน ${S.thDate(l.due)}</span></div><div class="bw-prog s-${S.status(l).key}"><i style="width:${Math.min(100, S.span(l.start, S.today()) / total * 100)}%"></i></div>`
       : st.next ? `<div class="bw-who"><span>${st.next.state === 'request' ? 'รออนุมัติ' : 'จองถัดไป'} <b>${h(st.next.borrower)}</b></span><span>${S.thDate(st.next.start)}</span></div>` : '<div class="bw-who"><span>ไม่มีผู้ยืมหรือจองอยู่</span></div>';
     return `<article class="bw-card"><div class="bw-photo"><span class="bw-img" data-th="${h(i.id)}">${icon(i.kind === 'asset' ? 'monitor' : 'cable', 46)}</span><span class="bw-pill s-${badge[0]}">${h(badge[1])}</span>${canItem(i) ? `<button class="bw-drop" data-drop="${h(i.id)}" title="เลิกให้ยืม" aria-label="เลิกให้ยืม ${h(i.name)}">${icon('trash-2', 15)}</button>` : ''}${i.kind === 'supply' && canItem(i) ? `<button class="bw-cam" data-photo="${h(i.id)}">${icon('camera', 15)} ${i.photo ? 'เปลี่ยนรูป' : 'เพิ่มรูป'}</button>` : ''}</div>
-      <div class="bw-card-main"><h4>${h(i.name)}</h4><p>${h([i.code, i.department].filter(Boolean).join(' · '))}</p>
+      <div class="bw-card-main"><h4>${h(i.name)}${assetOf(i) ? `<button class="bw-view" data-view="${h(assetOf(i).id)}">${icon('eye', 15)}<span>ดูข้อมูล</span></button>` : ''}</h4><p>${h([i.code, i.department].filter(Boolean).join(' · '))}</p>
         <dl><div><dt>ยืมแล้ว</dt><dd>${st.times}<small> ครั้ง</small></dd></div><div><dt>รวมเวลา</dt><dd>${st.days}<small> วัน</small></dd></div><div><dt>ว่างวันนี้</dt><dd>${st.free}<small>/${i.qty} ${h(i.unit)}</small></dd></div></dl>
         ${line}${i.broken ? `<div class="bw-broken">${icon('wrench', 15)} ชำรุด ${i.broken} ${h(i.unit)}${canItem(i) ? `<button data-fix="${h(i.id)}">ซ่อมแล้ว</button>` : ''}</div>` : ''}</div>
       <div class="bw-card-act"><button data-line="${h(i.id)}">${icon('chart-gantt', 16)} ไทม์ไลน์</button><button data-hist="${h(i.id)}">${icon('history', 16)} ประวัติ</button><button class="go" data-borrow="${h(i.id)}">${icon('plus', 16)} ยืม</button></div></article>`;
@@ -192,7 +196,7 @@ export function renderBorrow(ctx) {
   function openItem(item, tab) {
     const st = stats(item); let from = S.addDays(S.today(), -10);
     const past = db.loans.filter(l => l.state !== 'cancelled' && l.lines.some(x => x.item === item.id)).sort((a, b) => b.start.localeCompare(a.start)).map(l => ({ l, x: l.lines.find(x => x.item === item.id) }));
-    const d = dialog({ title: item.name, sub: [item.code, item.department].filter(Boolean).join(' · '), ic: 'package-open', html: `<section class="af-section bw-item-top"><span class="bw-img" data-th="${h(item.id)}">${icon(item.kind === 'asset' ? 'monitor' : 'cable', 34)}</span><dl><div><dt>ยืมแล้ว</dt><dd>${st.times}<small> ครั้ง</small></dd></div><div><dt>รวมเวลา</dt><dd>${st.days}<small> วัน</small></dd></div><div><dt>ว่างวันนี้</dt><dd>${st.free}<small>/${item.qty} ${h(item.unit)}</small></dd></div></dl></section>
+    const d = dialog({ title: item.name, sub: [item.code, item.department].filter(Boolean).join(' · '), ic: 'package-open', html: `<section class="af-section bw-item-top"><span class="bw-img" data-th="${h(item.id)}">${icon(item.kind === 'asset' ? 'monitor' : 'cable', 34)}</span><dl><div><dt>ยืมแล้ว</dt><dd>${st.times}<small> ครั้ง</small></dd></div><div><dt>รวมเวลา</dt><dd>${st.days}<small> วัน</small></dd></div><div><dt>ว่างวันนี้</dt><dd>${st.free}<small>/${item.qty} ${h(item.unit)}</small></dd></div></dl>${assetOf(item) ? `<button type="button" class="bw-view" data-view="${h(assetOf(item).id)}">${icon('eye', 15)}<span>ดูข้อมูลครุภัณฑ์</span></button>` : ''}</section>
       <section class="af-section" id="bo-line"></section>
       <section class="af-section" id="bo-hist"><h3 class="bw-h3">ประวัติยืม-คืน ${past.length} ครั้ง</h3>${past.length ? `<ol class="bw-past">${past.map(r => { const out = S.left(r.x); return `<li><button type="button" data-loan="${r.l.id}"><span><strong>${h(r.l.borrower)}</strong><small>${h([r.l.borrower_dept, r.l.purpose].filter(Boolean).join(' · '))}</small></span><span><b>${period(r.l)}</b><small>${S.span(r.l.start, r.l.due)} วัน${item.kind === 'supply' ? ` · ${r.x.qty} ${h(item.unit)}` : ''}${out ? '' : ` · คืนจริง ${S.thDate(r.x.returns.at(-1).date)}`}</small></span><span class="bw-pill s-${out ? S.status(r.l).key : result(r).startsWith('คืนช้า') ? 'soon' : 'returned'}">${result(r)}</span></button></li>`; }).join('')}</ol>` : empty('ยังไม่เคยถูกยืม')}</section>` });
     const go = root => root.querySelectorAll('[data-loan]').forEach(b => b.addEventListener('click', () => { d.close(); openLoan(S.loanOf(b.dataset.loan)); }));
@@ -202,7 +206,7 @@ export function renderBorrow(ctx) {
       box.querySelectorAll('[data-shift]').forEach(b => b.addEventListener('click', () => { from = +b.dataset.shift ? S.addDays(from, +b.dataset.shift) : S.addDays(S.today(), -10); paint(); }));
       go(box); renderIcons();
     };
-    paint(); go(d.$('#bo-hist')); loadThumbs(d.modal);
+    paint(); go(d.$('#bo-hist')); loadThumbs(d.modal); bindView(d.modal);
     if (tab === 'hist') d.$('#bo-hist').scrollIntoView({ block: 'start' });
   }
 
@@ -230,7 +234,7 @@ export function renderBorrow(ctx) {
     const modal = document.createElement('div'); modal.className = 'modal-backdrop';
     modal.innerHTML = `<section class="asset-modal af bw-dialog ${small ? 'bw-small' : ''}" role="dialog" aria-modal="true" aria-label="${h(title)}"><header class="af-head"><div class="af-head-icon">${icon(ic, 22)}</div><div class="af-head-text"><h2>${h(title)}</h2><p>${h(sub)}</p></div><button type="button" class="af-close" data-close aria-label="ปิด">×</button></header><form class="af-form" novalidate><div class="af-body">${html}</div><div class="modal-actions af-foot">${foot}<button type="button" class="button secondary" data-close>${submit ? 'ยกเลิก' : 'ปิด'}</button>${submit ? `<button class="button primary" type="submit">${submit}</button>` : ''}</div></form></section>`;
     document.body.append(modal); renderIcons();
-    const onKey = e => { if (e.key === 'Escape') close(); };
+    const onKey = e => { if (e.key === 'Escape' && [...document.querySelectorAll('.modal-backdrop')].at(-1) === modal) close(); };
     const close = () => { modal.remove(); document.removeEventListener('keydown', onKey); };
     document.addEventListener('keydown', onKey); modal.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close));
     modal.querySelector('form').addEventListener('submit', e => e.preventDefault());
@@ -334,8 +338,10 @@ export function renderBorrow(ctx) {
     const list = () => {
       const used = new Set(db.items.map(i => i.asset)); const key = q.trim().toLocaleLowerCase();
       const all = ctx.assets.filter(a => !used.has(String(a.id)) && canEditDepartment(a.department) && `${a.name} ${a.asset_code} ${a.department}`.toLocaleLowerCase().includes(key));
-      d.$('#bi-list').innerHTML = all.slice(0, 60).map(a => `<div class="bw-opt ${picked.has(String(a.id)) ? 'on' : ''}"><label><input type="checkbox" data-as="${h(a.id)}" ${picked.has(String(a.id)) ? 'checked' : ''}><span><strong>${h(a.name)}</strong><small>${h([a.asset_code, a.department].filter(Boolean).join(' · '))}</small></span></label><span class="bw-free">${h(a.status || '')}</span></div>`).join('') + (all.length > 60 ? `<p class="bw-plain">แสดง 60 จาก ${all.length} รายการ พิมพ์ค้นหาเพื่อดูรายการอื่น</p>` : '') || empty('ไม่มีครุภัณฑ์ที่เพิ่มได้');
-      d.$$('[data-as]').forEach(c => c.addEventListener('change', () => { picked[c.checked ? 'add' : 'delete'](c.dataset.as); c.closest('.bw-opt').classList.toggle('on', c.checked); })); renderIcons();
+      d.$('#bi-list').innerHTML = all.slice(0, 60).map(a => `<div class="bw-opt bw-asset ${picked.has(String(a.id)) ? 'on' : ''}"><input type="checkbox" id="bi-as-${h(a.id)}" data-as="${h(a.id)}" ${picked.has(String(a.id)) ? 'checked' : ''}><button type="button" class="bw-th" data-view="${h(a.id)}" data-pic="${h(a.id)}" aria-label="ดูข้อมูล ${h(a.name)}">${icon('monitor', 20)}</button><label for="bi-as-${h(a.id)}"><span><strong>${h(a.name)}</strong><small>${h([a.asset_code, a.department].filter(Boolean).join(' · '))}</small></span></label><span class="bw-free">${h(a.status || '')}</span><button type="button" class="bw-view" data-view="${h(a.id)}">${icon('eye', 15)}<span>ดูข้อมูล</span></button></div>`).join('') + (all.length > 60 ? `<p class="bw-plain">แสดง 60 จาก ${all.length} รายการ พิมพ์ค้นหาเพื่อดูรายการอื่น</p>` : '') || empty('ไม่มีครุภัณฑ์ที่เพิ่มได้');
+      d.$$('[data-as]').forEach(c => c.addEventListener('change', () => { picked[c.checked ? 'add' : 'delete'](c.dataset.as); c.closest('.bw-opt').classList.toggle('on', c.checked); })); bindView(d.$('#bi-list'));
+      d.$$('[data-pic]').forEach(async slot => { const asset = ctx.assets.find(a => String(a.id) === slot.dataset.pic); const url = asset && await ctx.getThumb(asset).catch(() => null); if (url && slot.isConnected) slot.innerHTML = `<img src="${h(url)}" alt="" loading="lazy">`; });
+      renderIcons();
     };
     d.$$('[data-k]').forEach(b => b.addEventListener('click', () => { kind = b.dataset.k; paint(); }));
     d.onSubmit(() => {
