@@ -1,11 +1,11 @@
-// หน้ายืม-คืนครุภัณฑ์และวัสดุ: การ์ดอุปกรณ์ ไทม์ไลน์ ใบยืม ประวัติ
+// หน้ายืม-คืนครุภัณฑ์และวัสดุ: การ์ดอุปกรณ์ ใบยืม ประวัติ
 import { prettySelects } from './pretty-select.js';
 import './borrow.css';
 import * as S from './borrow-store.js';
 
 const { db } = S;
-const state = { tab: 'home', show: 'all', more: 24, dept: '', kind: '', q: '', from: null, days: 31, loans: 'active' };
-const TABS = [['home', 'อุปกรณ์', 'layout-grid'], ['timeline', 'ไทม์ไลน์รวม', 'chart-gantt'], ['loans', 'ใบยืม', 'clipboard-list'], ['history', 'ประวัติทั้งหมด', 'history']];
+const state = { tab: 'home', show: 'all', more: 24, dept: '', kind: '', q: '', loans: 'active' };
+const TABS = [['home', 'อุปกรณ์', 'layout-grid'], ['loans', 'ใบยืม', 'clipboard-list'], ['history', 'ประวัติทั้งหมด', 'history']];
 const EVENT_ICONS = { book: 'send', approve: 'circle-check', out: 'package-open', return: 'undo-2', extend: 'calendar-clock', cancel: 'x' };
 const clampLoan = days => Math.min(366, Math.max(1, days));
 
@@ -21,7 +21,6 @@ export function renderBorrow(ctx) {
   }
   const { content, icon, renderIcons, escapeHtml: h, toast, canManage, canEditDepartment } = ctx;
   S.syncAssets(ctx.assets);
-  state.from ||= S.addDays(S.today(), -7);
   const canItem = item => canManage && canEditDepartment(item?.department);
   const isMine = loan => loan.borrower_id === ctx.userId;
   // ผู้อนุมัติคือผู้ดูแลของหน่วยงานเจ้าของใบยืม
@@ -94,57 +93,12 @@ export function renderBorrow(ctx) {
     content.querySelector('#bw-kpis').innerHTML = `<div class="bw-kpis">${kpi('k1', 'package-check', 'พร้อมให้ยืมวันนี้', db.items.filter(i => S.available(i, S.today(), S.today())).length, 'รายการ', 'home', 'free')}${kpi('k3', 'inbox', 'รออนุมัติ', db.loans.filter(l => l.state === 'request').length, 'ใบ', 'loans', 'request')}${kpi('k2', 'package-open', 'กำลังถูกยืม', out.length, 'ใบ', 'loans', 'out')}${kpi('k4', 'triangle-alert', 'เกินกำหนดคืน', count('overdue'), 'ใบ', 'loans', 'overdue')}</div>`;
     content.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.go; if (b.dataset.go === 'home') state.show = b.dataset.filter; else state.loans = b.dataset.filter; draw(); }));
     content.querySelectorAll('[data-tab]').forEach(b => { b.classList.toggle('active', b.dataset.tab === state.tab); b.setAttribute('aria-selected', b.dataset.tab === state.tab); });
-    ({ timeline: drawTimeline, loans: drawLoans, home: drawHome, history: drawHistory })[state.tab]();
+    ({ loans: drawLoans, home: drawHome, history: drawHistory })[state.tab]();
     body.querySelectorAll('[data-loan]').forEach(b => b.addEventListener('click', () => openLoan(S.loanOf(b.dataset.loan))));
     body.querySelectorAll('[data-return]').forEach(b => b.addEventListener('click', () => openReturn(S.loanOf(b.dataset.return))));
     renderIcons(); loadThumbs(body);
   }
 
-  // ---------- ไทม์ไลน์ ----------
-  function gantt(items, from, days, { draft, pick, single } = {}) {
-    const first = S.toDay(from); const last = first + days - 1; const now = S.toDay(S.today()); const pct = n => `${(n / days) * 100}%`;
-    const dates = Array.from({ length: days }, (_, i) => S.fromDay(first + i)); const step = days > 45 ? 7 : 1;
-    const months = []; dates.forEach(d => { const k = d.slice(0, 7); if (months.at(-1)?.k === k) months.at(-1).n++; else months.push({ k, n: 1 }); });
-    const wd = d => new Date(`${d}T00:00:00Z`).getUTCDay();
-    const shade = dates.map((d, i) => [0, 6].includes(wd(d)) ? `<i class="bw-weekend" style="left:${pct(i)};width:${pct(1)}"></i>` : '').join('') + (now >= first && now <= last ? `<i class="bw-now" style="left:${pct(now - first + .5)}"></i>` : '');
-    const head = `<div class="bw-row bw-head"><div class="bw-label">รายการ</div><div class="bw-track"><div class="bw-months">${months.map(m => `<span style="width:${pct(m.n)}">${m.n / days > .08 ? `${S.monthName(+m.k.slice(5) - 1)} ${+m.k.slice(0, 4) + 543}` : ''}</span>`).join('')}</div><div class="bw-days">${dates.map((d, i) => i % step ? '' : `<span class="${[0, 6].includes(wd(d)) ? 'off' : ''} ${first + i === now ? 'now' : ''}" style="width:${pct(Math.min(step, days - i))}">${step === 1 ? `<small>${['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'][wd(d)]}</small>` : ''}${+d.slice(8)}</span>`).join('')}</div></div></div>`;
-    const row = item => {
-      const bars = db.loans.filter(l => l.state !== 'cancelled').flatMap(l => l.lines.filter(x => x.item === item.id).map(x => {
-        const done = S.left(x) === 0; const back = done && x.returns.length ? x.returns.at(-1).date : null;
-        return { loan: l, qty: x.qty, a: S.toDay(l.start), b: S.toDay(back || S.endOf(l)), due: S.toDay(l.due), key: done ? 'returned' : S.status(l).key, text: l.borrower };
-      }));
-      if (draft?.lines.has(item.id)) bars.push({ a: S.toDay(draft.start), b: S.toDay(draft.due), qty: draft.lines.get(item.id), key: 'draft', text: 'รายการใหม่นี้' });
-      const seen = bars.filter(b => b.a <= last && b.b >= first).sort((x, y) => x.a - y.a); const lanes = [];
-      seen.forEach(b => { let n = lanes.findIndex(end => end < b.a); if (n < 0) n = lanes.length; lanes[n] = b.b; b.lane = n; });
-      const html = seen.map(b => {
-        const a = Math.max(b.a, first); const z = Math.min(b.b, last); const late = b.key === 'overdue' ? Math.min(100, ((z - Math.max(a - 1, b.due)) / (z - a + 1)) * 100) : 0;
-        const label = `${b.text}${item.kind === 'supply' ? ` · ${b.qty} ${item.unit}` : ''}`; const tag = b.loan && !draft ? 'button' : 'span';
-        return `<${tag} class="bw-bar s-${b.key}" ${b.loan && !draft ? `data-loan="${b.loan.id}"` : ''} style="left:${pct(a - first)};width:${pct(z - a + 1)};top:${6 + b.lane * 30}px" title="${h(label)}${b.loan ? ` (${period(b.loan)})` : ''}">${late ? `<em style="width:${late}%"></em>` : ''}<span>${h(label)}</span></${tag}>`;
-      }).join('');
-      return `<div class="bw-row"><div class="bw-label"><strong title="${h(item.name)}">${h(item.name)}</strong><small>${item.kind === 'asset' ? h(item.code || 'ครุภัณฑ์') : `ทั้งหมด ${item.qty} ${h(item.unit)}`}</small></div><div class="bw-track ${pick ? 'can-pick' : ''}" data-item="${item.id}" style="min-height:${Math.max(1, lanes.length) * 30 + 10}px">${shade}${html}</div></div>`;
-    };
-    const groups = [...new Set(items.map(i => i.department))];
-    return `<div class="bw-gantt-wrap"><div class="bw-gantt d${days}">${head}${groups.map(g => `${draft || single ? '' : `<div class="bw-group"><span>${icon('building-2', 15)} ${h(g)}</span></div>`}${items.filter(i => i.department === g).map(row).join('')}`).join('')}</div></div>`;
-  }
-
-  function drawTimeline() {
-    const items = db.items.filter(matchItem).filter(i => hit(`${i.name} ${i.code} ${db.loans.filter(l => l.state !== 'cancelled' && l.lines.some(x => x.item === i.id)).map(l => `${l.borrower} ${l.no}`).join(' ')}`));
-    const shift = Math.max(7, Math.round(state.days / 2));
-    body.innerHTML = `<div class="bw-tl-bar"><div class="bw-seg">${[[14, '2 สัปดาห์'], [31, '1 เดือน'], [92, '3 เดือน']].map(([n, t]) => `<button data-days="${n}" class="${n === state.days ? 'active' : ''}">${t}</button>`).join('')}</div>
-      <div class="bw-move"><button data-shift="${-shift}" aria-label="ย้อนกลับ">${icon('chevron-left', 18)}</button><button data-today>วันนี้</button><button data-shift="${shift}" aria-label="ถัดไป">${icon('chevron-right', 18)}</button></div>
-      <strong>${S.thDate(state.from)} – ${S.thDate(S.addDays(state.from, state.days - 1))}</strong>
-      <div class="bw-legend">${[['request', 'รออนุมัติ'], ['booked', 'จองไว้'], ['out', 'กำลังยืม'], ['soon', 'ใกล้ครบกำหนด'], ['overdue', 'เกินกำหนด'], ['returned', 'คืนแล้ว']].map(([k, t]) => `<span><i class="s-${k}"></i>${t}</span>`).join('')}</div></div>
-      ${items.length ? gantt(items, state.from, state.days, { pick: true }) : empty('ไม่พบของที่ตรงกับตัวกรอง')}${items.length ? `<p class="bw-tip">${icon('mouse-pointer-click', 15)} กดช่องว่างบนไทม์ไลน์เพื่อยืมของชิ้นนั้นในวันนั้น หรือกดแถบเพื่อดูใบยืม</p>` : ''}`;
-    body.querySelectorAll('[data-days]').forEach(b => b.addEventListener('click', () => { state.days = +b.dataset.days; draw(); }));
-    body.querySelectorAll('[data-shift]').forEach(b => b.addEventListener('click', () => { state.from = S.addDays(state.from, +b.dataset.shift); draw(); }));
-    body.querySelector('[data-today]').addEventListener('click', () => { state.from = S.addDays(S.today(), -7); draw(); });
-    body.querySelectorAll('.can-pick').forEach(track => track.addEventListener('click', e => {
-      if (e.target.closest('.bw-bar')) return;
-      const r = track.getBoundingClientRect(); const day = S.addDays(state.from, Math.min(state.days - 1, Math.max(0, Math.floor((e.clientX - r.left) / r.width * state.days))));
-      if (day < S.today()) return toast('เลือกวันที่ตั้งแต่วันนี้เป็นต้นไป', true);
-      openLoanForm({ start: day, item: track.dataset.item });
-    }));
-  }
   const empty = text => `<div class="bw-empty">${icon('inbox', 26)}<span>${text}</span></div>`;
 
   // ---------- ใบยืม ----------
@@ -275,7 +229,7 @@ export function renderBorrow(ctx) {
         <div class="bw-legend">${[['out', 'กำลังยืม'], ['soon', 'ใกล้ครบกำหนด'], ['overdue', 'เกินกำหนด'], ['booked', 'จองไว้'], ['request', 'รออนุมัติ'], ['returned', 'คืนแล้ว']].map(([k, t]) => `<span class="s-${k}"><i></i>${t}</span>`).join('')}</div></div>`;
   }
 
-  // หน้าต่างของอุปกรณ์หนึ่งชิ้น: ไทม์ไลน์ปัจจุบัน + ประวัติยืม-คืน
+  // หน้าต่างของอุปกรณ์หนึ่งชิ้น: ปฏิทินการยืม + ประวัติยืม-คืน
   function openItem(item) {
     const st = stats(item); const now = availability(item, st); let month = S.today().slice(0, 7);
     const past = db.loans.filter(l => l.state !== 'cancelled' && l.lines.some(x => x.item === item.id)).sort((a, b) => b.start.localeCompare(a.start)).map(l => ({ l, x: l.lines.find(x => x.item === item.id) }));
