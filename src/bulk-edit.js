@@ -12,7 +12,8 @@ const norm = value => (value === null || value === undefined ? '' : String(value
 
 // Dropdowns are searchable pop-overs: pencil renames a settings value (onRename), and when the search finds
 // nothing an add button creates it (onAdd). Both only when canManage and the field has optionType.
-export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = false, onAdd = null, onRename = null, onDelete = null, usageCount = null, photos = null }) {
+export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = false, onAdd = null, onRename = null, onDelete = null, usageCount = null, photos = null, canMove = false }) {
+  // canMove adds a ย้ายที่ตั้ง button; pressing it resolves with { move: [ids of the ticked rows] }.
   // photos: { getThumb(row) -> Promise<url|null> } turns on the ภาพ column and card. New photos are uploaded on save.
   const original = new Map(rows.map(row => [String(row.id), Object.fromEntries(fields.map(f => [f.key, norm(row[f.key])]))]));
   const drafts = new Map([...original].map(([id, values]) => [id, { ...values }]));
@@ -121,7 +122,7 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
   function footHtml() {
     const n = changedRows().length, cells = changedCellCount();
     const note = n ? `${ic('info', 14)} จะเปลี่ยน ${cells} ช่อง ใน ${n} รายการ · ช่องสีเหลืองคือช่องที่แก้` : `${ic('info', 14)} ยังไม่มีการเปลี่ยนแปลง`;
-    return `<span class="cp-foot-note">${note}</span><button type="button" class="button secondary" data-cp-cancel>ยกเลิก</button><button type="button" class="button primary" data-cp-ok ${n ? '' : 'disabled'}>${n ? `${ic('save', 16)} บันทึก ${n} รายการ` : 'ยังไม่มีการแก้ไข'}</button>`;
+    return `<span class="cp-foot-note">${note}</span>${canMove ? `<button type="button" class="button secondary be-move" data-be-move ${picked.size ? '' : 'disabled'}>${ic('truck', 16)} <span>ย้ายที่ตั้ง<i> ${picked.size} รายการ</i></span></button>` : ''}<button type="button" class="button secondary" data-cp-cancel>ยกเลิก</button><button type="button" class="button primary" data-cp-ok ${n ? '' : 'disabled'}>${n ? `${ic('save', 16)} บันทึก ${n} รายการ` : 'ยังไม่มีการแก้ไข'}</button>`;
   }
 
   return new Promise(resolve => {
@@ -258,6 +259,10 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
       if (event.target === modal || event.target.closest('[data-cp-cancel]')) {
         if (changedRows().length && !confirm('ยกเลิกการแก้ไขทั้งหมด?')) return; // eslint-disable-line no-alert
         return close(null);
+      }
+      if (event.target.closest('[data-be-move]')) {
+        if (!picked.size || (changedRows().length && !confirm('การแก้ไขที่ยังไม่บันทึกจะหายไป ไปหน้าย้ายที่ตั้งเลยไหม?'))) return; // eslint-disable-line no-alert
+        return close({ move: [...picked] });
       }
       if (event.target.closest('[data-cp-ok]')) return changedRows().length && close(result());
       const f = event.target.closest('[data-cp-filter]'); if (f) { filter = f.dataset.cpFilter; return render(); }
