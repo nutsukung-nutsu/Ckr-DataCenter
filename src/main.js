@@ -1657,7 +1657,8 @@ function openMovePopup(a, onSaved) {
   };
 }
 // ---------- Move several assets at once ----------
-// A field left on "ไม่เปลี่ยน" keeps each asset's own value. Every asset gets its own 'move' history row.
+// A field left on "ไม่เปลี่ยน" keeps each asset's own value; any table cell can also be edited for one asset, and that
+// edit wins over the fields at the top. Every asset gets its own 'move' history row.
 const MOVE_CLEAR = '__clear__';
 function openBulkMove(ids) {
   const FIELDS = [['building', 'อาคาร', 'building-2'], ['floor', 'ชั้น', 'layers'], ['location', 'สถานที่', 'map-pin'], ['department', 'หน่วยงาน', 'network'], ['assignee', 'ผู้รับผิดชอบ', 'user-round']];
@@ -1670,40 +1671,109 @@ function openBulkMove(ids) {
   const val = k => pop.querySelector(`[name="${k}"]`)?.value || '';
   const listFor = k => (k === 'assignee' ? assigneesOfDepartment(val('department')) : catalogs[MOVE_OPTION_TYPES[k]]);
   pop.innerHTML = `<section class="asset-modal af mv-pop bm-pop" role="dialog" aria-modal="true" aria-labelledby="bm-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('truck', 22)}</div><div class="axd-head-text"><h2 id="bm-title">ย้ายที่ตั้งครุภัณฑ์หลายรายการ</h2><p id="bm-count"></p></div><button type="button" class="icon-button af-close" data-bm-close aria-label="ปิด">${icon('x', 18)}</button></header>
-  <div class="af-body"><section class="mv-box mv-to"><h3>${icon('map-pin-check', 16)} ที่ตั้งใหม่ <small>ใช้กับทุกรายการด้านล่าง</small></h3><div class="bm-fields">${FIELDS.map(([k, l, ic]) => `<div class="mv-field" data-k="${k}"><span>${icon(ic, 14)} ${l}${k === 'location' ? ' <em>*</em>' : ''}</span><div class="searchable-select mv-ss" data-k="${k}"><select name="${k}">${opts(listFor(k), '', k)}</select><button type="button" class="searchable-select-trigger" aria-label="${l}" aria-haspopup="listbox" aria-expanded="false"><span></span>${icon('chevron-down', 16)}</button><div class="searchable-select-menu" hidden><input type="search" class="searchable-select-search" placeholder="ค้นหา${l}…" aria-label="ค้นหา${l}" autocomplete="off"><div class="searchable-select-options" role="listbox"></div></div></div></div>`).join('')}
+  <div class="af-body"><section class="mv-box mv-to"><h3>${icon('map-pin-check', 16)} ที่ตั้งใหม่ <small>ใช้กับทุกรายการ หรือกดช่องในตารางเพื่อแก้เฉพาะรายการ</small></h3><div class="bm-fields">${FIELDS.map(([k, l, ic]) => `<div class="mv-field" data-k="${k}"><span>${icon(ic, 14)} ${l}</span><div class="searchable-select mv-ss" data-k="${k}"><select name="${k}">${opts(listFor(k), '', k)}</select><button type="button" class="searchable-select-trigger" aria-label="${l}" aria-haspopup="listbox" aria-expanded="false"><span></span>${icon('chevron-down', 16)}</button><div class="searchable-select-menu" hidden><input type="search" class="searchable-select-search" placeholder="ค้นหา${l}…" aria-label="ค้นหา${l}" autocomplete="off"><div class="searchable-select-options" role="listbox"></div></div></div></div>`).join('')}
   <label class="mv-field"><span>${icon('calendar-days', 14)} วันที่ย้าย</span><input type="date" name="moved_on" value="${today}" /></label><label class="mv-field bm-reason"><span>${icon('message-square-text', 14)} เหตุผลการย้าย / หมายเหตุ</span><input name="reason" maxlength="300" placeholder="เช่น ย้ายไปใช้งานที่ห้องประชุม, ส่งคืนงานไอที" /></label></div></section>
   <div class="bm-table-wrap"><table class="bm-table"><thead><tr><th>#</th><th>เลขครุภัณฑ์</th>${FIELDS.map(([, l]) => `<th>${l}</th>`).join('')}<th></th></tr></thead><tbody></tbody></table></div></div>
   <div class="modal-actions af-foot"><p class="mv-summary" id="bm-summary" aria-live="polite"></p><button type="button" class="button secondary" data-bm-close>ยกเลิก</button><button type="button" class="button primary mv-save" id="bm-save" disabled></button></div></section>`;
   document.body.appendChild(pop);
   let busy = false, moved = false;
-  // What this asset's row would change. Like the edit form, a new หน่วยงาน clears an assignee who is not under it.
-  const patchFor = a => {
-    const patch = {};
-    for (const [k] of FIELDS) { const v = val(k); if (!v) continue; const next = v === MOVE_CLEAR ? null : v; if ((a[k] || '') !== (next || '')) patch[k] = next; }
-    if (patch.department && !val('assignee') && a.assignee && !assigneesOfDepartment(patch.department).includes(a.assignee)) patch.assignee = null;
-    return patch;
+  const edits = new Map(rows.map(a => [String(a.id), {}])); // per-asset cell edits: id -> { field: value }
+  // The asset's values after the move. Like the edit form, a new หน่วยงาน clears an assignee who is not under it.
+  const planFor = a => {
+    const next = Object.fromEntries(FIELDS.map(([k]) => [k, a[k] || ''])), own = edits.get(String(a.id));
+    for (const [k] of FIELDS) { const v = k in own ? own[k] : val(k) === MOVE_CLEAR ? '' : val(k) || null; if (v !== null) next[k] = v; }
+    const chosen = 'assignee' in own || (val('assignee') && !('department' in own));
+    const dropped = Boolean(!chosen && next.assignee && next.department && next.department !== (a.department || '') && !assigneesOfDepartment(next.department).includes(next.assignee));
+    if (dropped) next.assignee = '';
+    return { next, dropped };
   };
+  const patchFor = a => { const { next } = planFor(a); return Object.fromEntries(FIELDS.filter(([k]) => next[k] !== (a[k] || '')).map(([k]) => [k, next[k] || null])); };
   const moving = () => rows.filter(a => Object.keys(patchFor(a)).length);
   const refresh = () => {
     FIELDS.forEach(([k]) => pop.querySelector(`.mv-field[data-k="${k}"]`).classList.toggle('changed', Boolean(val(k))));
     pop.querySelector('#bm-count').textContent = `เลือกไว้ ${rows.length} รายการ`;
     pop.querySelector('.bm-table tbody').innerHTML = rows.map((a, i) => {
-      const patch = patchFor(a);
-      const cells = FIELDS.map(([k, l]) => (k in patch ? `<td class="bm-new" data-l="${l}"><b>${escapeHtml(patch[k] || 'ไม่ระบุ')}</b><small>เดิม: <s>${escapeHtml(a[k] || 'ว่าง')}</s></small></td>` : `<td data-l="${l}">${escapeHtml(a[k] || '—')}</td>`)).join('');
+      const { next } = planFor(a), id = String(a.id), own = edits.get(id);
+      const cells = FIELDS.map(([k, l]) => {
+        const changed = next[k] !== (a[k] || '');
+        const undo = k in own ? `<button type="button" class="be-undo" data-bm-undo="${escapeHtml(id)}" data-k="${k}" title="ยกเลิกการแก้ช่องนี้" aria-label="ยกเลิกการแก้${l}">${icon('undo-2', 12)}</button>` : '';
+        return `<td class="bm-cell ${changed ? 'bm-new' : ''}" data-l="${l}"><button type="button" class="bm-edit" data-bm-cell="${escapeHtml(id)}" data-k="${k}" aria-haspopup="listbox" aria-expanded="false" title="กดเพื่อแก้${l}"><span>${escapeHtml(next[k] || '— ไม่ระบุ —')}</span>${icon('chevron-down', 14)}</button>${changed || undo ? `<small>${changed ? `เดิม: <s>${escapeHtml(a[k] || 'ว่าง')}</s>` : 'คงค่าเดิม'}${undo}</small>` : ''}</td>`;
+      }).join('');
       return `<tr><td class="bm-no">${i + 1}</td><td class="bm-asset"><b>${escapeHtml(a.asset_code || '—')}</b><small>${escapeHtml(a.name || '')}</small></td>${cells}<td class="bm-act"><button type="button" class="bm-remove" data-bm-remove="${escapeHtml(a.id)}" title="ไม่ย้ายรายการนี้" aria-label="ไม่ย้าย ${escapeHtml(a.asset_code || a.name || '')}" ${rows.length < 2 ? 'disabled' : ''}>${icon('x', 14)}</button></td></tr>`;
     }).join('');
-    const n = moving().length, same = rows.length - n, ready = Boolean(val('location')) && n > 0;
-    const cleared = rows.filter(a => patchFor(a).assignee === null && val('assignee') !== MOVE_CLEAR).length;
-    pop.querySelector('#bm-summary').innerHTML = `${icon('info', 14)} <span>${!val('location') ? 'เลือกสถานที่ใหม่ก่อน' : !n ? 'ทุกรายการอยู่ที่ตั้งนี้แล้ว' : `จะย้าย ${n} รายการ${same ? ` · อีก ${same} รายการอยู่ที่นี่แล้ว` : ''}${cleared ? ` · ล้างผู้รับผิดชอบเดิม ${cleared} รายการ เพราะไม่ได้อยู่ในหน่วยงานใหม่` : ''}`}</span>`;
+    const jobs = moving(), n = jobs.length, same = rows.length - n, noPlace = jobs.filter(a => !planFor(a).next.location).length, ready = n > 0 && !noPlace;
+    const touched = FIELDS.some(([k]) => val(k)) || [...edits.values()].some(own => Object.keys(own).length);
+    const cleared = jobs.filter(a => planFor(a).dropped).length;
+    pop.querySelector('#bm-summary').innerHTML = `${icon('info', 14)} <span>${noPlace ? `ยังไม่ได้ระบุสถานที่ ${noPlace} รายการ` : !n ? (touched ? 'ทุกรายการอยู่ที่ตั้งนี้แล้ว' : 'เลือกที่ตั้งใหม่ด้านบน หรือกดแก้ในตาราง') : `จะย้าย ${n} รายการ${same ? ` · อีก ${same} รายการไม่เปลี่ยน` : ''}${cleared ? ` · ล้างผู้รับผิดชอบเดิม ${cleared} รายการ เพราะไม่ได้อยู่ในหน่วยงานใหม่` : ''}`}</span>`;
     const btn = pop.querySelector('#bm-save'); btn.disabled = busy || !ready; if (!busy) btn.innerHTML = `${icon('truck', 15)} ${ready ? `บันทึกการย้าย ${n} รายการ` : 'บันทึกการย้าย'}`;
     renderIcons();
   };
-  const finish = () => { document.removeEventListener('keydown', onKey); pop.remove(); if (moved) { renderContent(); renderIcons(); } };
-  const cancel = () => { if (busy) return; if (FIELDS.some(([k]) => val(k)) && !confirm('ยกเลิกการย้ายที่ตั้ง?')) return; finish(); }; // eslint-disable-line no-alert
-  const onKey = e => { if (e.key === 'Escape') cancel(); };
+  const finish = () => { closeCell(); window.removeEventListener('resize', followCell); document.removeEventListener('keydown', onKey); pop.remove(); if (moved) { renderContent(); renderIcons(); } };
+  const cancel = () => { if (busy) return; if ((FIELDS.some(([k]) => val(k)) || moving().length) && !confirm('ยกเลิกการย้ายที่ตั้ง?')) return; finish(); }; // eslint-disable-line no-alert
+  const onKey = e => { if (e.key !== 'Escape') return; if (cell) { const { id, key } = cell; closeCell(); focusCell(id, key); } else cancel(); };
   document.addEventListener('keydown', onKey);
+  // ---------- Searchable pop-over for one table cell (same look as the bulk edit window) ----------
+  let cell = null; // { el, id, key }
+  const cellButton = (id, key) => pop.querySelector(`[data-bm-cell="${CSS.escape(id)}"][data-k="${key}"]`);
+  const focusCell = (id, key) => cellButton(id, key)?.focus({ preventScroll: true });
+  function closeCell() { if (!cell) return; cellButton(cell.id, cell.key)?.setAttribute('aria-expanded', 'false'); cell.el.remove(); cell = null; }
+  const cellPlan = () => planFor(rows.find(a => String(a.id) === cell.id)).next;
+  // Fixed-position px are multiplied by the root zoom (wide-layout.css), so screen coordinates are divided by it.
+  function placeCell() {
+    const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, r = cellButton(cell.id, cell.key).getBoundingClientRect();
+    const vw = window.innerWidth / z, vh = window.innerHeight / z, left = r.left / z, top = r.top / z, bottom = r.bottom / z;
+    const width = Math.min(Math.max(r.width / z, 280), vw - 16), below = vh - bottom - 12, down = below >= 200 || below >= top;
+    Object.assign(cell.el.style, { left: `${Math.max(8, Math.min(left, vw - width - 8))}px`, width: `${width}px`, maxHeight: `${Math.min(320, down ? below : top - 12)}px`, top: down ? `${bottom + 4}px` : 'auto', bottom: down ? 'auto' : `${vh - top + 4}px` });
+  }
+  function followCell() {
+    if (!cell) return;
+    const r = cellButton(cell.id, cell.key).getBoundingClientRect(), box = pop.querySelector('.af-body').getBoundingClientRect();
+    if (r.bottom < box.top || r.top > box.bottom) closeCell(); else placeCell();
+  }
+  function drawCell() {
+    const { key } = cell, plan = cellPlan(), q = cell.el.querySelector('input').value.trim(), ql = q.toLocaleLowerCase();
+    const base = key === 'assignee' ? assigneesOfDepartment(plan.department) : catalogs[MOVE_OPTION_TYPES[key]] || [];
+    const values = [...new Set([...(plan[key] ? [plan[key]] : []), ...otherLast(base.filter(Boolean))])];
+    const found = values.filter(v => v.toLocaleLowerCase().includes(ql)), exact = values.some(v => v.toLocaleLowerCase() === ql);
+    const item = (v, label) => `<button type="button" role="option" class="be-pop-opt ${v ? '' : 'be-pop-none'} ${v === plan[key] ? 'on' : ''}" aria-selected="${v === plan[key]}" data-bm-choose="${escapeHtml(v)}">${escapeHtml(label)}${v === plan[key] ? icon('check', 14) : ''}</button>`;
+    const add = q && !exact && canManageSettings() ? (key === 'assignee' && !plan.department ? '<div class="be-pop-hint">เลือกหน่วยงานก่อน จึงจะเพิ่มผู้รับผิดชอบได้</div>' : `<button type="button" class="be-pop-add" data-bm-add>${icon('plus', 14)} เพิ่ม “${escapeHtml(q)}” ลงระบบ</button>`) : '';
+    cell.el.querySelector('.be-pop-list').innerHTML = (q || key === 'location' ? '' : item('', '— ไม่ระบุ —')) + found.map(v => item(v, v)).join('') + (found.length ? '' : `<div class="be-pop-empty">${q ? `ไม่พบ “${escapeHtml(q)}”` : 'ยังไม่มีรายการ'}</div>`) + add;
+    renderIcons();
+  }
+  const chooseCell = value => {
+    const { id, key } = cell, own = edits.get(id); own[key] = value;
+    if (key === 'department') delete own.assignee; // the list of people depends on the department
+    closeCell(); refresh(); focusCell(id, key);
+  };
+  function openCell(button) {
+    closeCell();
+    const key = button.dataset.k, label = FIELDS.find(([k]) => k === key)[1], el = document.createElement('div'); el.className = 'be-pop';
+    el.innerHTML = `<label class="be-pop-search">${icon('search', 14)}<input type="search" placeholder="ค้นหา${label}…" aria-label="ค้นหา${label}" autocomplete="off" /></label><div class="be-pop-list" role="listbox"></div>`;
+    cell = { el, id: button.dataset.bmCell, key }; button.setAttribute('aria-expanded', 'true');
+    pop.querySelector('.bm-pop').after(el); placeCell(); drawCell();
+    const input = el.querySelector('input'); input.focus({ preventScroll: true });
+    input.addEventListener('input', drawCell);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); (el.querySelector('[data-bm-choose]:not([data-bm-choose=""])') || el.querySelector('[data-bm-add]'))?.click(); } });
+    el.addEventListener('click', async e => {
+      const pick = e.target.closest('[data-bm-choose]'); if (pick) return chooseCell(pick.dataset.bmChoose);
+      const addBtn = e.target.closest('[data-bm-add]'); if (!addBtn) return;
+      addBtn.disabled = true;
+      const dept = key === 'assignee' ? systemOptions.find(o => o.option_type === 'departments' && o.value === cellPlan().department) : null;
+      const opened = cell, saved = await addSystemOption(MOVE_OPTION_TYPES[key], input.value.trim(), dept?.id || null, '', { keepCurrentView: true });
+      if (cell !== opened) return;
+      if (saved) chooseCell(saved.value); else addBtn.disabled = false;
+    });
+  }
+  pop.querySelector('.af-body').addEventListener('scroll', followCell, true);
+  window.addEventListener('resize', followCell);
   const { sync } = bindMoveSelects(pop, { val, listFor, opts, lead });
   pop.addEventListener('click', e => {
+    if (e.target.closest('.be-pop')) return;
+    const button = e.target.closest('[data-bm-cell]'), wasOpen = cell && button && cell.id === button.dataset.bmCell && cell.key === button.dataset.k, hadCell = Boolean(cell);
+    closeCell();
+    if (button) { if (!wasOpen) openCell(button); return; }
+    if (hadCell && e.target === pop) return;
+    const undo = e.target.closest('[data-bm-undo]'); if (undo) { delete edits.get(undo.dataset.bmUndo)[undo.dataset.k]; return refresh(); }
     if (e.target === pop || e.target.closest('[data-bm-close]')) return cancel();
     const del = e.target.closest('[data-bm-remove]'); if (del && !busy) { rows = rows.filter(a => String(a.id) !== del.dataset.bmRemove); refresh(); }
   });
@@ -1712,7 +1782,8 @@ function openBulkMove(ids) {
     sel.innerHTML = opts(list, list.includes(keep) ? keep : '', 'assignee'); if (keep === MOVE_CLEAR) sel.value = keep;
     sync(sel.closest('.mv-ss'));
   });
-  pop.querySelectorAll('select').forEach(sel => sel.addEventListener('change', refresh));
+  // Choosing a value at the top replaces earlier table edits of that field.
+  pop.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => { if (sel.value) edits.forEach(own => { delete own[sel.name]; }); refresh(); }));
   refresh();
   pop.querySelector('#bm-save').onclick = async () => {
     const movedOn = val('moved_on') || today, reason = val('reason').trim();

@@ -14,8 +14,15 @@
 .bm-asset{min-width:160px}
 .bm-asset b{color:#0b5d6b;font-variant-numeric:tabular-nums}
 .bm-table td.bm-new{background:#fff8e6}
-.bm-new b{color:#8a5a00}
 .bm-table .bm-new small{color:#85785f}
+.bm-table td.bm-cell{padding:6px 4px}
+.bm-edit{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-height:32px;padding:4px 7px;border:1px solid transparent;border-radius:9px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color .12s,background-color .12s}
+.bm-edit svg{flex:none;color:#99b3b4}
+.bm-edit:hover,.bm-edit[aria-expanded=true]{border-color:#b9dcda;background:#fff}
+.bm-edit:focus-visible{border-color:#16a39a;background:#fff;outline:2px solid #8fd3cf}
+.bm-new .bm-edit{border-color:#f0d48a;background:#fffdf5;color:#8a5a00;font-weight:700}
+.bm-cell small{display:flex;align-items:center;gap:4px;margin:2px 0 0 8px}
+.bm-pop+.be-pop .be-pop-opt{width:100%}
 .bm-act{width:44px}
 .bm-remove{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;background:#eef3f4;color:#5b7780;cursor:pointer}
 .bm-remove:hover:not(:disabled){background:#fdecea;color:#d4483b}
@@ -34,9 +41,10 @@
   .bm-table,.bm-table tbody{display:block}
   .bm-table tr{position:relative;display:block;padding:10px 12px;border-top:1px solid #e6f0f0}
   .bm-table tr:first-child{border-top:0}
-  .bm-table td{width:auto;display:flex;flex-wrap:wrap;gap:2px 8px;padding:4px 6px;border:0;border-radius:6px}
+  .bm-table td,.bm-table td.bm-cell{width:auto;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;padding:4px 6px;border:0;border-radius:6px}
   .bm-table td[data-l]::before{content:attr(data-l);flex:0 0 84px;color:#6c8588;font-size:13px}
-  .bm-new small{flex-basis:100%;padding-left:0;margin-left:92px}
+  .bm-edit{flex:1;width:auto;min-width:0;min-height:38px;border-color:#e0ecec}
+  .bm-cell small{flex-basis:100%;margin-left:100px}
   .bm-table .bm-no{display:none}
   .bm-table .bm-asset{display:block;padding-right:44px}
   .bm-table .bm-act{position:absolute;top:8px;right:8px;width:auto;padding:0}
