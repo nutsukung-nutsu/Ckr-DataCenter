@@ -24,6 +24,7 @@ export const PERMISSIONS = [
   { key: 'manageMaterials', label: 'เพิ่มวัสดุ รับเข้า เบิกจ่าย และนำเข้า CSV วัสดุ', roles: ['super_admin', 'supply_staff'] },
   { key: 'importAssignees', label: 'เพิ่ม / นำเข้ารายชื่อผู้รับผิดชอบครุภัณฑ์', roles: ['super_admin', 'it_staff', 'supply_staff'] },
   { key: 'manageSettings', label: 'ตั้งค่าระบบ (หมวดหมู่ สถานะ สถานที่ หน่วยงาน ฯลฯ)', roles: ['super_admin', 'supply_staff'] },
+  { key: 'manageMenus', label: 'กำหนดเมนูที่ผู้ลงข้อมูลหน่วยงานและผู้ใช้งานทั่วไปมองเห็น', roles: ['super_admin', 'it_staff', 'supply_staff'] },
   { key: 'manageUsers', label: 'จัดการผู้ใช้งาน กำหนดสิทธิ์ และปิดการใช้งานบัญชี', roles: ['super_admin'] },
 ];
 const permissionMap = Object.fromEntries(PERMISSIONS.map(permission => [permission.key, [...permission.roles, ...(permission.scoped || [])]]));
