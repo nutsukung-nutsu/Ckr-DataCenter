@@ -324,18 +324,18 @@ export function renderBorrow(ctx) {
   }
 
   function openItemForm() {
-    let kind = 'asset'; let q = ''; let photo = ''; const filter = { cat: '', type: '', status: '' }; const picked = new Set(); const mine = ctx.departments.filter(canEditDepartment);
+    let kind = 'asset'; let q = ''; let photo = ''; const filter = { cat: [], type: [], status: [] }; const picked = new Set(); const mine = ctx.departments.filter(canEditDepartment);
     const d = dialog({ title: 'กำหนดของที่ให้ยืม', sub: 'แต่ละหน่วยงานเลือกของของตัวเองได้', ic: 'package-plus', submit: 'เพิ่มเข้ารายการให้ยืม', html: `<section class="af-section"><div class="bw-seg wide"><button type="button" data-k="asset" class="active">ครุภัณฑ์จากทะเบียน</button><button type="button" data-k="supply">วัสดุอุปกรณ์</button></div><div id="bi-body"></div></section>` });
     const paint = () => {
       d.$$('[data-k]').forEach(b => b.classList.toggle('active', b.dataset.k === kind));
-      d.$('#bi-body').innerHTML = kind === 'asset' ? `<input class="bw-find" id="bi-q" type="search" placeholder="ค้นหาชื่อ เลขครุภัณฑ์ หรือหน่วยงาน" aria-label="ค้นหาครุภัณฑ์" value="${h(q)}"><div class="bw-pfilters">${[['cat', 'หมวดหมู่'], ['type', 'ประเภท'], ['status', 'สถานะ']].map(([key, label]) => `<label>${label}<select data-f="${key}"></select></label>`).join('')}</div><div class="bw-pick" id="bi-list"></div>`
+      d.$('#bi-body').innerHTML = kind === 'asset' ? `<input class="bw-find" id="bi-q" type="search" placeholder="ค้นหาชื่อ เลขครุภัณฑ์ หรือหน่วยงาน" aria-label="ค้นหาครุภัณฑ์" value="${h(q)}"><div class="bw-pfilters">${[['cat', 'หมวดหมู่'], ['type', 'ประเภท'], ['status', 'สถานะ']].map(([key, label]) => `<label>${label}<select data-f="${key}" multiple></select></label>`).join('')}</div><div class="bw-pick" id="bi-list"></div>`
         : `<div class="form-grid af-grid"><label class="field af-span-2"><span class="field-label">ชื่อวัสดุอุปกรณ์ <b>*</b></span><input id="bi-name" maxlength="150" placeholder="เช่น ปลั๊กไฟพ่วง ม้วนโรล ป้ายอะคริลิก"></label><label class="field"><span class="field-label">จำนวนที่ให้ยืม <b>*</b></span><input id="bi-n" type="number" min="1" value="1"></label><label class="field"><span class="field-label">หน่วยนับ <b>*</b></span><input id="bi-unit" list="bi-units" value="ชิ้น" maxlength="30"><datalist id="bi-units">${ctx.units.map(u => `<option value="${h(u)}"></option>`).join('')}</datalist></label><div class="field af-span-2"><span class="field-label">รูปภาพอุปกรณ์</span><div class="bw-upload"><label class="bw-upload-pick"><input type="file" id="bi-photo" accept="image/*"><span id="bi-shot"></span></label><button type="button" id="bi-nophoto">ลบรูป</button></div></div><label class="field af-span-2"><span class="field-label">หน่วยงานเจ้าของ <b>*</b></span><select id="bi-dept"><option value="">เลือกหน่วยงาน</option>${mine.map(x => `<option ${mine.length === 1 ? 'selected' : ''}>${h(x)}</option>`).join('')}</select></label></div>`;
       if (kind === 'supply') {
         const shot = () => { d.$('#bi-shot').innerHTML = photo ? `<img src="${photo}" alt="รูปที่เลือก">` : `${icon('camera', 24)}<b>แตะเพื่อถ่ายหรือเลือกรูป</b>`; d.$('#bi-nophoto').hidden = !photo; renderIcons(); };
         d.$('#bi-photo').addEventListener('change', async e => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; try { photo = await shrinkPhoto(file); shot(); } catch (error) { toast(error.message, true); } });
         d.$('#bi-nophoto').addEventListener('click', () => { photo = ''; shot(); }); shot();
       }
-      if (kind === 'asset') { d.$('#bi-q').addEventListener('input', e => { q = e.target.value; list(); }); d.$$('[data-f]').forEach(el => el.addEventListener('change', () => { filter[el.dataset.f] = el.value; list(); })); list(); }
+      if (kind === 'asset') { d.$('#bi-q').addEventListener('input', e => { q = e.target.value; list(); }); d.$$('[data-f]').forEach(el => el.addEventListener('change', () => { filter[el.dataset.f] = [...el.selectedOptions].map(o => o.value); list(); })); list(); }
     };
     const list = () => {
       const used = new Set(db.items.map(i => i.asset)); const key = q.trim().toLocaleLowerCase();
@@ -343,13 +343,13 @@ export function renderBorrow(ctx) {
       // data-count คือจำนวนครุภัณฑ์ที่เพิ่มได้ ประเภทจะแคบลงตามหมวดหมู่ที่เลือก
       const value = { cat: a => ctx.categoryOf(a.category), type: a => String(a.asset_type || '').trim(), status: a => String(a.status || '').trim() };
       d.$$('[data-f]').forEach(el => {
-        const name = el.dataset.f; const from = name === 'type' && filter.cat ? open.filter(a => value.cat(a) === filter.cat) : open;
+        const name = el.dataset.f; const cats = name === 'type' && filter.cat.length ? filter.cat : null; const from = cats ? open.filter(a => cats.includes(value.cat(a))) : open;
         // รายการตามที่ตั้งค่าไว้ในระบบ รวมค่าที่มีในทะเบียนแต่ยังไม่อยู่ในรายการตั้งค่า
-        const options = [...new Set([...ctx.filterLists(filter.cat)[name], ...from.map(value[name])].filter(Boolean))].sort((a, b) => /^อื่น/.test(a) - /^อื่น/.test(b));
-        if (!options.includes(filter[name])) filter[name] = '';
-        el.innerHTML = `<option value="">ทั้งหมด</option>${options.map(o => `<option value="${h(o)}" data-count="${from.filter(a => value[name](a) === o).length}" ${o === filter[name] ? 'selected' : ''}>${h(o)}</option>`).join('')}`;
+        const options = [...new Set([...(cats || ['']).flatMap(cat => ctx.filterLists(cat)[name]), ...from.map(value[name])].filter(Boolean))].sort((a, b) => /^อื่น/.test(a) - /^อื่น/.test(b));
+        filter[name] = filter[name].filter(v => options.includes(v));
+        el.innerHTML = `${options.map(o => `<option value="${h(o)}" data-count="${from.filter(a => value[name](a) === o).length}" ${filter[name].includes(o) ? 'selected' : ''}>${h(o)}</option>`).join('')}`;
       });
-      const all = open.filter(a => Object.entries(filter).every(([name, v]) => !v || value[name](a) === v) && `${a.name} ${a.asset_code} ${a.department}`.toLocaleLowerCase().includes(key));
+      const all = open.filter(a => Object.entries(filter).every(([name, v]) => !v.length || v.includes(value[name](a))) && `${a.name} ${a.asset_code} ${a.department}`.toLocaleLowerCase().includes(key));
       d.$('#bi-list').innerHTML = all.slice(0, 60).map(a => `<div class="bw-opt bw-asset ${picked.has(String(a.id)) ? 'on' : ''}"><input type="checkbox" id="bi-as-${h(a.id)}" data-as="${h(a.id)}" ${picked.has(String(a.id)) ? 'checked' : ''}><button type="button" class="bw-th" data-view="${h(a.id)}" data-pic="${h(a.id)}" aria-label="ดูข้อมูล ${h(a.name)}">${icon('monitor', 20)}</button><label for="bi-as-${h(a.id)}"><span><strong>${h(a.name)}</strong><small>${h([a.asset_code, a.department].filter(Boolean).join(' · '))}</small></span></label><span class="bw-free">${h(a.status || '')}</span><button type="button" class="bw-view" data-view="${h(a.id)}">${icon('eye', 15)}<span>ดูข้อมูล</span></button></div>`).join('') + (all.length > 60 ? `<p class="bw-plain">แสดง 60 จาก ${all.length} รายการ พิมพ์ค้นหาเพื่อดูรายการอื่น</p>` : '') || empty(open.length ? 'ไม่พบครุภัณฑ์ตามตัวกรอง' : 'ไม่มีครุภัณฑ์ที่เพิ่มได้');
       d.$$('[data-as]').forEach(c => c.addEventListener('change', () => { picked[c.checked ? 'add' : 'delete'](c.dataset.as); c.closest('.bw-opt').classList.toggle('on', c.checked); })); bindView(d.$('#bi-list'));
       d.$$('[data-pic]').forEach(async slot => { const asset = ctx.assets.find(a => String(a.id) === slot.dataset.pic); const url = asset && await ctx.getThumb(asset).catch(() => null); if (url && slot.isConnected) slot.innerHTML = `<img src="${h(url)}" alt="" loading="lazy">`; });
