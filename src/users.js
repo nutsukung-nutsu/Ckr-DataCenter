@@ -2,6 +2,8 @@ import { ROLES, PERMISSIONS, roleInfo, roleLabel } from './roles.js';
 import './users.css';
 
 const MIGRATION_FILE = 'supabase/migrations/202612150001_four_level_user_roles.sql';
+const DEPARTMENT_MIGRATION_FILE = 'supabase/migrations/202612220002_department_recorders.sql';
+const DEPT_ROLE = 'dept_staff';
 
 // Demo data so the page can be previewed without Supabase.
 const demoUsers = [
@@ -16,17 +18,47 @@ let search = '';
 let roleFilter = 'all';
 
 export async function renderUserAccess(context) {
-  const { content, supabase, session, supabaseUrl, icon, renderIcons, toast, escapeHtml } = context;
+  const { content, departments = [], supabase, session, supabaseUrl, icon, renderIcons, toast, escapeHtml } = context;
   const projectId = supabaseUrl?.match(/^https:\/\/([^.]+)/)?.[1];
   const authUsersUrl = projectId ? `https://supabase.com/dashboard/project/${projectId}/auth/users` : 'https://supabase.com/dashboard';
   const currentUserId = session?.user?.id || 'demo-admin';
   let users = [];
   let invites = [];
   let loadError = '';
+  let departmentsReady = true;
+  let addDepartments = []; // departments picked in the add-user form
 
   const when = value => value ? `${new Date(value).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })} เวลา ${new Date(value).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` : 'ยังไม่เคยเข้าใช้';
   const roleOptions = selected => ROLES.map(role => `<option value="${role.key}" ${roleInfo(selected)?.key === role.key ? 'selected' : ''}>${role.label}</option>`).join('');
   const roleBadge = role => { const info = roleInfo(role); return `<span class="role-badge role-${info?.tone || 'none'}">${icon(info?.icon || 'circle-help', 13)} ${escapeHtml(roleLabel(role))}</span>`; };
+
+  const departmentNames = ids => (ids || []).map(id => departments.find(dept => String(dept.id) === String(id))?.value).filter(Boolean);
+  const departmentButton = (ids, attrs) => { const names = departmentNames(ids); return `<button type="button" class="user-depts ${names.length ? '' : 'is-empty'}" ${attrs} title="${escapeHtml(names.join(', ') || 'ยังไม่ได้กำหนดหน่วยงาน')}">${icon('building-2', 14)}<span>${names.length ? escapeHtml(names[0]) : 'เลือกหน่วยงาน'}</span>${names.length > 1 ? `<b>+${names.length - 1}</b>` : ''}${icon('chevron-down', 13)}</button>`; };
+
+  // Resolves with the chosen department ids, or null when cancelled.
+  function pickDepartments(title, selected = []) {
+    return new Promise(resolve => {
+      const chosen = new Set(selected.map(String));
+      const overlay = document.createElement('div');
+      overlay.className = 'user-password-dialog user-dept-dialog';
+      overlay.innerHTML = `<form class="panel" role="dialog" aria-modal="true" aria-label="หน่วยงานที่ลงข้อมูลได้"><h3>${icon('building-2', 18)} หน่วยงานที่ลงข้อมูลได้</h3><p>${escapeHtml(title)}</p><input type="search" placeholder="ค้นหาหน่วยงาน…" aria-label="ค้นหาหน่วยงาน" autocomplete="off" />
+        <div class="user-dept-list">${departments.map(dept => `<label data-name="${escapeHtml(dept.value.toLowerCase())}"><input type="checkbox" value="${escapeHtml(dept.id)}" ${chosen.has(String(dept.id)) ? 'checked' : ''} /><span>${escapeHtml(dept.value)}</span></label>`).join('') || '<p>ยังไม่มีหน่วยงาน เพิ่มได้ที่เมนูตั้งค่าระบบ</p>'}</div>
+        <div class="user-dialog-actions"><small></small><button type="button" class="button secondary" data-close>ยกเลิก</button><button type="submit" class="button primary">ตกลง</button></div></form>`;
+      document.body.append(overlay);
+      renderIcons();
+      const picked = () => [...overlay.querySelectorAll('[type="checkbox"]:checked')].map(box => box.value);
+      const sync = () => { const count = picked().length; overlay.querySelector('small').textContent = `เลือกแล้ว ${count} หน่วยงาน`; overlay.querySelector('[type="submit"]').disabled = !count; };
+      const close = value => { overlay.remove(); resolve(value); };
+      overlay.addEventListener('click', event => { if (event.target === overlay || event.target.closest('[data-close]')) close(null); });
+      overlay.addEventListener('keydown', event => { if (event.key === 'Escape') close(null); });
+      overlay.addEventListener('change', sync);
+      const searchBox = overlay.querySelector('[type="search"]');
+      searchBox.addEventListener('input', () => { const term = searchBox.value.trim().toLowerCase(); overlay.querySelectorAll('[data-name]').forEach(row => { row.hidden = !row.dataset.name.includes(term); }); });
+      searchBox.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
+      overlay.querySelector('form').addEventListener('submit', event => { event.preventDefault(); close(picked()); });
+      sync(); searchBox.focus();
+    });
+  }
 
   // Account creation and password reset run in the admin-create-user Edge Function (service key stays in Supabase).
   async function callAdminFunction(body) {
@@ -68,10 +100,13 @@ export async function renderUserAccess(context) {
   async function load() {
     loadError = '';
     if (!supabase) { users = demoUsers; invites = demoInvites; return; }
-    const [usersResult, invitesResult] = await Promise.all([
+    const [usersResult, invitesResult, userDepts, inviteDepts] = await Promise.all([
       supabase.rpc('list_app_users'),
       supabase.from('user_invitations').select('email,full_name,role,created_at').order('created_at', { ascending: false }),
+      supabase.from('user_roles').select('user_id,department_ids'),
+      supabase.from('user_invitations').select('email,department_ids'),
     ]);
+    departmentsReady = !userDepts.error && !inviteDepts.error;
     if (usersResult.error) {
       loadError = usersResult.error.message;
       // Fall back to the older table so the page still works before the migration is run.
@@ -79,6 +114,10 @@ export async function renderUserAccess(context) {
       users = (fallback.data || []).map(user => ({ ...user, is_active: true }));
     } else users = usersResult.data || [];
     invites = invitesResult.error ? [] : invitesResult.data || [];
+    const idsByUser = new Map((userDepts.data || []).map(row => [row.user_id, row.department_ids]));
+    const idsByEmail = new Map((inviteDepts.data || []).map(row => [row.email, row.department_ids]));
+    users.forEach(user => { user.department_ids = idsByUser.get(user.user_id) || []; });
+    invites.forEach(invite => { invite.department_ids = idsByEmail.get(invite.email) || []; });
   }
 
   function visibleUsers() {
@@ -94,7 +133,7 @@ export async function renderUserAccess(context) {
       const lock = self ? 'disabled title="ไม่สามารถเปลี่ยนสิทธิ์บัญชีที่กำลังใช้งาน"' : '';
       return `<tr class="${user.is_active === false ? 'user-disabled' : ''}">
         <td><div class="user-cell"><span class="user-avatar role-${roleInfo(user.role)?.tone || 'none'}">${escapeHtml((user.full_name || user.email || '?')[0].toUpperCase())}</span><div><input class="user-name-input" data-user-id="${escapeHtml(user.user_id)}" value="${escapeHtml(user.full_name || '')}" placeholder="เพิ่มชื่อ-นามสกุล" aria-label="ชื่อของ ${escapeHtml(user.email)}" maxlength="120" /><small>${escapeHtml(user.email)}${self ? ' · <b>บัญชีของคุณ</b>' : ''}</small></div></div></td>
-        <td><select class="role-select" data-user-id="${escapeHtml(user.user_id)}" ${lock}>${roleOptions(user.role)}</select></td>
+        <td><select class="role-select" data-user-id="${escapeHtml(user.user_id)}" ${lock}>${roleOptions(user.role)}</select>${user.role === DEPT_ROLE ? departmentButton(user.department_ids, `data-dept-user="${escapeHtml(user.user_id)}"`) : ''}</td>
         <td><button type="button" class="user-status-toggle ${user.is_active === false ? 'off' : 'on'}" data-user-id="${escapeHtml(user.user_id)}" ${lock}>${icon(user.is_active === false ? 'user-x' : 'user-check', 15)} ${user.is_active === false ? 'ปิดใช้งาน' : 'ใช้งานได้'}</button></td>
         <td><span class="user-last-seen">${escapeHtml(when(user.last_sign_in_at))}</span></td>
         <td><button type="button" class="user-password-button" data-password-user="${escapeHtml(user.user_id)}" data-password-email="${escapeHtml(user.email)}">${icon('key-round', 14)} ตั้งรหัสผ่าน</button></td>
@@ -104,22 +143,23 @@ export async function renderUserAccess(context) {
 
   function inviteRows() {
     if (!invites.length) return '';
-    return `<section class="panel user-invites"><div class="asset-panel-head"><div><h3>รอสร้างบัญชี (${invites.length})</h3><p>กำหนดสิทธิ์ไว้แล้ว ระบบจะใช้สิทธิ์นี้ทันทีเมื่อสร้างบัญชีด้วยอีเมลนี้</p></div><a class="button secondary" href="${authUsersUrl}" target="_blank" rel="noopener noreferrer">${icon('external-link', 15)} สร้างบัญชีใน Supabase</a></div><div class="table-scroll"><table><thead><tr><th>อีเมล</th><th>ชื่อ</th><th>สิทธิ์ที่จะได้รับ</th><th>บันทึกเมื่อ</th><th></th></tr></thead><tbody>${invites.map(invite => `<tr><td>${escapeHtml(invite.email)}</td><td>${escapeHtml(invite.full_name || '—')}</td><td>${roleBadge(invite.role)}</td><td>${escapeHtml(when(invite.created_at))}</td><td><button type="button" class="catalog-delete" data-cancel-invite="${escapeHtml(invite.email)}">ยกเลิก</button></td></tr>`).join('')}</tbody></table></div></section>`;
+    return `<section class="panel user-invites"><div class="asset-panel-head"><div><h3>รอสร้างบัญชี (${invites.length})</h3><p>กำหนดสิทธิ์ไว้แล้ว ระบบจะใช้สิทธิ์นี้ทันทีเมื่อสร้างบัญชีด้วยอีเมลนี้</p></div><a class="button secondary" href="${authUsersUrl}" target="_blank" rel="noopener noreferrer">${icon('external-link', 15)} สร้างบัญชีใน Supabase</a></div><div class="table-scroll"><table><thead><tr><th>อีเมล</th><th>ชื่อ</th><th>สิทธิ์ที่จะได้รับ</th><th>บันทึกเมื่อ</th><th></th></tr></thead><tbody>${invites.map(invite => `<tr><td>${escapeHtml(invite.email)}</td><td>${escapeHtml(invite.full_name || '—')}</td><td>${roleBadge(invite.role)}${invite.role === DEPT_ROLE ? `<small class="invite-depts">${escapeHtml(departmentNames(invite.department_ids).join(', ') || 'ยังไม่ได้กำหนดหน่วยงาน')}</small>` : ''}</td><td>${escapeHtml(when(invite.created_at))}</td><td><button type="button" class="catalog-delete" data-cancel-invite="${escapeHtml(invite.email)}">ยกเลิก</button></td></tr>`).join('')}</tbody></table></div></section>`;
   }
 
   function matrix() {
-    return `<section class="panel permission-matrix"><div class="asset-panel-head"><div><h3>ตารางสิทธิ์การใช้งาน</h3><p>สิ่งที่แต่ละบทบาททำได้ · ฐานข้อมูลบังคับใช้ตามตารางนี้ด้วย</p></div></div><div class="table-scroll"><table><thead><tr><th>การใช้งาน</th>${ROLES.map(role => `<th class="matrix-role">${role.label}</th>`).join('')}</tr></thead><tbody>${PERMISSIONS.map(permission => `<tr><td>${permission.label}</td>${ROLES.map(role => `<td class="matrix-cell">${permission.roles.includes(role.key) ? `<span class="matrix-yes" aria-label="ได้">${icon('check', 16)}</span>` : '<span class="matrix-no" aria-label="ไม่ได้">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
+    return `<section class="panel permission-matrix"><div class="asset-panel-head"><div><h3>ตารางสิทธิ์การใช้งาน</h3><p>สิ่งที่แต่ละบทบาททำได้ · ฐานข้อมูลบังคับใช้ตามตารางนี้ด้วย</p></div></div><div class="table-scroll"><table><thead><tr><th>การใช้งาน</th>${ROLES.map(role => `<th class="matrix-role">${role.label}</th>`).join('')}</tr></thead><tbody>${PERMISSIONS.map(permission => `<tr><td>${permission.label}</td>${ROLES.map(role => `<td class="matrix-cell">${permission.roles.includes(role.key) ? `<span class="matrix-yes" aria-label="ได้">${icon('check', 16)}</span>` : permission.scoped?.includes(role.key) ? `<span class="matrix-scoped">${icon('building-2', 14)} เฉพาะหน่วยงานตน</span>` : '<span class="matrix-no" aria-label="ไม่ได้">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
   }
 
   function draw() {
     const counts = Object.fromEntries(ROLES.map(role => [role.key, users.filter(user => roleInfo(user.role)?.key === role.key && user.is_active !== false).length]));
     const disabled = users.filter(user => user.is_active === false).length;
-    content.innerHTML = `<div class="page-heading"><div><span class="section-kicker">USER MANAGEMENT</span><h1>จัดการผู้ใช้งาน</h1><p>เพิ่มผู้ใช้ กำหนดสิทธิ์ 4 ระดับ และปิดการใช้งานบัญชีที่ไม่ใช้แล้ว</p></div><div class="heading-actions"><button class="button secondary" id="refresh-users">${icon('rotate-cw', 15)} รีเฟรช</button></div></div>
+    content.innerHTML = `<div class="page-heading"><div><span class="section-kicker">USER MANAGEMENT</span><h1>จัดการผู้ใช้งาน</h1><p>เพิ่มผู้ใช้ กำหนดสิทธิ์ 5 ระดับ และปิดการใช้งานบัญชีที่ไม่ใช้แล้ว</p></div><div class="heading-actions"><button class="button secondary" id="refresh-users">${icon('rotate-cw', 15)} รีเฟรช</button></div></div>
       ${!supabase ? '<div class="settings-readonly">โหมดตัวอย่าง · ข้อมูลในหน้านี้เป็นตัวอย่างและจะไม่ถูกบันทึก</div>' : ''}
       ${loadError ? `<div class="settings-readonly user-migration-warning">${icon('triangle-alert', 16)} ฐานข้อมูลยังไม่รองรับการจัดการผู้ใช้แบบใหม่ ให้รันไฟล์ <code>${MIGRATION_FILE}</code> ใน Supabase SQL Editor ก่อน (${escapeHtml(loadError)})</div>` : ''}
+      ${!loadError && !departmentsReady ? `<div class="settings-readonly user-migration-warning">${icon('triangle-alert', 16)} ยังกำหนดผู้ลงข้อมูลหน่วยงานไม่ได้ ให้รันไฟล์ <code>${DEPARTMENT_MIGRATION_FILE}</code> ใน Supabase SQL Editor ก่อน</div>` : ''}
       <section class="role-summary">${ROLES.map(role => `<button type="button" class="role-card role-${role.tone} ${roleFilter === role.key ? 'active' : ''}" data-role-filter="${role.key}"><span class="role-card-icon">${icon(role.icon, 20)}</span><span class="role-card-text"><strong>${role.label}</strong><small>${role.description}</small></span><b>${counts[role.key]}</b></button>`).join('')}</section>
       <section class="panel user-add"><div class="asset-panel-head"><div><h3>เพิ่มผู้ใช้ / กำหนดสิทธิ์</h3><p>ใส่รหัสผ่านเพื่อสร้างบัญชีให้ใช้งานได้ทันที · ถ้ามีบัญชีอยู่แล้ว ระบบจะเปลี่ยนสิทธิ์ (และรหัสผ่านถ้าใส่)</p></div></div>
-        <form id="add-user-form" class="user-add-form"><label><span>อีเมล</span><input name="email" type="email" required placeholder="name@ckr.ac.th" autocomplete="off" /></label><label><span>ชื่อ</span><input name="firstName" maxlength="60" placeholder="ชื่อ" /></label><label><span>นามสกุล</span><input name="lastName" maxlength="60" placeholder="นามสกุล" /></label><label><span>รหัสผ่าน</span><input name="password" type="password" minlength="6" autocomplete="new-password" placeholder="อย่างน้อย 6 ตัวอักษร" /></label><label><span>สิทธิ์</span><select name="role">${roleOptions('viewer')}</select></label><button type="submit" class="button primary">${icon('user-plus', 16)} บันทึกสิทธิ์</button></form>
+        <form id="add-user-form" class="user-add-form"><label><span>อีเมล</span><input name="email" type="email" required placeholder="name@ckr.ac.th" autocomplete="off" /></label><label><span>ชื่อ</span><input name="firstName" maxlength="60" placeholder="ชื่อ" /></label><label><span>นามสกุล</span><input name="lastName" maxlength="60" placeholder="นามสกุล" /></label><label><span>รหัสผ่าน</span><input name="password" type="password" minlength="6" autocomplete="new-password" placeholder="อย่างน้อย 6 ตัวอักษร" /></label><label><span>สิทธิ์</span><select name="role">${roleOptions('viewer')}</select></label><div class="user-add-depts" id="add-user-depts" hidden></div><button type="submit" class="button primary">${icon('user-plus', 16)} บันทึกสิทธิ์</button></form>
         <p class="user-add-note">${icon('info', 14)} ถ้าไม่ใส่รหัสผ่าน ระบบจะจำสิทธิ์ไว้ แล้วสร้างบัญชีภายหลังที่ <a href="${authUsersUrl}" target="_blank" rel="noopener noreferrer">Supabase → Authentication → Users</a> · ผู้ใช้เปลี่ยนชื่อและรหัสผ่านเองได้ที่เมนู “ข้อมูลของฉัน” (คลิกชื่อมุมขวาบน)</p>
       </section>
       ${inviteRows()}
@@ -153,7 +193,19 @@ export async function renderUserAccess(context) {
 
   function bindRows() {
     content.querySelectorAll('.role-select').forEach(select => select.addEventListener('change', async () => {
-      if (await updateUser(select.dataset.userId, { role: select.value }, `เปลี่ยนสิทธิ์เป็น “${roleLabel(select.value)}” แล้ว`)) draw();
+      const changes = { role: select.value };
+      if (select.value === DEPT_ROLE) {
+        const user = users.find(item => item.user_id === select.dataset.userId);
+        const ids = await pickDepartments(user?.full_name || user?.email || '', user?.department_ids);
+        if (!ids) return redrawRows();
+        changes.department_ids = ids;
+      }
+      if (await updateUser(select.dataset.userId, changes, `เปลี่ยนสิทธิ์เป็น “${roleLabel(select.value)}” แล้ว`)) draw();
+    }));
+    content.querySelectorAll('[data-dept-user]').forEach(button => button.addEventListener('click', async () => {
+      const user = users.find(item => item.user_id === button.dataset.deptUser);
+      const ids = user && await pickDepartments(user.full_name || user.email, user.department_ids);
+      if (ids && await updateUser(user.user_id, { department_ids: ids }, `กำหนดหน่วยงาน ${ids.length} แห่งแล้ว`)) redrawRows();
     }));
     content.querySelectorAll('.user-status-toggle').forEach(button => button.addEventListener('click', async () => {
       const user = users.find(item => item.user_id === button.dataset.userId);
@@ -182,7 +234,20 @@ export async function renderUserAccess(context) {
       invites = invites.filter(invite => invite.email !== email);
       draw(); toast('ยกเลิกการกำหนดสิทธิ์ล่วงหน้าแล้ว');
     }));
-    content.querySelector('#add-user-form').addEventListener('submit', async event => {
+    const addForm = content.querySelector('#add-user-form'), addDepts = content.querySelector('#add-user-depts');
+    addDepartments = [];
+    const drawAddDepts = () => {
+      addDepts.hidden = addForm.elements.role.value !== DEPT_ROLE;
+      addDepts.innerHTML = `<span>หน่วยงานที่ลงข้อมูลได้</span>${departmentButton(addDepartments, 'data-add-depts')}`;
+      renderIcons();
+    };
+    addForm.elements.role.addEventListener('change', drawAddDepts);
+    addDepts.addEventListener('click', async event => {
+      if (!event.target.closest('[data-add-depts]')) return;
+      const ids = await pickDepartments(addForm.elements.email.value.trim() || 'ผู้ใช้ใหม่', addDepartments);
+      if (ids) { addDepartments = ids; drawAddDepts(); }
+    });
+    addForm.addEventListener('submit', async event => {
       event.preventDefault();
       const form = event.currentTarget;
       const email = form.elements.email.value.trim().toLowerCase();
@@ -191,26 +256,42 @@ export async function renderUserAccess(context) {
       const role = form.elements.role.value;
       const submit = form.querySelector('button[type="submit"]');
       if (password && password.length < 6) return toast('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร', true);
+      const deptIds = role === DEPT_ROLE ? addDepartments : [];
+      if (role === DEPT_ROLE && !departmentsReady) return toast(`ยังไม่ได้รันไฟล์ ${DEPARTMENT_MIGRATION_FILE} ใน Supabase`, true);
+      if (role === DEPT_ROLE && !deptIds.length) return toast('เลือกหน่วยงานที่ลงข้อมูลได้อย่างน้อย 1 หน่วยงาน', true);
+      // The account is saved as a view-only user first; the department role and its departments are then written together.
+      const firstRole = role === DEPT_ROLE ? 'viewer' : role;
+      const saveDepartments = async status => {
+        if (role !== DEPT_ROLE) return true;
+        const { data, error } = await supabase.from(status === 'invited' ? 'user_invitations' : 'user_roles').update({ role, department_ids: deptIds }).eq('email', email).select('email');
+        if (!error && data?.length) return true;
+        toast(`บันทึกผู้ใช้แล้วเป็น “${roleLabel('viewer')}” แต่กำหนดหน่วยงานไม่สำเร็จ${error ? `: ${error.message}` : ''}`, true);
+        return false;
+      };
       submit.disabled = true;
       let result = 'invited';
       if (supabase && password) {
-        const { data, error } = await callAdminFunction({ action: 'create', email, password, role, full_name: fullName || null });
+        const { data, error } = await callAdminFunction({ action: 'create', email, password, role: firstRole, full_name: fullName || null });
         submit.disabled = false;
         if (error) return toast(error, true);
         result = data.status;
+        const saved = await saveDepartments(result);
         await load();
+        if (!saved) return draw();
       } else if (supabase) {
-        const { data, error } = await supabase.rpc('admin_set_user_access', { p_email: email, p_role: role, p_full_name: fullName || null });
+        const { data, error } = await supabase.rpc('admin_set_user_access', { p_email: email, p_role: firstRole, p_full_name: fullName || null });
         submit.disabled = false;
         if (error) return toast(`บันทึกไม่สำเร็จ: ${error.message}`, true);
         result = data;
+        const saved = await saveDepartments(result);
         await load();
+        if (!saved) return draw();
       } else {
         submit.disabled = false;
         const existing = users.find(user => user.email === email);
-        if (existing) { Object.assign(existing, { role, is_active: true, ...(fullName ? { full_name: fullName } : {}) }); result = 'updated'; }
-        else if (password) { users = [...users, { user_id: `demo-${Date.now()}`, email, full_name: fullName, role, is_active: true, last_sign_in_at: null }]; result = 'created'; }
-        else invites = [{ email, full_name: fullName, role, created_at: new Date().toISOString() }, ...invites.filter(invite => invite.email !== email)];
+        if (existing) { Object.assign(existing, { role, department_ids: deptIds, is_active: true, ...(fullName ? { full_name: fullName } : {}) }); result = 'updated'; }
+        else if (password) { users = [...users, { user_id: `demo-${Date.now()}`, email, full_name: fullName, role, department_ids: deptIds, is_active: true, last_sign_in_at: null }]; result = 'created'; }
+        else invites = [{ email, full_name: fullName, role, department_ids: deptIds, created_at: new Date().toISOString() }, ...invites.filter(invite => invite.email !== email)];
       }
       draw();
       toast(result === 'created' ? `สร้างบัญชี ${email} แล้ว · เข้าสู่ระบบด้วยรหัสผ่านที่ตั้งไว้ได้ทันที` : result === 'updated' ? `กำหนดสิทธิ์ ${email} เป็น “${roleLabel(role)}” แล้ว${password ? ' และเปลี่ยนรหัสผ่านแล้ว' : ''}` : `บันทึกสิทธิ์ล่วงหน้าแล้ว · สร้างบัญชี ${email} ใน Supabase เพื่อเริ่มใช้งาน`);

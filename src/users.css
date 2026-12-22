@@ -1,5 +1,5 @@
 /* User management page (teal theme) */
-.role-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.role-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-bottom:16px}
 .role-card{display:flex;align-items:center;gap:12px;padding:16px;border:1px solid #d6eeef;border-radius:15px;background:#fff;text-align:left;cursor:pointer;box-shadow:0 7px 22px rgba(29,78,97,.055);transition:transform .15s,box-shadow .15s,border-color .15s;font:inherit;color:#24474f}
 .role-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(11,93,107,.1)}
 .role-card.active{border-color:var(--teal-600);box-shadow:0 0 0 3px rgba(21,149,162,.18)}
@@ -75,3 +75,29 @@ button.header-user:hover{background:rgba(255,255,255,.26)}
 @media(max-width:860px){.profile-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.profile-form{grid-template-columns:1fr}}
 @media(max-width:1100px){button.header-user{display:flex!important;padding:0 5px}button.header-user span{display:none}}
+
+/* ผู้ลงข้อมูลหน่วยงาน */
+.role-dept .role-card-icon,.user-avatar.role-dept{background:#ece8fb;color:#5b45b0}
+.role-badge.role-dept{background:#ece8fb;color:#4b3899}
+@media(min-width:1101px) and (max-width:1500px){.role-card{padding:14px 12px;gap:10px}}
+.user-depts{display:inline-flex;align-items:center;gap:6px;max-width:260px;height:34px;margin-left:8px;padding:0 10px;border:1px solid #d9d1f5;border-radius:9px;background:#f7f5fe;color:#4b3899;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;vertical-align:middle}
+.user-depts:hover{border-color:#8f7bdc}
+.user-depts span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-depts b{padding:1px 6px;border-radius:999px;background:#ded6f8;font-size:11.5px}
+.user-depts svg{flex:none}
+.user-depts.is-empty{background:#fff6e5;border-color:#f4d48f;color:#8a5a00}
+.user-add-depts{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:4px;font-size:13px;font-weight:600;color:#3b5d66}
+.user-add-depts[hidden]{display:none}
+.invite-depts{display:block;margin-top:4px;color:#5d7a82}
+.user-dept-list{display:grid;gap:2px;max-height:min(320px,45vh);overflow:auto;border:1px solid #e0eeef;border-radius:10px;padding:6px}
+.user-password-dialog .user-dept-list label{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;font-size:14px;font-weight:500;cursor:pointer}
+.user-password-dialog .user-dept-list label[hidden]{display:none}
+.user-password-dialog .user-dept-list label:hover{background:var(--teal-50)}
+.user-password-dialog .user-dept-list label:has(:checked){background:var(--teal-100);font-weight:700}
+.user-password-dialog .user-dept-list input{width:18px;height:18px;padding:0;accent-color:var(--teal-700)}
+.user-dept-dialog .user-dialog-actions{align-items:center}
+.user-dept-dialog .user-dialog-actions small{margin-right:auto;color:#5d7a82}
+.matrix-scoped{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:#ece8fb;color:#4b3899;font-size:12px;font-weight:700;white-space:nowrap}
+@media(max-width:560px){.user-depts{margin:6px 0 0}}
+@media(min-width:1101px){.user-add-depts{order:1}}
+.user-password-dialog form.panel{background:#fff}
