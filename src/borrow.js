@@ -338,13 +338,14 @@ export function renderBorrow(ctx) {
     const list = () => {
       const used = new Set(db.items.map(i => i.asset)); const key = q.trim().toLocaleLowerCase();
       const open = ctx.assets.filter(a => !used.has(String(a.id)) && canEditDepartment(a.department));
-      // ตัวเลือกมาจากครุภัณฑ์ที่เพิ่มได้จริง ประเภทจะแคบลงตามหมวดหมู่ที่เลือก
+      // ตัวเลขในวงเล็บคือจำนวนครุภัณฑ์ที่เพิ่มได้ ประเภทจะแคบลงตามหมวดหมู่ที่เลือก
       const value = { cat: a => ctx.categoryOf(a.category), type: a => String(a.asset_type || '').trim(), status: a => String(a.status || '').trim() };
       d.$$('[data-f]').forEach(el => {
         const name = el.dataset.f; const from = name === 'type' && filter.cat ? open.filter(a => value.cat(a) === filter.cat) : open;
-        const options = [...new Set(from.map(value[name]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th'));
+        // รายการตามที่ตั้งค่าไว้ในระบบ รวมค่าที่มีในทะเบียนแต่ยังไม่อยู่ในรายการตั้งค่า
+        const options = [...new Set([...ctx.filterLists(filter.cat)[name], ...from.map(value[name])].filter(Boolean))];
         if (!options.includes(filter[name])) filter[name] = '';
-        el.innerHTML = `<option value="">ทั้งหมด</option>${options.map(o => `<option ${o === filter[name] ? 'selected' : ''}>${h(o)}</option>`).join('')}`;
+        el.innerHTML = `<option value="">ทั้งหมด</option>${options.map(o => `<option value="${h(o)}" ${o === filter[name] ? 'selected' : ''}>${h(o)} (${from.filter(a => value[name](a) === o).length})</option>`).join('')}`;
       });
       const all = open.filter(a => Object.entries(filter).every(([name, v]) => !v || value[name](a) === v) && `${a.name} ${a.asset_code} ${a.department}`.toLocaleLowerCase().includes(key));
       d.$('#bi-list').innerHTML = all.slice(0, 60).map(a => `<div class="bw-opt bw-asset ${picked.has(String(a.id)) ? 'on' : ''}"><input type="checkbox" id="bi-as-${h(a.id)}" data-as="${h(a.id)}" ${picked.has(String(a.id)) ? 'checked' : ''}><button type="button" class="bw-th" data-view="${h(a.id)}" data-pic="${h(a.id)}" aria-label="ดูข้อมูล ${h(a.name)}">${icon('monitor', 20)}</button><label for="bi-as-${h(a.id)}"><span><strong>${h(a.name)}</strong><small>${h([a.asset_code, a.department].filter(Boolean).join(' · '))}</small></span></label><span class="bw-free">${h(a.status || '')}</span><button type="button" class="bw-view" data-view="${h(a.id)}">${icon('eye', 15)}<span>ดูข้อมูล</span></button></div>`).join('') + (all.length > 60 ? `<p class="bw-plain">แสดง 60 จาก ${all.length} รายการ พิมพ์ค้นหาเพื่อดูรายการอื่น</p>` : '') || empty(open.length ? 'ไม่พบครุภัณฑ์ตามตัวกรอง' : 'ไม่มีครุภัณฑ์ที่เพิ่มได้');
