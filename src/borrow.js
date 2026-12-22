@@ -126,16 +126,32 @@ export function renderBorrow(ctx) {
     return `<ol class="bw-steps">${list.map((x, i) => `<li class="${x.stop ? 'stop' : x.done ? 'done' : i === now ? 'now' : ''}"><i>${i + 1}</i><strong>${x.title}</strong><span>${h(x.who)}</span><small>${x.when}</small></li>`).join('')}</ol>`;
   }
 
+  // การ์ดใบยืมแนวนอน: ของและผู้ยืม | ขั้นตอน | กำหนดคืนและปุ่มทำงาน
+  function loanCard(l) {
+    const total = S.span(l.start, l.due); const status = S.status(l); const key = status.key;
+    const items = l.lines.map(x => ({ x, item: S.itemOf(x.item) })); const first = items[0];
+    const back = l.state === 'returned' ? l.lines.flatMap(x => x.returns.map(r => r.date)).sort().at(-1) : null;
+    const [label, date] = back ? ['คืนแล้วเมื่อ', back] : ['กำหนดคืน', l.due];
+    const gone = Math.min(100, Math.max(6, S.span(l.start, S.today()) / total * 100));
+    return `<article class="bw-lc s-${key}">
+      <header><b>${l.no}</b>${pill(l)}</header>
+      <div class="bw-lc-who">
+        <div class="bw-lc-item"><span class="bw-img" data-th="${h(first.x.item)}">${icon(first.item?.kind === 'supply' ? 'cable' : 'monitor', 30)}</span><div><h4>${h(first.x.name)}</h4><p>${h(first.x.code || '')}</p><em>${first.x.qty} ${h(first.x.unit)}</em>${items.length > 1 ? `<em class="more">และอีก ${items.length - 1} รายการ</em>` : ''}</div></div>
+        <div class="bw-lc-user"><i class="bw-avatar">${h(l.borrower.replace(/^(นางสาว|นาง|นาย)\s*/, '').charAt(0))}</i><div><strong>${h(l.borrower)}</strong><small>${h([l.borrower_dept, l.purpose].filter(Boolean).join(' · '))}</small></div></div>
+      </div>
+      <div class="bw-lc-steps">${steps(l)}</div>
+      <aside>
+        <div class="bw-lc-due"><small>${label}</small><strong>${S.thDate(date)}</strong><span>ยืม ${S.thDate(l.start)} · ${total} วัน</span>${l.state === 'out' ? `<span class="bw-prog s-${key}"><i style="width:${gone}%"></i></span>` : ''}</div>
+        <div class="bw-loan-act">${l.state === 'request' && canLoan(l) ? `<button class="button primary" data-ok="${l.id}">${icon('check', 16)} อนุมัติ</button>` : ''}${l.state === 'out' && canLoan(l) ? `<button class="button primary" data-return="${l.id}">${icon('undo-2', 16)} รับคืน</button>` : ''}<button class="button secondary" data-loan="${l.id}">ดูรายละเอียด</button></div>
+      </aside></article>`;
+  }
+
   function drawLoans() {
     const tests = { active: S.isActive, mine: isMine, request: l => l.state === 'request', out: l => l.state === 'out', booked: l => l.state === 'booked', soon: l => S.status(l).key === 'soon', overdue: l => S.status(l).key === 'overdue', all: () => true };
     const base = db.loans.filter(l => l.lines.some(x => matchItem(S.itemOf(x.item))) && hit(`${l.no} ${l.borrower} ${l.borrower_dept} ${l.purpose} ${l.lines.map(x => `${x.name} ${x.code}`).join(' ')}`));
     const rows = base.filter(tests[state.loans]).sort((a, b) => S.isActive(b) - S.isActive(a) || a.due.localeCompare(b.due));
     body.innerHTML = `<div class="bw-chips">${[['active', 'ที่ยังไม่จบ'], ['mine', 'ของฉัน'], ['request', 'รออนุมัติ'], ['booked', 'จองไว้'], ['out', 'กำลังยืม'], ['soon', 'ใกล้ครบกำหนด'], ['overdue', 'เกินกำหนด'], ['all', 'ทั้งหมด']].map(([k, t]) => `<button data-f="${k}" class="${k === state.loans ? 'active' : ''}">${t} <small>${base.filter(tests[k]).length}</small></button>`).join('')}</div>
-      ${rows.length ? `<div class="bw-loans">${rows.map(l => { const total = S.span(l.start, l.due); const gone = Math.min(total, Math.max(0, S.span(l.start, S.today()))); 
-        return `<article class="bw-loan bw-loan-wide"><div class="bw-loan-top"><small>${l.no}</small>${pill(l)}</div><h4>${h(l.borrower)}</h4><p>${h([l.borrower_dept, l.purpose].filter(Boolean).join(' · '))}</p>
-          <ul>${l.lines.slice(0, 3).map(x => `<li><span>${h(x.name)}</span><b>${x.returns.length && S.left(x) ? `ค้าง ${S.left(x)} / ` : ''}${x.qty} ${h(x.unit)}</b></li>`).join('')}${l.lines.length > 3 ? `<li class="more">และอีก ${l.lines.length - 3} รายการ</li>` : ''}</ul>
-          ${steps(l)}<div class="bw-loan-dates"><span>${S.thDate(l.start)}</span><b>${total} วัน</b><span>${S.thDate(l.due)}</span></div>
-          <div class="bw-loan-act"><button class="button secondary" data-loan="${l.id}">ดูรายละเอียด</button>${l.state === 'request' && canLoan(l) ? `<button class="button primary" data-ok="${l.id}">${icon('check', 16)} อนุมัติ</button>` : ''}${l.state === 'out' && canLoan(l) ? `<button class="button primary" data-return="${l.id}">${icon('undo-2', 16)} รับคืน</button>` : ''}</div></article>`; }).join('')}</div>` : empty('ไม่มีใบยืมในกลุ่มนี้')}`;
+      ${rows.length ? `<div class="bw-loans">${rows.map(loanCard).join('')}</div>` : empty('ไม่มีใบยืมในกลุ่มนี้')}`;
     body.querySelectorAll('[data-ok]').forEach(b => b.addEventListener('click', () => doApprove(S.loanOf(b.dataset.ok))));
     body.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { state.loans = b.dataset.f; draw(); }));
   }
