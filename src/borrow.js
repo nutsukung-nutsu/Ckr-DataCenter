@@ -129,10 +129,11 @@ export function renderBorrow(ctx) {
   // การ์ดใบยืมแนวนอน: ของและผู้ยืม | ขั้นตอน | กำหนดคืนและปุ่มทำงาน
   // ผู้ยืมแจ้งคืน/ขอขยายเองได้ ส่วนผู้ดูแลเห็นคำขอแล้วกดรับคืนหรืออนุมัติ
   const asBorrower = l => l.state === 'out' && isMine(l) && !canLoan(l);
-  function notices(l) {
+  // actions = ปุ่มตอบคำขอขยาย วางไว้แถวเดียวกับคำขอ (หน้าต่างใบยืมวางปุ่มไว้ท้ายหน้าต่างแทน)
+  function notices(l, actions = '') {
     if (l.state !== 'out') return '';
     const back = l.return_notice ? `<p class="bw-note back">${icon('bell-ring', 15)}<span>${asBorrower(l) ? 'แจ้งคืนแล้ว รอผู้ดูแลรับของ' : 'ผู้ยืมแจ้งคืนแล้ว'}</span></p>` : '';
-    const more = l.extend_due ? `<p class="bw-note more">${icon('calendar-clock', 15)}<span>${asBorrower(l) ? 'รออนุมัติขยายถึง' : 'ขอขยายถึง'} <b>${S.thDate(l.extend_due)}</b>${l.extend_reason ? ` · ${h(l.extend_reason)}` : ''}</span></p>` : '';
+    const more = l.extend_due ? `<p class="bw-note more">${icon('calendar-clock', 15)}<span>${asBorrower(l) ? 'รออนุมัติขยายถึง' : 'ขอขยายถึง'} <b>${S.thDate(l.extend_due)}</b>${l.extend_reason ? ` · ${h(l.extend_reason)}` : ''}</span>${actions ? `<span class="bw-note-act">${actions}</span>` : ''}</p>` : '';
     return back + more;
   }
   // บนใบยืมของตัวเองมีปุ่มแจ้งเสมอ แม้เป็นผู้ดูแลหน่วยงานเจ้าของด้วย
@@ -170,9 +171,9 @@ export function renderBorrow(ctx) {
       <div class="bw-lc-steps">${steps(l)}</div>
       <aside>
         <div class="bw-lc-due"><small>${label}</small><strong>${S.thDate(date)}</strong><span>ยืม ${S.thDate(l.start)} · ${total} วัน</span>${l.state === 'out' ? `<span class="bw-prog s-${key}"><i style="width:${gone}%"></i></span>` : ''}</div>
-        ${notices(l)}
-        <div class="bw-loan-act">${myOut(l) ? borrowerButtons(l) : ''}${answerButtons(l)}${l.state === 'request' && canLoan(l) ? `<button class="button primary" data-ok="${l.id}">${icon('check', 16)} อนุมัติ</button>` : ''}${l.state === 'out' && canLoan(l) ? `<button class="button primary" data-return="${l.id}">${icon('undo-2', 16)} รับคืน</button>` : ''}<button class="button secondary" data-loan="${l.id}">ดูรายละเอียด</button></div>
-      </aside></article>`;
+      </aside>
+      ${notices(l, answerButtons(l))}
+      <div class="bw-loan-act"><button class="button secondary" data-loan="${l.id}">ดูรายละเอียด</button>${myOut(l) ? borrowerButtons(l) : ''}${l.state === 'request' && canLoan(l) ? `<button class="button primary" data-ok="${l.id}">${icon('check', 16)} อนุมัติ</button>` : ''}${l.state === 'out' && canLoan(l) ? `<button class="button primary" data-return="${l.id}">${icon('undo-2', 16)} รับคืน</button>` : ''}</div></article>`;
   }
 
   function drawLoans() {
