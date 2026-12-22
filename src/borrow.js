@@ -242,9 +242,32 @@ export function renderBorrow(ctx) {
       <div class="bw-card-act"><button data-hist="${h(i.id)}">${icon('history', 16)} ประวัติ</button><button class="go" data-borrow="${h(i.id)}">${icon('plus', 16)} ยืม</button></div></article>`;
   }
 
+  // ปฏิทินรายเดือนของของชิ้นเดียว: สีบอกสถานะ รายชื่อผู้ยืมอยู่ใต้ปฏิทิน
+  function calendar(item, month) {
+    const today = S.today(); const [y, m] = month.split('-').map(Number);
+    const first = `${month}-01`; const count = new Date(Date.UTC(y, m, 0)).getUTCDate(); const last = S.addDays(first, count - 1);
+    const rank = { overdue: 0, soon: 1, out: 2, booked: 3, request: 4, returned: 5 };
+    const spans = db.loans.filter(l => l.state !== 'cancelled').flatMap(l => {
+      const x = l.lines.find(x => x.item === item.id); if (!x) return [];
+      const end = S.left(x) ? S.endOf(l) : x.returns.at(-1).date; const status = S.left(x) ? S.status(l) : { key: 'returned', label: 'คืนแล้ว' };
+      return [{ l, x, from: l.start, to: end < l.start ? l.start : end, status }];
+    }).filter(v => v.from <= last && v.to >= first).sort((a, b) => rank[a.status.key] - rank[b.status.key] || a.from.localeCompare(b.from));
+    const cells = Array.from({ length: count }, (_, i) => {
+      const day = S.addDays(first, i); const here = spans.filter(v => v.from <= day && v.to >= day); const v = here[0];
+      const used = here.filter(v => v.status.key !== 'returned').reduce((n, v) => n + S.left(v.x), 0);
+      const cls = [v ? `busy s-${v.status.key}` : '', v && (day === v.from) ? 'from' : '', v && (day === v.to) ? 'to' : '', day === today ? 'today' : '', day < today ? 'past' : ''].join(' ');
+      const inner = `<b>${i + 1}</b>${item.qty > 1 && used ? `<small>${used}/${item.qty}</small>` : here.length > 1 ? `<small>${here.length} ใบ</small>` : ''}`;
+      return v ? `<button type="button" class="bw-day ${cls}" data-loan="${v.l.id}" title="${h(v.l.borrower)} · ${period(v.l)}">${inner}</button>` : `<span class="bw-day ${cls}">${inner}</span>`;
+    }).join('');
+    const names = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+    return `<div class="bw-line-head"><h3 class="bw-h3">ปฏิทินการยืม</h3><div class="bw-move"><button type="button" data-month="-1" aria-label="เดือนก่อน">${icon('chevron-left', 18)}</button><button type="button" data-month="0">วันนี้</button><button type="button" data-month="1" aria-label="เดือนถัดไป">${icon('chevron-right', 18)}</button></div></div>
+      <div class="bw-cal"><p class="bw-cal-month">${names[m - 1]} ${y + 543}</p><div class="bw-week">${['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map(w => `<span>${w}</span>`).join('')}</div><div class="bw-days">${'<span></span>'.repeat(new Date(`${first}T00:00:00Z`).getUTCDay())}${cells}</div>
+        <div class="bw-legend">${[['out', 'กำลังยืม'], ['soon', 'ใกล้ครบกำหนด'], ['overdue', 'เกินกำหนด'], ['booked', 'จองไว้'], ['request', 'รออนุมัติ'], ['returned', 'คืนแล้ว']].map(([k, t]) => `<span class="s-${k}"><i></i>${t}</span>`).join('')}</div></div>`;
+  }
+
   // หน้าต่างของอุปกรณ์หนึ่งชิ้น: ไทม์ไลน์ปัจจุบัน + ประวัติยืม-คืน
   function openItem(item) {
-    const st = stats(item); let from = S.addDays(S.today(), -10);
+    const st = stats(item); let month = S.today().slice(0, 7);
     const past = db.loans.filter(l => l.state !== 'cancelled' && l.lines.some(x => x.item === item.id)).sort((a, b) => b.start.localeCompare(a.start)).map(l => ({ l, x: l.lines.find(x => x.item === item.id) }));
     const d = dialog({ title: item.name, sub: [item.code, item.department].filter(Boolean).join(' · '), ic: 'package-open', html: `<section class="af-section bw-item-top"><span class="bw-img" data-th="${h(item.id)}">${icon(item.kind === 'asset' ? 'monitor' : 'cable', 34)}</span><dl><div><dt>ยืมแล้ว</dt><dd>${st.times}<small> ครั้ง</small></dd></div><div><dt>รวมเวลา</dt><dd>${st.days}<small> วัน</small></dd></div><div><dt>ว่างวันนี้</dt><dd>${st.free}<small>/${item.qty} ${h(item.unit)}</small></dd></div></dl>${assetOf(item) ? `<button type="button" class="bw-view" data-view="${h(assetOf(item).id)}">${icon('eye', 15)}<span>ดูข้อมูลครุภัณฑ์</span></button>` : ''}</section>
       <section class="af-section" id="bo-line"></section>
@@ -252,8 +275,11 @@ export function renderBorrow(ctx) {
     const go = root => root.querySelectorAll('[data-loan]').forEach(b => b.addEventListener('click', () => { d.close(); openLoan(S.loanOf(b.dataset.loan)); }));
     const paint = () => {
       const box = d.$('#bo-line');
-      box.innerHTML = `<div class="bw-line-head"><h3 class="bw-h3">ไทม์ไลน์ปัจจุบัน</h3><div class="bw-move"><button type="button" data-shift="-15" aria-label="ย้อนกลับ">${icon('chevron-left', 18)}</button><button type="button" data-shift="0">วันนี้</button><button type="button" data-shift="15" aria-label="ถัดไป">${icon('chevron-right', 18)}</button></div></div>${gantt([item], from, 31, { single: true })}`;
-      box.querySelectorAll('[data-shift]').forEach(b => b.addEventListener('click', () => { from = +b.dataset.shift ? S.addDays(from, +b.dataset.shift) : S.addDays(S.today(), -10); paint(); }));
+      box.innerHTML = calendar(item, month);
+      box.querySelectorAll('[data-month]').forEach(el => el.addEventListener('click', () => {
+        const step = +el.dataset.month; const [y, m] = month.split('-').map(Number);
+        month = step ? new Date(Date.UTC(y, m - 1 + step, 1)).toISOString().slice(0, 7) : S.today().slice(0, 7); paint();
+      }));
       go(box); renderIcons();
     };
     paint(); go(d.$('#bo-hist')); loadThumbs(d.modal); bindView(d.modal);

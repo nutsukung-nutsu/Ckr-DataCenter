@@ -175,3 +175,21 @@ button.bw-hold{cursor:pointer}button.bw-hold:hover{border-color:var(--teal-600)}
 .bw-title .bw-view{width:34px;justify-content:center;padding:0}.bw-title .bw-view span{display:none}
 .bw-hold{min-height:104px}
 .bw-hold-top small{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}.bw-hold-top small em{font-size:11.5px}
+.bw-cal{border:1px solid #e0eeef;border-radius:14px;padding:12px;background:#fff}
+.bw-cal-month{margin:0 0 8px;text-align:center;font-weight:700;color:#123f47;font-size:15px}
+.bw-week,.bw-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.bw-week span{padding:4px 0;text-align:center;font-size:12px;font-weight:600;color:#7b979d}.bw-week span:first-child,.bw-week span:last-child{color:#c2453b}
+.bw-days{row-gap:4px}
+.bw-day{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:44px;padding:2px 0;border:0;border-radius:0;background:transparent;font:inherit;color:#24474f;line-height:1.2}
+.bw-day b{display:grid;place-items:center;min-width:26px;height:26px;border-radius:50%;font-size:13.5px;font-weight:600}
+.bw-day small{font-size:10.5px;font-weight:700}
+.bw-day.past:not(.busy){color:#a9bdc1}
+.bw-day.today b{background:var(--teal-700);color:#fff}
+button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
+.bw-day.busy.from{border-radius:12px 0 0 12px;margin-left:3px}.bw-day.busy.to{border-radius:0 12px 12px 0;margin-right:3px}.bw-day.busy.from.to{border-radius:12px}
+.bw-day.busy.s-out{background:#dcebfb;color:#1c5c99}.bw-day.busy.s-soon{background:#fdebc8;color:#8a5200}.bw-day.busy.s-overdue{background:#fbdad6;color:#a82f25}.bw-day.busy.s-booked{background:#e6e0fb;color:#4b3899}.bw-day.busy.s-request{background:#fdf5c4;color:#765f00}.bw-day.busy.s-returned{background:#dcf2e6;color:#1b6b4a}
+.bw-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin-top:10px;padding-top:10px;border-top:1px solid #edf4f5;font-size:12px;color:#5d7b82}
+.bw-legend span,.bw-legend i{display:inline-flex;align-items:center;gap:5px}
+.bw-legend i{width:11px;height:11px;border-radius:4px;flex:none;background:#dcebfb}
+.bw-legend .s-soon i{background:#e9a93a}.bw-legend .s-out i{background:#4b93d6}.bw-legend .s-overdue i{background:#d0483f}.bw-legend .s-booked i{background:#8f7bdc}.bw-legend .s-request i{background:#d9bd23}.bw-legend .s-returned i{background:#2ba672}
+.bw-cal .bw-legend span[class]{background:none;color:#5d7b82}
