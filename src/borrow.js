@@ -220,15 +220,25 @@ export function renderBorrow(ctx) {
       d.onSubmit(async () => { await S.actions.unlist(i); d.close(); renderBorrow(ctx); });
     });
   }
+  // กล่องบอกว่าตอนนี้ของอยู่กับใคร หรือใครรออยู่
+  function holder(st) {
+    const l = st.now[0]; const n = l || st.next;
+    if (!n) return `<div class="bw-hold free">${icon('circle-check', 20)}<div><strong>${st.free ? 'พร้อมให้ยืม' : 'งดให้ยืม'}</strong><small>ไม่มีผู้ยืมหรือจองอยู่</small></div></div>`;
+    const status = S.status(n); const total = S.span(n.start, n.due);
+    const kind = l ? status.key : n.state === 'request' ? 'request' : 'booked';
+    const head = l ? 'ผู้ยืมอยู่ตอนนี้' : n.state === 'request' ? 'มีคำขอยืม' : 'จองถัดไป';
+    return `<button type="button" class="bw-hold s-${kind}" data-loan="${n.id}" title="ดูใบยืม ${h(n.no)}">
+      <span class="bw-hold-top"><i class="bw-avatar">${h(n.borrower.replace(/^(นางสาว|นาง|นาย)\s*/, '').charAt(0))}</i><span><small>${head}${st.now.length > 1 ? ` (${st.now.length} ราย)` : ''}<em class="bw-pill s-${kind}">${status.label}</em></small><strong>${h(n.borrower)}</strong></span></span>
+      ${l ? `<span class="bw-prog s-${status.key}"><i style="width:${Math.max(6, Math.min(100, S.span(l.start, S.today()) / total * 100))}%"></i></span>` : ''}
+      <span class="bw-hold-dates"><span>${l ? 'ยืม' : 'วันยืม'} ${S.thDate(n.start)}</span><span>คืน ${S.thDate(n.due)}</span></span></button>`;
+  }
   function card(i, st) {
     const badge = st.late ? ['overdue', 'เกินกำหนดคืน'] : st.free ? ['returned', i.kind === 'supply' ? `ว่าง ${st.free} ${i.unit}` : 'ว่าง'] : st.now.length ? ['out', 'กำลังถูกยืม'] : st.next && S.usable(i) ? ['request', st.next.state === 'request' ? 'มีคำขอยืม' : 'มีผู้จอง'] : ['cancelled', 'งดให้ยืม'];
-    const l = st.now[0]; const total = l && S.span(l.start, l.due);
-    const line = l ? `<div class="bw-who"><span><b>${h(l.borrower)}</b>${st.now.length > 1 ? ` และอีก ${st.now.length - 1} ราย` : ''}</span><span>คืน ${S.thDate(l.due)}</span></div><div class="bw-prog s-${S.status(l).key}"><i style="width:${Math.min(100, S.span(l.start, S.today()) / total * 100)}%"></i></div>`
-      : st.next ? `<div class="bw-who"><span>${st.next.state === 'request' ? 'รออนุมัติ' : 'จองถัดไป'} <b>${h(st.next.borrower)}</b></span><span>${S.thDate(st.next.start)}</span></div>` : '<div class="bw-who"><span>ไม่มีผู้ยืมหรือจองอยู่</span></div>';
     return `<article class="bw-card"><div class="bw-photo"><span class="bw-img" data-th="${h(i.id)}">${icon(i.kind === 'asset' ? 'monitor' : 'cable', 46)}</span><span class="bw-pill s-${badge[0]}">${h(badge[1])}</span>${canItem(i) ? `<button class="bw-drop" data-drop="${h(i.id)}" title="เลิกให้ยืม" aria-label="เลิกให้ยืม ${h(i.name)}">${icon('trash-2', 15)}</button>` : ''}${i.kind === 'supply' && canItem(i) ? `<button class="bw-cam" data-photo="${h(i.id)}">${icon('camera', 15)} ${i.photo ? 'เปลี่ยนรูป' : 'เพิ่มรูป'}</button>` : ''}</div>
-      <div class="bw-card-main"><h4>${h(i.name)}${assetOf(i) ? `<button class="bw-view" data-view="${h(assetOf(i).id)}">${icon('eye', 15)}<span>ดูข้อมูล</span></button>` : ''}</h4><p>${h([i.code, i.department].filter(Boolean).join(' · '))}</p>
-        <dl><div><dt>ยืมแล้ว</dt><dd>${st.times}<small> ครั้ง</small></dd></div><div><dt>รวมเวลา</dt><dd>${st.days}<small> วัน</small></dd></div><div><dt>ว่างวันนี้</dt><dd>${st.free}<small>/${i.qty} ${h(i.unit)}</small></dd></div></dl>
-        ${line}${i.broken ? `<div class="bw-broken">${icon('wrench', 15)} ชำรุด ${i.broken} ${h(i.unit)}${canItem(i) ? `<button data-fix="${h(i.id)}">ซ่อมแล้ว</button>` : ''}</div>` : ''}</div>
+      <div class="bw-card-main"><div class="bw-title"><div><h4>${h(i.name)}</h4><p>${h(i.code || i.department)}</p></div>${assetOf(i) ? `<button class="bw-view" data-view="${h(assetOf(i).id)}" title="ดูข้อมูลครุภัณฑ์" aria-label="ดูข้อมูลครุภัณฑ์">${icon('eye', 16)}<span>ดูข้อมูล</span></button>` : ''}</div>
+        ${i.code ? `<p class="bw-owner">${icon('building-2', 14)}<span>${h(i.department)}</span></p>` : ''}
+        <dl class="bw-stats"><div class="${st.free ? 'ok' : 'none'}"><dt>ว่างวันนี้</dt><dd>${st.free}<small>/${i.qty} ${h(i.unit)}</small></dd></div><div><dt>ยืมแล้ว</dt><dd>${st.times}<small> ครั้ง</small></dd></div><div><dt>รวมเวลา</dt><dd>${st.days}<small> วัน</small></dd></div></dl>
+        ${holder(st)}${i.broken ? `<div class="bw-broken">${icon('wrench', 15)} ชำรุด ${i.broken} ${h(i.unit)}${canItem(i) ? `<button data-fix="${h(i.id)}">ซ่อมแล้ว</button>` : ''}</div>` : ''}</div>
       <div class="bw-card-act"><button data-line="${h(i.id)}">${icon('chart-gantt', 16)} ไทม์ไลน์</button><button data-hist="${h(i.id)}">${icon('history', 16)} ประวัติ</button><button class="go" data-borrow="${h(i.id)}">${icon('plus', 16)} ยืม</button></div></article>`;
   }
 
