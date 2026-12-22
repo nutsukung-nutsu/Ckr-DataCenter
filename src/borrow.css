@@ -246,3 +246,21 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .s-asked{--c:#9d2f86;--b:#fbe9f7}.bw-hold.s-asked{background:#fef6fc;border-color:#efc6e6}
 .bw-day.busy.s-asked{background:#f7d9f0;color:#85246f}.bw-legend .s-asked i{background:#c4479f}
 .bw-prog.s-asked i{background:#c4479f}
+/* การ์ดอุปกรณ์แบบย่อ กดแสดงรายละเอียดใต้ภาพ */
+.bw-cards{grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:14px;align-items:start}
+.bw-card .bw-photo{height:128px}
+.bw-more-info{display:flex;justify-content:center;align-items:center;gap:5px;width:100%;min-height:30px;border:0;border-top:1px solid #e8f1f2;background:#f7fbfb;color:#0b6c66;font:600 12.5px 'Sarabun',sans-serif;cursor:pointer}
+.bw-more-info:hover{background:#eef7f7}.bw-more-info svg{transition:transform .2s}.bw-card.open .bw-more-info svg{transform:rotate(180deg)}
+.bw-card .bw-card-main{gap:8px;padding:10px 12px}
+.bw-card h4{font-size:15px}
+.bw-brief{display:flex;flex-direction:column;gap:3px;min-width:0}
+.bw-sum-state{font-size:13px;font-weight:700;color:#24474f}.bw-sum-state small{font-weight:500}
+.bw-sum-state.ok{color:#15803d}.bw-sum-state.fine{color:#0f766e}.bw-sum-state.using{color:#1d6fc4}.bw-sum-state.spare{color:#0e7490}.bw-sum-state.lent{color:#6d3fc0}.bw-sum-state.repair,.bw-sum-state.none{color:#b45309}.bw-sum-state.wait{color:#d9480f}.bw-sum-state.gone{color:#64748b}.bw-sum-state.bad{color:#c02a1f}
+.bw-card .bw-sum-who{display:flex;align-items:center;gap:5px;min-width:0;width:100%;margin:0;padding:0;border:0;background:none;color:#4c6c73;font:400 12.5px 'Sarabun',sans-serif;text-align:left}
+.bw-card button.bw-sum-who{cursor:pointer}.bw-card button.bw-sum-who:hover span{text-decoration:underline}
+.bw-sum-who svg{flex:none}.bw-sum-who span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bw-sum-who b{flex:none;color:#123f47}
+.bw-extra{display:none;flex-direction:column;gap:9px}.bw-card.open .bw-extra{display:flex}.bw-card.open .bw-brief{display:none}
+.bw-card .bw-card-act{gap:6px;padding:0 10px 10px}
+.bw-card .bw-card-act button,.bw-card .bw-card-act button:first-child{min-height:36px;gap:4px;padding:0 4px;font-size:13px;border-radius:10px}
+.bw-card .bw-card-act button svg{width:14px;height:14px}
+@media(max-width:600px){.bw-cards{grid-template-columns:1fr}}

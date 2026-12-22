@@ -4,7 +4,7 @@ import './borrow.css';
 import * as S from './borrow-store.js';
 
 const { db } = S;
-const state = { tab: 'home', show: 'all', more: 24, dept: '', kind: '', q: '', loans: 'active' };
+const state = { tab: 'home', show: 'all', more: 24, dept: '', kind: '', q: '', loans: 'active', open: new Set() };
 const TABS = [['home', 'อุปกรณ์', 'layout-grid'], ['loans', 'ใบยืม', 'clipboard-list'], ['history', 'ประวัติทั้งหมด', 'history']];
 const EVENT_ICONS = { book: 'send', approve: 'circle-check', out: 'package-open', return: 'undo-2', extend: 'calendar-clock', cancel: 'x', notice: 'bell-ring', ask: 'calendar-clock', decline: 'x' };
 const clampLoan = days => Math.min(366, Math.max(1, days));
@@ -224,6 +224,10 @@ export function renderBorrow(ctx) {
     body.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => { state.show = b.dataset.show; state.more = 24; draw(); }));
     body.querySelector('#bw-more')?.addEventListener('click', () => { state.more += 24; draw(); });
     on('hist', i => openItem(i)); on('borrow', i => openLoanForm({ item: i.id }));
+    body.querySelectorAll('[data-more]').forEach(b => b.addEventListener('click', () => {
+      const open = b.closest('.bw-card').classList.toggle('open'); state.open[open ? 'add' : 'delete'](b.dataset.more);
+      b.setAttribute('aria-expanded', open); b.querySelector('span').textContent = open ? 'ซ่อนรายละเอียด' : 'แสดงรายละเอียด';
+    }));
     bindNotices(body);
     on('next', i => openLoanForm({ item: i.id, start: nextFree(i) }));
     on('fix', i => run(async () => { await S.actions.fix(i); return `${i.name} พร้อมให้ยืมแล้ว`; }));
@@ -263,14 +267,23 @@ export function renderBorrow(ctx) {
     for (let n = 0; n < 366 && !S.available(item, day, day); n++) day = S.addDays(day, 1);
     return day;
   }
+  // บรรทัดสรุปของการ์ดแบบย่อ: สถานะ และใครถือของอยู่ (หรือใครรออยู่)
+  function summary(i, st, now) {
+    const l = st.now[0]; const n = l || st.next;
+    const status = assetOf(i) ? `<span class="bw-sum-state ${now.cls}">${now.value}</span>` : `<span class="bw-sum-state ${now.cls}">ว่าง ${now.value}</span>`;
+    const who = n ? `<button type="button" class="bw-sum-who" data-loan="${n.id}" title="ดูใบยืม ${h(n.no)}">${icon('user-round', 13)}<span>${h(n.borrower)}</span><b>${l ? 'คืน' : 'ยืม'} ${S.thDate(l ? S.dueOf(n) : n.start).replace(/ \d{4}$/, '')}</b></button>` : `<p class="bw-sum-who free">${icon('circle-check', 13)}<span>${st.free ? 'ไม่มีผู้ยืมหรือจองอยู่' : 'งดให้ยืม'}</span></p>`;
+    return `<div class="bw-brief">${status}${who}</div>`;
+  }
   function card(i, st) {
-    const badge = st.late ? ['overdue', 'เกินกำหนดคืน'] : st.free ? ['returned', i.kind === 'supply' ? `ว่าง ${st.free} ${i.unit}` : 'ว่าง'] : st.now.length ? ['out', 'กำลังถูกยืม'] : st.next && S.usable(i) ? ['request', st.next.state === 'request' ? 'มีคำขอยืม' : 'มีผู้จอง'] : ['cancelled', 'งดให้ยืม'];
+    const badge = st.late ? ['overdue', 'เกินกำหนดคืน'] : st.now.some(S.asking) ? ['asked', 'ขอขยายวันคืน'] : st.free ? ['returned', i.kind === 'supply' ? `ว่าง ${st.free} ${i.unit}` : 'ว่าง'] : st.now.length ? ['out', 'กำลังถูกยืม'] : st.next && S.usable(i) ? ['request', st.next.state === 'request' ? 'มีคำขอยืม' : 'มีผู้จอง'] : ['cancelled', 'งดให้ยืม'];
     const now = availability(i, st);
-    return `<article class="bw-card"><div class="bw-photo"><span class="bw-img" data-th="${h(i.id)}">${icon(i.kind === 'asset' ? 'monitor' : 'cable', 46)}</span><span class="bw-pill s-${badge[0]}">${h(badge[1])}</span>${canItem(i) ? `<button class="bw-drop" data-drop="${h(i.id)}" title="เลิกให้ยืม" aria-label="เลิกให้ยืม ${h(i.name)}">${icon('trash-2', 15)}</button>` : ''}${i.kind === 'supply' && canItem(i) ? `<button class="bw-cam" data-photo="${h(i.id)}">${icon('camera', 15)} ${i.photo ? 'เปลี่ยนรูป' : 'เพิ่มรูป'}</button>` : ''}</div>
+    const open = state.open.has(i.id);
+    return `<article class="bw-card${open ? ' open' : ''}"><div class="bw-photo"><span class="bw-img" data-th="${h(i.id)}">${icon(i.kind === 'asset' ? 'monitor' : 'cable', 46)}</span><span class="bw-pill s-${badge[0]}">${h(badge[1])}</span>${canItem(i) ? `<button class="bw-drop" data-drop="${h(i.id)}" title="เลิกให้ยืม" aria-label="เลิกให้ยืม ${h(i.name)}">${icon('trash-2', 15)}</button>` : ''}${i.kind === 'supply' && canItem(i) ? `<button class="bw-cam" data-photo="${h(i.id)}">${icon('camera', 15)} ${i.photo ? 'เปลี่ยนรูป' : 'เพิ่มรูป'}</button>` : ''}</div>
+      <button type="button" class="bw-more-info" data-more="${h(i.id)}" aria-expanded="${open}"><span>${open ? 'ซ่อนรายละเอียด' : 'แสดงรายละเอียด'}</span>${icon('chevron-down', 15)}</button>
       <div class="bw-card-main"><div class="bw-title"><div><h4>${h(i.name)}</h4><p>${h(i.code || i.department)}</p></div>${assetOf(i) ? `<button class="bw-view" data-view="${h(assetOf(i).id)}" title="ดูข้อมูลครุภัณฑ์" aria-label="ดูข้อมูลครุภัณฑ์">${icon('eye', 16)}<span>ดูข้อมูล</span></button>` : ''}</div>
-        ${i.code ? `<p class="bw-owner">${icon('building-2', 14)}<span>${h(i.department)}</span></p>` : ''}
+        ${summary(i, st, now)}<div class="bw-extra">${i.code ? `<p class="bw-owner">${icon('building-2', 14)}<span>${h(i.department)}</span></p>` : ''}
         <dl class="bw-stats"><div class="${now.cls}"><dt>${now.label}</dt><dd>${now.value}</dd></div><div><dt>ยืมแล้ว</dt><dd>${st.times}<small> ครั้ง</small></dd></div><div><dt>รวมเวลา</dt><dd>${st.days}<small> วัน</small></dd></div></dl>
-        ${holder(st)}${i.broken ? `<div class="bw-broken">${icon('wrench', 15)} ชำรุด ${i.broken} ${h(i.unit)}${canItem(i) ? `<button data-fix="${h(i.id)}">ซ่อมแล้ว</button>` : ''}</div>` : ''}</div>
+        ${holder(st)}${i.broken ? `<div class="bw-broken">${icon('wrench', 15)} ชำรุด ${i.broken} ${h(i.unit)}${canItem(i) ? `<button data-fix="${h(i.id)}">ซ่อมแล้ว</button>` : ''}</div>` : ''}</div></div>
       <div class="bw-card-act"><button data-hist="${h(i.id)}">${icon('history', 16)} ประวัติ</button>${mainActions(i, st)}</div></article>`;
   }
 
