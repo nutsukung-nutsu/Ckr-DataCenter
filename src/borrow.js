@@ -9,14 +9,22 @@ const TABS = [['home', 'อุปกรณ์', 'layout-grid'], ['timeline', '�
 const EVENT_ICONS = { book: 'send', approve: 'circle-check', out: 'package-open', return: 'undo-2', extend: 'calendar-clock', cancel: 'x' };
 const clampLoan = days => Math.min(366, Math.max(1, days));
 
+const fail = (ctx, error) => ctx.toast(error.message, true);
 export function renderBorrow(ctx) {
   prettySelects(ctx.content);
+  if (ctx.supabase && !S.remote.loadedAt) {
+    ctx.content.innerHTML = '<div id="bw-loading" class="bw-plain">กำลังโหลดข้อมูลยืม-คืน…</div>';
+    const mark = ctx.content.firstElementChild;
+    S.load(ctx.supabase).then(() => { if (mark.isConnected) renderBorrow(ctx); }, error => { if (mark.isConnected) mark.textContent = error.message; });
+    return;
+  }
   const { content, icon, renderIcons, escapeHtml: h, toast, canManage, canEditDepartment } = ctx;
   S.syncAssets(ctx.assets);
   state.from ||= S.addDays(S.today(), -7);
   const canItem = item => canManage && canEditDepartment(item?.department);
   const isMine = loan => loan.borrower_id === ctx.userId;
-  const canLoan = loan => loan.lines.every(l => canItem(S.itemOf(l.item)));
+  // ผู้อนุมัติคือผู้ดูแลของหน่วยงานเจ้าของใบยืม
+  const canLoan = loan => canManage && canEditDepartment(loan.owner);
   const matchItem = i => (!state.dept || i.department === state.dept) && (!state.kind || i.kind === state.kind);
   const hit = text => !state.q || text.toLocaleLowerCase().includes(state.q.toLocaleLowerCase());
   const pill = loan => { const s = S.status(loan); return `<span class="bw-pill s-${s.key}">${s.label}</span>`; };
@@ -36,12 +44,11 @@ export function renderBorrow(ctx) {
       return c.toDataURL('image/jpeg', 0.75);
     } catch { throw new Error('เปิดไฟล์รูปนี้ไม่ได้ ลองใช้ไฟล์ JPG หรือ PNG'); } finally { URL.revokeObjectURL(url); }
   };
-  const keep = undo => { try { S.save(); } catch { undo(); throw new Error('พื้นที่เก็บข้อมูลของเบราว์เซอร์เต็ม บันทึกรูปไม่ได้'); } };
   const changePhoto = item => {
     const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
     input.addEventListener('change', async () => {
       if (!input.files[0]) return;
-      try { const before = item.photo; item.photo = await shrinkPhoto(input.files[0]); keep(() => { item.photo = before; }); renderBorrow(ctx); toast('บันทึกรูปแล้ว'); } catch (error) { toast(error.message, true); }
+      try { await S.actions.photo(item, await shrinkPhoto(input.files[0])); renderBorrow(ctx); toast('บันทึกรูปแล้ว'); } catch (error) { toast(error.message, true); }
     });
     input.click();
   };
@@ -53,7 +60,7 @@ export function renderBorrow(ctx) {
   const depts = [...new Set(db.items.map(i => i.department))].sort((a, b) => a.localeCompare(b, 'th'));
   const newButton = `<button class="button primary" id="bw-new">${icon('plus', 17)} บันทึกการยืม</button>`;
   content.innerHTML = `<div class="page-heading"><div><h1>ยืม-คืนครุภัณฑ์และวัสดุ</h1><p>ดูของว่าง จอง ยืม และรับคืนได้ครั้งละหลายรายการ</p></div>${!db.items.length && !db.loans.length ? '' : canManage ? `<div class="heading-actions"><button class="button secondary" id="bw-add-item">${icon('package-plus', 16)} กำหนดของที่ให้ยืม</button>${db.items.length ? newButton : ''}</div>` : db.items.length ? `<div class="heading-actions">${newButton}</div>` : ''}</div>
-    <p class="bw-preview">${icon('flask-conical', 16)} <span><b>หน้าตัวอย่าง</b> ข้อมูลที่ลองบันทึกเก็บไว้ในเบราว์เซอร์นี้เท่านั้น ยังไม่ลงระบบจริง</span>${db.items.length || db.loans.length ? '<button id="bw-reset">ล้างข้อมูลที่ลอง</button>' : ''}</p>
+    ${S.remote.client ? '' : `<p class="bw-preview">${icon('flask-conical', 16)} <span>${S.remote.missing ? '<b>ยังไม่ได้ตั้งค่าฐานข้อมูล</b> ให้ผู้ดูแลรันไฟล์ SQL ของระบบยืม-คืนก่อน ระหว่างนี้ข้อมูลเก็บไว้ในเบราว์เซอร์นี้เท่านั้น' : '<b>โหมดตัวอย่าง</b> ข้อมูลเก็บไว้ในเบราว์เซอร์นี้เท่านั้น'}</span>${db.items.length || db.loans.length ? '<button id="bw-reset">ล้างข้อมูลที่ลอง</button>' : ''}</p>`}
     ${db.items.length || db.loans.length ? '' : `<section class="panel bw-start">${icon('package-plus', 40)}<h3>ยังไม่มีของที่ให้ยืม</h3><p>${canManage ? 'เลือกครุภัณฑ์จากทะเบียน หรือเพิ่มวัสดุอุปกรณ์ที่หน่วยงานของคุณให้ยืมได้ แล้วรายการจะแสดงที่หน้านี้' : 'เมื่อหน่วยงานต่าง ๆ กำหนดของที่ให้ยืมแล้ว รายการจะแสดงที่หน้านี้'}</p>${canManage ? `<button class="button primary" id="bw-first">${icon('package-plus', 17)} กำหนดของที่ให้ยืม</button>` : ''}</section>`}
     <div id="bw-kpis"></div>
     <section class="panel bw-panel" ${db.items.length || db.loans.length ? '' : 'hidden'}><div class="bw-tabs" role="tablist">${TABS.map(([k, label, ic]) => `<button role="tab" data-tab="${k}">${icon(ic, 17)}<span>${label}</span></button>`).join('')}</div>
@@ -62,6 +69,11 @@ export function renderBorrow(ctx) {
         <label>ประเภท<select id="bw-kind"><option value="">ทั้งหมด</option><option value="asset" ${state.kind === 'asset' ? 'selected' : ''}>ครุภัณฑ์</option><option value="supply" ${state.kind === 'supply' ? 'selected' : ''}>วัสดุอุปกรณ์</option></select></label></div>
       <div id="bw-body"></div></section>`;
   const body = content.querySelector('#bw-body');
+  // ข้อมูลเก่ากว่า 20 วินาที ให้ดึงใหม่ เผื่อมีคำขอหรือการอนุมัติจากเครื่องอื่น
+  if (ctx.supabase && Date.now() - S.remote.loadedAt > 20000) {
+    S.remote.loadedAt = Date.now();
+    S.load(ctx.supabase).then(() => { if (body.isConnected && !document.querySelector('.modal-backdrop')) renderBorrow(ctx); }, error => fail(ctx, error));
+  }
   content.querySelector('#bw-new')?.addEventListener('click', () => openLoanForm());
   content.querySelector('#bw-add-item')?.addEventListener('click', openItemForm);
   content.querySelector('#bw-first')?.addEventListener('click', openItemForm);
@@ -73,7 +85,6 @@ export function renderBorrow(ctx) {
   content.querySelector('#bw-dept').addEventListener('change', e => { state.dept = e.target.value; draw(); });
   content.querySelector('#bw-kind').addEventListener('change', e => { state.kind = e.target.value; draw(); });
   content.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab; draw(); }));
-  if (db.items.length || db.loans.length) draw(); else renderIcons();
 
   function draw() {
     S.save();
@@ -171,7 +182,12 @@ export function renderBorrow(ctx) {
     body.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { state.loans = b.dataset.f; draw(); }));
   }
 
-  function doApprove(loan) { try { S.approve(loan, ctx.userName); draw(); toast(loan.state === 'out' ? 'อนุมัติและส่งมอบของแล้ว' : 'อนุมัติแล้ว รอส่งมอบในวันยืม'); } catch (error) { toast(error.message, true); } }
+  let busy = false;
+  async function run(fn) {
+    if (busy) return; busy = true;
+    try { const message = await fn(); draw(); if (message) toast(message); } catch (error) { draw(); toast(error.message, true); } finally { busy = false; }
+  }
+  const doApprove = loan => run(async () => ((await S.actions.approve(loan, ctx.userName)) === 'out' || loan.state === 'out' ? 'อนุมัติและส่งมอบของแล้ว' : 'อนุมัติแล้ว รอส่งมอบในวันยืม'));
 
   // ---------- หน้าแรก: การ์ดอุปกรณ์ ----------
   // สถิติของแต่ละชิ้น: จำนวนครั้งที่ยืม วันที่ถูกยืมรวม ใบที่ยืมอยู่ และการจองถัดไป
@@ -193,14 +209,14 @@ export function renderBorrow(ctx) {
     body.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => { state.show = b.dataset.show; state.more = 24; draw(); }));
     body.querySelector('#bw-more')?.addEventListener('click', () => { state.more += 24; draw(); });
     on('line', i => openItem(i, 'line')); on('hist', i => openItem(i, 'hist')); on('borrow', i => openLoanForm({ item: i.id }));
-    on('fix', i => { i.broken = 0; draw(); toast(`${i.name} พร้อมให้ยืมแล้ว`); });
+    on('fix', i => run(async () => { await S.actions.fix(i); return `${i.name} พร้อมให้ยืมแล้ว`; }));
     on('photo', changePhoto);
     bindView(body);
     body.querySelectorAll('.bw-photo .bw-img').forEach(slot => { const asset = assetOf(S.itemOf(slot.dataset.th)); if (asset) { slot.classList.add('can-view'); slot.addEventListener('click', () => ctx.openAsset(asset.id)); } });
     on('drop', i => {
       if (db.loans.some(l => S.isActive(l) && l.lines.some(x => x.item === i.id && S.left(x)))) return toast('ยังมีใบยืมหรือการจองค้างอยู่ จึงเลิกให้ยืมไม่ได้', true);
       const d = dialog({ title: 'เลิกให้ยืมรายการนี้?', sub: i.name, ic: 'trash-2', html: '<p class="bw-plain">รายการนี้จะไม่แสดงให้เลือกยืมอีก แต่ประวัติการยืมและข้อมูลในทะเบียนครุภัณฑ์ยังอยู่ครบ</p>', submit: 'เลิกให้ยืม', small: true });
-      d.onSubmit(() => { db.hidden.push(i); db.items = db.items.filter(x => x !== i); S.save(); d.close(); renderBorrow(ctx); });
+      d.onSubmit(async () => { await S.actions.unlist(i); d.close(); renderBorrow(ctx); });
     });
   }
   function card(i, st) {
@@ -235,8 +251,9 @@ export function renderBorrow(ctx) {
 
   // ---------- ประวัติ ----------
   function historyRows() {
-    return db.loans.filter(l => l.state !== 'cancelled').flatMap(l => l.lines.map(x => ({ l, x, i: S.itemOf(x.item) }))).filter(({ l, x, i }) => matchItem(i) && hit(`${x.name} ${x.code} ${l.borrower} ${l.no} ${l.purpose}`)).sort((a, b) => b.l.start.localeCompare(a.l.start));
+    return db.loans.flatMap(l => l.lines.map(x => ({ l, x, i: S.itemOf(x.item) }))).filter(({ l, x, i }) => matchItem(i) && hit(`${x.name} ${x.code} ${l.borrower} ${l.no} ${l.purpose}`)).sort((a, b) => b.l.start.localeCompare(a.l.start));
   }
+  function approval(l) { return l.events.filter(e => e.type === 'approve' || (l.rejected && e.type === 'cancel')).at(-1); }
   function result({ l, x }) {
     if (S.left(x)) return S.status(l).label;
     const late = S.toDay(x.returns.at(-1).date) - S.toDay(l.due); return late > 0 ? `คืนช้า ${late} วัน` : 'คืนตรงเวลา';
@@ -244,10 +261,16 @@ export function renderBorrow(ctx) {
   const condition = x => { const bad = x.returns.filter(r => r.cond !== 'ปกติ'); return !x.returns.length ? '–' : bad.length ? bad.map(r => `${r.cond} ${r.qty}`).join(', ') : 'ปกติ'; };
   function drawHistory() {
     const rows = historyRows();
-    body.innerHTML = `<div class="bw-hist-bar"><span>พบ <b>${rows.length}</b> รายการ</span><button class="button secondary" id="bw-csv">${icon('download', 16)} ส่งออก CSV</button></div>${rows.length ? `<div class="bw-table-wrap"><table class="bw-table"><thead><tr><th>เลขใบยืม</th><th>รายการ</th><th>จำนวน</th><th>ผู้ยืม</th><th>วันยืม</th><th>กำหนดคืน</th><th>คืนจริง</th><th>ผล</th><th>สภาพ</th></tr></thead><tbody>${rows.map(r => `<tr><td data-l="เลขใบยืม"><button class="bw-link" data-loan="${r.l.id}">${r.l.no}</button></td><td data-l="รายการ">${h(r.x.name)}</td><td data-l="จำนวน" class="num">${r.x.qty} ${h(r.x.unit)}</td><td data-l="ผู้ยืม">${h(r.l.borrower)}</td><td data-l="วันยืม" class="nw">${S.thDate(r.l.start)}</td><td data-l="กำหนดคืน" class="nw">${S.thDate(r.l.due)}</td><td data-l="คืนจริง" class="nw">${r.x.returns.length ? S.thDate(r.x.returns.at(-1).date) : '–'}</td><td data-l="ผล"><span class="bw-pill s-${S.left(r.x) ? S.status(r.l).key : result(r).startsWith('คืนช้า') ? 'soon' : 'returned'}">${result(r)}</span></td><td data-l="สภาพ">${condition(r.x)}</td></tr>`).join('')}</tbody></table></div>` : empty('ยังไม่มีประวัติที่ตรงกับตัวกรอง')}`;
+    const owners = [...new Set(db.loans.map(l => l.owner))].sort((a, b) => a.localeCompare(b, 'th'));
+    const count = (owner, test) => db.loans.filter(l => l.owner === owner && test(l)).length;
+    const summary = owners.length ? `<div class="bw-depts">${owners.map(o => `<button type="button" data-owner="${h(o)}" class="${state.dept === o ? 'active' : ''}"><strong>${h(o)}</strong><span>ใบยืม <b>${count(o, () => true)}</b></span><span>รออนุมัติ <b>${count(o, l => l.state === 'request')}</b></span><span>ค้างคืน <b>${count(o, l => l.state === 'out' || l.state === 'booked')}</b></span><span>คืนแล้ว <b>${count(o, l => l.state === 'returned')}</b></span></button>`).join('')}</div>` : '';
+    body.innerHTML = `${summary}<div class="bw-hist-bar"><span>พบ <b>${rows.length}</b> รายการ</span><button class="button secondary" id="bw-csv">${icon('download', 16)} ส่งออก CSV</button></div>${rows.length ? `<div class="bw-table-wrap"><table class="bw-table"><thead><tr><th>เลขใบยืม</th><th>รายการ</th><th>จำนวน</th><th>ผู้ยืม</th><th>ผู้อนุมัติ</th><th>วันยืม</th><th>กำหนดคืน</th><th>คืนจริง</th><th>ผล</th><th>สภาพ</th></tr></thead><tbody>${rows.map(r => `<tr><td data-l="เลขใบยืม"><button class="bw-link" data-loan="${r.l.id}">${r.l.no}</button></td><td data-l="รายการ">${h(r.x.name)}</td><td data-l="จำนวน" class="num">${r.x.qty} ${h(r.x.unit)}</td><td data-l="ผู้ยืม">${h(r.l.borrower)}</td><td data-l="ผู้อนุมัติ">${h(approval(r.l)?.by || '–')}</td><td data-l="วันยืม" class="nw">${S.thDate(r.l.start)}</td><td data-l="กำหนดคืน" class="nw">${S.thDate(r.l.due)}</td><td data-l="คืนจริง" class="nw">${r.x.returns.length ? S.thDate(r.x.returns.at(-1).date) : '–'}</td><td data-l="ผล"><span class="bw-pill s-${S.left(r.x) ? S.status(r.l).key : result(r).startsWith('คืนช้า') ? 'soon' : 'returned'}">${result(r)}</span></td><td data-l="สภาพ">${condition(r.x)}</td></tr>`).join('')}</tbody></table></div>` : empty('ยังไม่มีประวัติที่ตรงกับตัวกรอง')}`;
+    body.querySelectorAll('[data-owner]').forEach(b => b.addEventListener('click', () => {
+      state.dept = state.dept === b.dataset.owner ? '' : b.dataset.owner; renderBorrow(ctx);
+    }));
     body.querySelector('#bw-csv').addEventListener('click', () => {
       const cell = v => { const s = String(v ?? ''); return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replaceAll('"', '""')}"`; };
-      const csv = '\ufeff' + [['เลขใบยืม', 'รายการ', 'เลขครุภัณฑ์', 'จำนวน', 'หน่วย', 'ผู้ยืม', 'หน่วยงานผู้ยืม', 'วัตถุประสงค์', 'วันยืม', 'กำหนดคืน', 'คืนจริง', 'ผล', 'สภาพ'], ...rows.map(r => [r.l.no, r.x.name, r.x.code, r.x.qty, r.x.unit, r.l.borrower, r.l.borrower_dept, r.l.purpose, S.thDate(r.l.start), S.thDate(r.l.due), r.x.returns.length ? S.thDate(r.x.returns.at(-1).date) : '', result(r), condition(r.x)])].map(r => r.map(cell).join(',')).join('\r\n');
+      const csv = '\ufeff' + [['เลขใบยืม', 'รายการ', 'เลขครุภัณฑ์', 'จำนวน', 'หน่วย', 'ผู้ยืม', 'หน่วยงานผู้ยืม', 'หน่วยงานเจ้าของ', 'ผู้อนุมัติ/ไม่อนุมัติ', 'วันที่อนุมัติ', 'วัตถุประสงค์', 'วันยืม', 'กำหนดคืน', 'คืนจริง', 'ผล', 'สภาพ'], ...rows.map(r => [r.l.no, r.x.name, r.x.code, r.x.qty, r.x.unit, r.l.borrower, r.l.borrower_dept, r.l.owner, approval(r.l)?.by || '', approval(r.l) ? S.thStamp(approval(r.l).at) : '', r.l.purpose, S.thDate(r.l.start), S.thDate(r.l.due), r.x.returns.length ? S.thDate(r.x.returns.at(-1).date) : '', result(r), condition(r.x)])].map(r => r.map(cell).join(',')).join('\r\n');
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: `CKR-borrow-history-${S.today()}.csv` }); a.click(); URL.revokeObjectURL(a.href);
     });
   }
@@ -261,7 +284,10 @@ export function renderBorrow(ctx) {
     const close = () => { modal.remove(); document.removeEventListener('keydown', onKey); };
     document.addEventListener('keydown', onKey); modal.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close));
     modal.querySelector('form').addEventListener('submit', e => e.preventDefault());
-    return { modal, close, $: s => modal.querySelector(s), $$: s => [...modal.querySelectorAll(s)], onSubmit: fn => modal.querySelector('form').addEventListener('submit', () => { try { fn(); } catch (error) { toast(error.message, true); } }) };
+    return { modal, close, $: s => modal.querySelector(s), $$: s => [...modal.querySelectorAll(s)], onSubmit: fn => modal.querySelector('form').addEventListener('submit', async () => {
+      const button = modal.querySelector('[type=submit]'); if (button.disabled) return; button.disabled = true;
+      try { await fn(); } catch (error) { toast(error.message, true); } finally { button.disabled = false; }
+    }) };
   }
   function openLoanForm({ start = S.today(), item } = {}) {
     const cart = new Map(item ? [[item, 1]] : []); let q = '';
@@ -295,13 +321,13 @@ export function renderBorrow(ctx) {
     d.$('#bf-days').addEventListener('change', e => { due = S.addDays(start, clampLoan(Math.floor(+e.target.value) || 1) - 1); paintDates(); });
     d.$('#bf-owner').addEventListener('change', e => { owner = e.target.value; paintItems(); });
     d.$('#bf-q').addEventListener('input', e => { q = e.target.value.trim().toLocaleLowerCase(); paintItems(); });
-    d.onSubmit(() => {
+    d.onSubmit(async () => {
       const dept = d.$('#bf-dept')?.value || ctx.userDepartments[0];
       if (!cart.size) throw new Error('เลือกของที่ยืมอย่างน้อย 1 รายการ');
       if (start < S.today()) throw new Error('วันที่ยืมต้องไม่ก่อนวันนี้');
       if (!dept) throw new Error('บัญชีนี้ยังไม่ได้กำหนดหน่วยงาน ให้ผู้ดูแลระบบกำหนดก่อนจึงจะยืมได้');
-      const made = S.requestLoans({ borrower: ctx.userName, borrower_id: ctx.userId, borrower_dept: dept, phone: '', purpose: '', start, due, lines: [...cart].map(([id, qty]) => ({ item: id, qty })) }, ctx.userName);
-      d.close(); draw(); toast(made.length > 1 ? `ส่งคำขอยืมแล้ว ${made.length} ใบ แยกตามหน่วยงานเจ้าของ` : `ส่งคำขอยืม ${made[0].no} แล้ว`);
+      const made = await S.actions.request({ borrower: ctx.userName, borrower_id: ctx.userId, borrower_dept: dept, phone: '', purpose: '', start, due, lines: [...cart].map(([id, qty]) => ({ item: id, qty })) }, ctx.userName);
+      d.close(); draw(); toast(made.length > 1 ? `ส่งคำขอยืมแล้ว ${made.length} ใบ แยกตามหน่วยงานเจ้าของ` : `ส่งคำขอยืม ${made[0]} แล้ว`);
     });
     paintDates();
   }
@@ -318,30 +344,30 @@ export function renderBorrow(ctx) {
       d.close();
       if (b.dataset.a === 'return') openReturn(loan); else if (b.dataset.a === 'extend') openExtend(loan);
       else if (b.dataset.a === 'approve') doApprove(loan); else if (b.dataset.a === 'reject') openReject(loan);
-      else if (b.dataset.a === 'hand') { S.handOver(loan, ctx.userName); draw(); toast('ส่งมอบของแล้ว'); } else { S.cancelLoan(loan, ctx.userName); draw(); toast('ยกเลิกแล้ว'); }
+      else if (b.dataset.a === 'hand') run(async () => { await S.actions.handOver(loan, ctx.userName); return 'ส่งมอบของแล้ว'; }); else run(async () => { await S.actions.cancel(loan, ctx.userName); return 'ยกเลิกแล้ว'; });
     }));
   }
 
   function openReject(loan) {
     const d = dialog({ title: 'ไม่อนุมัติคำขอนี้?', sub: `${loan.no} · ${loan.borrower}`, ic: 'x', submit: 'ไม่อนุมัติ', small: true, html: '<section class="af-section"><label class="field"><span class="field-label">เหตุผล</span><input id="bj-why" maxlength="200" placeholder="ผู้ยืมจะเห็นข้อความนี้"></label></section>' });
-    d.onSubmit(() => { S.reject(loan, d.$('#bj-why').value.trim(), ctx.userName); d.close(); draw(); toast('บันทึกว่าไม่อนุมัติแล้ว'); });
+    d.onSubmit(async () => { await S.actions.reject(loan, d.$('#bj-why').value.trim(), ctx.userName); d.close(); draw(); toast('บันทึกว่าไม่อนุมัติแล้ว'); });
   }
 
   function openReturn(loan) {
     const lines = loan.lines.map((x, index) => ({ x, index })).filter(({ x }) => S.left(x));
     const d = dialog({ title: 'รับคืน', sub: `${loan.no} · ${loan.borrower}`, ic: 'undo-2', submit: 'ยืนยันรับคืน', html: `<section class="af-section"><p class="bw-plain">เอาเครื่องหมายออกหรือลดจำนวน ถ้ายังคืนไม่ครบ</p><ul class="bw-back">${lines.map(({ x, index }) => `<li><label><input type="checkbox" checked data-i="${index}"><span><strong>${h(x.name)}</strong><small>${h(x.code || `ยังค้าง ${S.left(x)} ${x.unit}`)}</small></span></label><label class="field"><span class="field-label">จำนวนคืน</span><input type="number" min="1" max="${S.left(x)}" value="${S.left(x)}" data-n="${index}"></label><label class="field"><span class="field-label">สภาพ</span><select data-cond="${index}">${S.CONDITIONS.map(c => `<option>${c}</option>`).join('')}</select></label></li>`).join('')}</ul><label class="field"><span class="field-label">หมายเหตุ</span><textarea id="br-note" maxlength="500" placeholder="เช่น สายชำรุด 1 เส้น"></textarea></label></section>` });
-    d.onSubmit(() => {
+    d.onSubmit(async () => {
       const rows = d.$$('[data-i]:checked').map(c => ({ index: +c.dataset.i, qty: +d.$(`[data-n="${c.dataset.i}"]`).value, cond: d.$(`[data-cond="${c.dataset.i}"]`).value }));
       if (!rows.length) throw new Error('เลือกรายการที่คืนอย่างน้อย 1 รายการ');
       rows.forEach(r => { const max = S.left(loan.lines[r.index]); if (!Number.isInteger(r.qty) || r.qty < 1 || r.qty > max) throw new Error(`จำนวนคืนของ ${loan.lines[r.index].name} ต้องอยู่ระหว่าง 1 ถึง ${max}`); });
-      S.returnItems(loan, rows, d.$('#br-note').value.trim(), ctx.userName); d.close(); draw(); toast(loan.state === 'returned' ? 'รับคืนครบแล้ว' : 'รับคืนบางส่วนแล้ว');
+      const state_ = await S.actions.returnItems(loan, rows, d.$('#br-note').value.trim(), ctx.userName); d.close(); draw(); toast(state_ === 'returned' ? 'รับคืนครบแล้ว' : 'รับคืนบางส่วนแล้ว');
     });
   }
 
   function openExtend(loan) {
     const base = loan.due > S.today() ? loan.due : S.today(); const min = S.addDays(loan.due, 1);
     const d = dialog({ title: 'ขยายวันคืน', sub: `${loan.no} · กำหนดเดิม ${S.thDate(loan.due)}`, ic: 'calendar-clock', submit: 'บันทึกวันคืนใหม่', small: true, html: `<section class="af-section"><label class="field"><span class="field-label">วันที่คืนใหม่ <b>*</b></span><input type="date" id="be-due" min="${min}" value="${S.addDays(base, 3)}"></label><label class="field" style="margin-top:12px"><span class="field-label">เหตุผล</span><input id="be-why" maxlength="200"></label></section>` });
-    d.onSubmit(() => { const due = d.$('#be-due').value; if (!due || due < min) throw new Error('วันที่คืนใหม่ต้องหลังกำหนดเดิม'); S.extendLoan(loan, due, d.$('#be-why').value.trim(), ctx.userName); d.close(); draw(); toast('ขยายวันคืนแล้ว'); });
+    d.onSubmit(async () => { const due = d.$('#be-due').value; if (!due || due < min) throw new Error('วันที่คืนใหม่ต้องหลังกำหนดเดิม'); await S.actions.extend(loan, due, d.$('#be-why').value.trim(), ctx.userName); d.close(); draw(); toast('ขยายวันคืนแล้ว'); });
   }
 
   function openItemForm() {
@@ -379,18 +405,19 @@ export function renderBorrow(ctx) {
       renderIcons();
     };
     d.$$('[data-k]').forEach(b => b.addEventListener('click', () => { kind = b.dataset.k; paint(); }));
-    d.onSubmit(() => {
+    d.onSubmit(async () => {
       if (kind === 'asset') {
         if (!picked.size) throw new Error('เลือกครุภัณฑ์อย่างน้อย 1 รายการ');
-        ctx.assets.filter(a => picked.has(String(a.id))).forEach(a => db.items.push({ id: `as-${a.id}`, kind: 'asset', asset: String(a.id), name: a.name, code: a.asset_code || '', department: a.department || '', qty: 1, broken: 0, unit: 'เครื่อง' }));
+        await S.actions.addAssets(ctx.assets.filter(a => picked.has(String(a.id))));
       } else {
         const name = d.$('#bi-name').value.trim(); const qty = +d.$('#bi-n').value; const unit = d.$('#bi-unit').value.trim(); const department = d.$('#bi-dept').value;
         if (!name || !unit || !department || !Number.isInteger(qty) || qty < 1) throw new Error('กรอกชื่อ จำนวน หน่วยนับ และหน่วยงานให้ครบ');
-        if (db.items.some(i => i.kind === 'supply' && i.department === department && i.name.toLocaleLowerCase() === name.toLocaleLowerCase())) throw new Error('หน่วยงานนี้มีรายการชื่อนี้แล้ว');
-        db.items.push({ id: `sp-${Date.now()}`, kind, name, code: '', department, qty, broken: 0, unit, photo });
+        await S.actions.addSupply({ name, qty, unit, department, photo });
       }
-      keep(() => db.items.pop()); d.close(); state.tab = 'home'; state.show = 'all'; renderBorrow(ctx); toast('เพิ่มของที่ให้ยืมแล้ว');
+      d.close(); state.tab = 'home'; state.show = 'all'; renderBorrow(ctx); toast('เพิ่มของที่ให้ยืมแล้ว');
     });
     paint();
   }
+  // วาดหลังประกาศตัวช่วยครบแล้ว เพราะอาจเปิดมาที่แท็บใบยืมหรือประวัติทันที
+  if (db.items.length || db.loans.length) draw(); else renderIcons();
 }
