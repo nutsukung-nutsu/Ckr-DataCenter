@@ -122,3 +122,6 @@ body:has(.topnav-shell){background:#fff}
 
 /* Mobile menu: a tall open dropdown must scroll, not wrap into a second column. */
 @media(max-width:900px){.top-nav{flex-wrap:nowrap}.top-nav>*{flex-shrink:0}}
+
+/* All data tables: header text centred, cell content stays left-aligned */
+table thead th{text-align:center!important}
