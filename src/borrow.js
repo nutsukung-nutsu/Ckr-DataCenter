@@ -59,7 +59,7 @@ export function renderBorrow(ctx) {
   // ---------- โครงหน้า ----------
   const depts = [...new Set(db.items.map(i => i.department))].sort((a, b) => a.localeCompare(b, 'th'));
   const newButton = `<button class="button primary" id="bw-new">${icon('plus', 17)} บันทึกการยืม</button>`;
-  content.innerHTML = `<div class="page-heading"><div><h1>ยืม-คืนครุภัณฑ์และวัสดุ</h1><p>ดูของว่าง จอง ยืม และรับคืนได้ครั้งละหลายรายการ</p></div>${!db.items.length && !db.loans.length ? '' : canManage ? `<div class="heading-actions"><button class="button secondary" id="bw-add-item">${icon('package-plus', 16)} กำหนดของที่ให้ยืม</button>${db.items.length ? newButton : ''}</div>` : db.items.length ? `<div class="heading-actions">${newButton}</div>` : ''}</div>
+  content.innerHTML = `<div class="page-heading"><div><h1 id="bw-heading">ยืม-คืนครุภัณฑ์และวัสดุอุปกรณ์</h1><p>ดูของว่าง จอง ยืม และรับคืนได้ครั้งละหลายรายการ</p></div>${!db.items.length && !db.loans.length ? '' : canManage ? `<div class="heading-actions"><button class="button secondary" id="bw-add-item">${icon('package-plus', 16)} กำหนดของที่ให้ยืม</button>${db.items.length ? newButton : ''}</div>` : db.items.length ? `<div class="heading-actions">${newButton}</div>` : ''}</div>
     ${S.remote.client ? '' : `<p class="bw-preview">${icon('flask-conical', 16)} <span>${S.remote.missing ? '<b>ยังไม่ได้ตั้งค่าฐานข้อมูล</b> ให้ผู้ดูแลรันไฟล์ SQL ของระบบยืม-คืนก่อน ระหว่างนี้ข้อมูลเก็บไว้ในเบราว์เซอร์นี้เท่านั้น' : '<b>โหมดตัวอย่าง</b> ข้อมูลเก็บไว้ในเบราว์เซอร์นี้เท่านั้น'}</span>${db.items.length || db.loans.length ? '<button id="bw-reset">ล้างข้อมูลที่ลอง</button>' : ''}</p>`}
     ${db.items.length || db.loans.length ? '' : `<section class="panel bw-start">${icon('package-plus', 40)}<h3>ยังไม่มีของที่ให้ยืม</h3><p>${canManage ? 'เลือกครุภัณฑ์จากทะเบียน หรือเพิ่มวัสดุอุปกรณ์ที่หน่วยงานของคุณให้ยืมได้ แล้วรายการจะแสดงที่หน้านี้' : 'เมื่อหน่วยงานต่าง ๆ กำหนดของที่ให้ยืมแล้ว รายการจะแสดงที่หน้านี้'}</p>${canManage ? `<button class="button primary" id="bw-first">${icon('package-plus', 17)} กำหนดของที่ให้ยืม</button>` : ''}</section>`}
     <div id="bw-kpis"></div>
@@ -88,6 +88,9 @@ export function renderBorrow(ctx) {
 
   function draw() {
     S.save();
+    // หัวข้อต่อท้ายด้วยหน่วยงาน: ที่เลือกในตัวกรอง ถ้าไม่ได้เลือกใช้หน่วยงานของบัญชีที่เข้าใช้
+    const unit = state.dept || ctx.userDepartments.join(', ');
+    content.querySelector('#bw-heading').textContent = ['ยืม-คืนครุภัณฑ์และวัสดุอุปกรณ์', unit].filter(Boolean).join(' ');
     const out = db.loans.filter(l => l.state === 'out'); const count = key => out.filter(l => S.status(l).key === key).length;
     const kpi = (cls, ic, label, value, unit, tab, filter) => `<button class="bw-kpi ${cls}" data-go="${tab}" data-filter="${filter}"><i>${icon(ic, 21)}</i><span>${label}<b>${value}<small>${unit}</small></b></span></button>`;
     content.querySelector('#bw-kpis').innerHTML = `<div class="bw-kpis">${kpi('k1', 'package-check', 'พร้อมให้ยืมวันนี้', db.items.filter(i => S.available(i, S.today(), S.today())).length, 'รายการ', 'home', 'free')}${kpi('k3', 'inbox', 'รออนุมัติ', db.loans.filter(l => l.state === 'request').length, 'ใบ', 'loans', 'request')}${kpi('k2', 'package-open', 'กำลังถูกยืม', out.length, 'ใบ', 'loans', 'out')}${kpi('k4', 'triangle-alert', 'เกินกำหนดคืน', count('overdue'), 'ใบ', 'loans', 'overdue')}</div>`;
