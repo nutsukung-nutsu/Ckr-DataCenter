@@ -246,22 +246,3 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .s-asked{--c:#9d2f86;--b:#fbe9f7}.bw-hold.s-asked{background:#fef6fc;border-color:#efc6e6}
 .bw-day.busy.s-asked{background:#f7d9f0;color:#85246f}.bw-legend .s-asked i{background:#c4479f}
 .bw-prog.s-asked i{background:#c4479f}
-/* ลำดับเหตุการณ์แบบ 3 มิติ */
-.bw-events.bw-3d{padding-top:4px}
-.bw-events.bw-3d li{--c1:#6fb2f2;--c2:#1f6fb2;--c3:#cfe3f8;align-items:center;gap:18px;padding-bottom:16px}
-.bw-events.bw-3d li.e-book{--c1:#a996ef;--c2:#5a3fae;--c3:#ddd5f8}
-.bw-events.bw-3d li.e-approve,.bw-events.bw-3d li.e-return{--c1:#5fd3a5;--c2:#12805a;--c3:#c9eedd}
-.bw-events.bw-3d li.e-extend{--c1:#ffc15e;--c2:#b86a00;--c3:#fbe3bd}
-.bw-events.bw-3d li.e-ask{--c1:#ee8bd6;--c2:#9d2f86;--c3:#f6d3ee}
-.bw-events.bw-3d li.e-cancel,.bw-events.bw-3d li.e-decline{--c1:#b7c2cc;--c2:#5f6c78;--c3:#dde3e8}
-/* แท่งเชื่อมทรงกระบอก ไล่สีจากขั้นนี้ลงไป */
-.bw-events.bw-3d li:not(:last-child):before{left:19px;top:50%;bottom:-50%;width:8px;border-radius:8px;background:linear-gradient(90deg,#9fbfc4,#f4fbfb 45%,#8fb0b6);box-shadow:3px 2px 6px rgba(20,70,80,.16)}
-/* จุดทรงกลม */
-.bw-events.bw-3d li>i,.bw-events.bw-3d li.e-return>i,.bw-events.bw-3d li.e-extend>i,.bw-events.bw-3d li.e-book>i,.bw-events.bw-3d li.e-cancel>i{position:relative;z-index:1;width:46px;height:46px;color:#fff;background:radial-gradient(circle at 32% 26%,#fff 0,var(--c1) 22%,var(--c2) 92%);box-shadow:0 7px 12px -2px rgba(20,50,70,.32),inset -3px -5px 9px rgba(0,0,0,.22),inset 2px 3px 6px rgba(255,255,255,.35)}
-.bw-events.bw-3d li>i svg{filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
-/* แผ่นการ์ดยกนูน มีสันหนาด้านล่าง */
-.bw-events.bw-3d li>div{position:relative;flex:1;min-width:0;padding:10px 14px;border:1px solid var(--c3);border-radius:13px;background:linear-gradient(180deg,#fff 40%,#f6fafb);box-shadow:0 4px 0 var(--c3),0 12px 18px -10px rgba(20,60,80,.4);transition:transform .18s ease,box-shadow .18s ease}
-.bw-events.bw-3d li>div:before{content:'';position:absolute;left:-7px;top:50%;width:12px;height:12px;background:#fdfefe;border-left:1px solid var(--c3);border-bottom:1px solid var(--c3);transform:translateY(-50%) rotate(45deg)}
-.bw-events.bw-3d li>div:hover{transform:translateY(-2px);box-shadow:0 6px 0 var(--c3),0 18px 22px -12px rgba(20,60,80,.45)}
-@media(max-width:560px){.bw-events.bw-3d li{gap:12px}.bw-events.bw-3d li>i{width:38px!important;height:38px!important}.bw-events.bw-3d li:not(:last-child):before{left:15px}}
-@media(prefers-reduced-motion:reduce){.bw-events.bw-3d li>div{transition:none}}
