@@ -209,11 +209,11 @@ export function renderBorrow(ctx) {
     const on = (key, fn) => body.querySelectorAll(`[data-${key}]`).forEach(b => b.addEventListener('click', () => fn(S.itemOf(b.dataset[key]))));
     body.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => { state.show = b.dataset.show; state.more = 24; draw(); }));
     body.querySelector('#bw-more')?.addEventListener('click', () => { state.more += 24; draw(); });
-    on('line', i => openItem(i, 'line')); on('hist', i => openItem(i, 'hist')); on('borrow', i => openLoanForm({ item: i.id }));
+    on('hist', i => openItem(i)); on('borrow', i => openLoanForm({ item: i.id }));
     on('fix', i => run(async () => { await S.actions.fix(i); return `${i.name} พร้อมให้ยืมแล้ว`; }));
     on('photo', changePhoto);
     bindView(body);
-    body.querySelectorAll('.bw-photo .bw-img').forEach(slot => { slot.classList.add('can-view'); slot.title = 'ดูประวัติการยืม-คืน'; slot.addEventListener('click', () => openItem(S.itemOf(slot.dataset.th), 'hist')); });
+    body.querySelectorAll('.bw-photo .bw-img').forEach(slot => { slot.classList.add('can-view'); slot.title = 'ดูประวัติการยืม-คืน'; slot.addEventListener('click', () => openItem(S.itemOf(slot.dataset.th))); });
     on('drop', i => {
       if (db.loans.some(l => S.isActive(l) && l.lines.some(x => x.item === i.id && S.left(x)))) return toast('ยังมีใบยืมหรือการจองค้างอยู่ จึงเลิกให้ยืมไม่ได้', true);
       const d = dialog({ title: 'เลิกให้ยืมรายการนี้?', sub: i.name, ic: 'trash-2', html: '<p class="bw-plain">รายการนี้จะไม่แสดงให้เลือกยืมอีก แต่ประวัติการยืมและข้อมูลในทะเบียนครุภัณฑ์ยังอยู่ครบ</p>', submit: 'เลิกให้ยืม', small: true });
@@ -239,11 +239,11 @@ export function renderBorrow(ctx) {
         ${i.code ? `<p class="bw-owner">${icon('building-2', 14)}<span>${h(i.department)}</span></p>` : ''}
         <dl class="bw-stats"><div class="${st.free ? 'ok' : 'none'}"><dt>ว่างวันนี้</dt><dd>${st.free}<small>/${i.qty} ${h(i.unit)}</small></dd></div><div><dt>ยืมแล้ว</dt><dd>${st.times}<small> ครั้ง</small></dd></div><div><dt>รวมเวลา</dt><dd>${st.days}<small> วัน</small></dd></div></dl>
         ${holder(st)}${i.broken ? `<div class="bw-broken">${icon('wrench', 15)} ชำรุด ${i.broken} ${h(i.unit)}${canItem(i) ? `<button data-fix="${h(i.id)}">ซ่อมแล้ว</button>` : ''}</div>` : ''}</div>
-      <div class="bw-card-act"><button data-line="${h(i.id)}">${icon('chart-gantt', 16)} ไทม์ไลน์</button><button data-hist="${h(i.id)}">${icon('history', 16)} ประวัติ</button><button class="go" data-borrow="${h(i.id)}">${icon('plus', 16)} ยืม</button></div></article>`;
+      <div class="bw-card-act"><button data-hist="${h(i.id)}">${icon('history', 16)} ประวัติ</button><button class="go" data-borrow="${h(i.id)}">${icon('plus', 16)} ยืม</button></div></article>`;
   }
 
   // หน้าต่างของอุปกรณ์หนึ่งชิ้น: ไทม์ไลน์ปัจจุบัน + ประวัติยืม-คืน
-  function openItem(item, tab) {
+  function openItem(item) {
     const st = stats(item); let from = S.addDays(S.today(), -10);
     const past = db.loans.filter(l => l.state !== 'cancelled' && l.lines.some(x => x.item === item.id)).sort((a, b) => b.start.localeCompare(a.start)).map(l => ({ l, x: l.lines.find(x => x.item === item.id) }));
     const d = dialog({ title: item.name, sub: [item.code, item.department].filter(Boolean).join(' · '), ic: 'package-open', html: `<section class="af-section bw-item-top"><span class="bw-img" data-th="${h(item.id)}">${icon(item.kind === 'asset' ? 'monitor' : 'cable', 34)}</span><dl><div><dt>ยืมแล้ว</dt><dd>${st.times}<small> ครั้ง</small></dd></div><div><dt>รวมเวลา</dt><dd>${st.days}<small> วัน</small></dd></div><div><dt>ว่างวันนี้</dt><dd>${st.free}<small>/${item.qty} ${h(item.unit)}</small></dd></div></dl>${assetOf(item) ? `<button type="button" class="bw-view" data-view="${h(assetOf(item).id)}">${icon('eye', 15)}<span>ดูข้อมูลครุภัณฑ์</span></button>` : ''}</section>
@@ -257,7 +257,6 @@ export function renderBorrow(ctx) {
       go(box); renderIcons();
     };
     paint(); go(d.$('#bo-hist')); loadThumbs(d.modal); bindView(d.modal);
-    if (tab === 'hist') d.$('#bo-hist').scrollIntoView({ block: 'start' });
   }
 
   // ---------- ประวัติ ----------
