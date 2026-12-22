@@ -254,7 +254,7 @@ export async function renderMaterialsPage(context) {
   }
 }
 
-function parseCsv(text) {
+export function parseCsv(text) {
   const result = []; let row = []; let value = ''; let quoted = false;
   for (let index = 0; index < text.length; index++) {
     const char = text[index];
