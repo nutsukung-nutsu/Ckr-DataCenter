@@ -193,3 +193,8 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-legend i{width:11px;height:11px;border-radius:4px;flex:none;background:#dcebfb}
 .bw-legend .s-soon i{background:#e9a93a}.bw-legend .s-out i{background:#4b93d6}.bw-legend .s-overdue i{background:#d0483f}.bw-legend .s-booked i{background:#8f7bdc}.bw-legend .s-request i{background:#d9bd23}.bw-legend .s-returned i{background:#2ba672}
 .bw-cal .bw-legend span[class]{background:none;color:#5d7b82}
+.bw-card dl.bw-stats:has(.is-status){grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr)}
+.bw-stats>div.is-status dd,.bw-item-top .is-status dd{font-size:13.5px;line-height:1.35;overflow-wrap:anywhere}
+.bw-stats>div.lent{background:#eeeafd}.bw-stats>div.lent dd,.bw-item-top .lent dd{color:#5b43b0}
+.bw-stats>div.bad{background:#fdeceb}.bw-stats>div.bad dd,.bw-item-top .bad dd{color:#a82f25}
+.bw-item-top .ok dd{color:#1b7551}.bw-item-top .none dd{color:#a35c00}

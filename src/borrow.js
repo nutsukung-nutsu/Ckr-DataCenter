@@ -200,6 +200,14 @@ export function renderBorrow(ctx) {
     const next = uses.filter(l => l.state === 'booked' || l.state === 'request').sort((a, b) => a.start.localeCompare(b.start))[0];
     return { times: taken.length, days, now, next, free: S.available(item, t, t), late: now.some(l => S.status(l).key === 'overdue') };
   }
+  // ครุภัณฑ์แสดงสถานะตามทะเบียน (ถ้ากำลังถูกยืมอยู่ให้ขึ้นว่าอยู่ระหว่างยืม-คืน); วัสดุอุปกรณ์แสดงจำนวนที่ว่าง
+  function availability(item, st) {
+    const asset = assetOf(item);
+    if (!asset) return { cls: st.free ? 'ok' : 'none', label: 'ว่างวันนี้', value: `${st.free}<small>/${item.qty} ${h(item.unit)}</small>` };
+    const status = st.now.length ? 'อยู่ระหว่างยืม-คืน' : String(asset.status || '').trim() || 'ไม่ระบุ';
+    const cls = /ยืม/.test(status) ? 'lent' : /ซ่อม/.test(status) ? 'none' : /จำหน่าย|ชำรุด|สูญหาย/.test(status) ? 'bad' : /พร้อมใช้|ใช้งาน|สำรอง/.test(status) ? 'ok' : '';
+    return { cls: `is-status ${cls}`, label: 'สถานะอุปกรณ์', value: h(status) };
+  }
   function drawHome() {
     const tests = { all: () => true, free: x => x.st.free > 0, out: x => x.st.now.length > 0, late: x => x.st.late };
     const base = db.items.filter(matchItem).map(i => ({ i, st: stats(i) })).filter(({ i, st }) => hit(`${i.name} ${i.code} ${i.department} ${st.now.map(l => `${l.borrower} ${l.no}`).join(' ')}`));
@@ -234,10 +242,11 @@ export function renderBorrow(ctx) {
   }
   function card(i, st) {
     const badge = st.late ? ['overdue', 'เกินกำหนดคืน'] : st.free ? ['returned', i.kind === 'supply' ? `ว่าง ${st.free} ${i.unit}` : 'ว่าง'] : st.now.length ? ['out', 'กำลังถูกยืม'] : st.next && S.usable(i) ? ['request', st.next.state === 'request' ? 'มีคำขอยืม' : 'มีผู้จอง'] : ['cancelled', 'งดให้ยืม'];
+    const now = availability(i, st);
     return `<article class="bw-card"><div class="bw-photo"><span class="bw-img" data-th="${h(i.id)}">${icon(i.kind === 'asset' ? 'monitor' : 'cable', 46)}</span><span class="bw-pill s-${badge[0]}">${h(badge[1])}</span>${canItem(i) ? `<button class="bw-drop" data-drop="${h(i.id)}" title="เลิกให้ยืม" aria-label="เลิกให้ยืม ${h(i.name)}">${icon('trash-2', 15)}</button>` : ''}${i.kind === 'supply' && canItem(i) ? `<button class="bw-cam" data-photo="${h(i.id)}">${icon('camera', 15)} ${i.photo ? 'เปลี่ยนรูป' : 'เพิ่มรูป'}</button>` : ''}</div>
       <div class="bw-card-main"><div class="bw-title"><div><h4>${h(i.name)}</h4><p>${h(i.code || i.department)}</p></div>${assetOf(i) ? `<button class="bw-view" data-view="${h(assetOf(i).id)}" title="ดูข้อมูลครุภัณฑ์" aria-label="ดูข้อมูลครุภัณฑ์">${icon('eye', 16)}<span>ดูข้อมูล</span></button>` : ''}</div>
         ${i.code ? `<p class="bw-owner">${icon('building-2', 14)}<span>${h(i.department)}</span></p>` : ''}
-        <dl class="bw-stats"><div class="${st.free ? 'ok' : 'none'}"><dt>ว่างวันนี้</dt><dd>${st.free}<small>/${i.qty} ${h(i.unit)}</small></dd></div><div><dt>ยืมแล้ว</dt><dd>${st.times}<small> ครั้ง</small></dd></div><div><dt>รวมเวลา</dt><dd>${st.days}<small> วัน</small></dd></div></dl>
+        <dl class="bw-stats"><div class="${now.cls}"><dt>${now.label}</dt><dd>${now.value}</dd></div><div><dt>ยืมแล้ว</dt><dd>${st.times}<small> ครั้ง</small></dd></div><div><dt>รวมเวลา</dt><dd>${st.days}<small> วัน</small></dd></div></dl>
         ${holder(st)}${i.broken ? `<div class="bw-broken">${icon('wrench', 15)} ชำรุด ${i.broken} ${h(i.unit)}${canItem(i) ? `<button data-fix="${h(i.id)}">ซ่อมแล้ว</button>` : ''}</div>` : ''}</div>
       <div class="bw-card-act"><button data-hist="${h(i.id)}">${icon('history', 16)} ประวัติ</button><button class="go" data-borrow="${h(i.id)}">${icon('plus', 16)} ยืม</button></div></article>`;
   }
@@ -267,9 +276,9 @@ export function renderBorrow(ctx) {
 
   // หน้าต่างของอุปกรณ์หนึ่งชิ้น: ไทม์ไลน์ปัจจุบัน + ประวัติยืม-คืน
   function openItem(item) {
-    const st = stats(item); let month = S.today().slice(0, 7);
+    const st = stats(item); const now = availability(item, st); let month = S.today().slice(0, 7);
     const past = db.loans.filter(l => l.state !== 'cancelled' && l.lines.some(x => x.item === item.id)).sort((a, b) => b.start.localeCompare(a.start)).map(l => ({ l, x: l.lines.find(x => x.item === item.id) }));
-    const d = dialog({ title: item.name, sub: [item.code, item.department].filter(Boolean).join(' · '), ic: 'package-open', html: `<section class="af-section bw-item-top"><span class="bw-img" data-th="${h(item.id)}">${icon(item.kind === 'asset' ? 'monitor' : 'cable', 34)}</span><dl><div><dt>ยืมแล้ว</dt><dd>${st.times}<small> ครั้ง</small></dd></div><div><dt>รวมเวลา</dt><dd>${st.days}<small> วัน</small></dd></div><div><dt>ว่างวันนี้</dt><dd>${st.free}<small>/${item.qty} ${h(item.unit)}</small></dd></div></dl>${assetOf(item) ? `<button type="button" class="bw-view" data-view="${h(assetOf(item).id)}">${icon('eye', 15)}<span>ดูข้อมูลครุภัณฑ์</span></button>` : ''}</section>
+    const d = dialog({ title: item.name, sub: [item.code, item.department].filter(Boolean).join(' · '), ic: 'package-open', html: `<section class="af-section bw-item-top"><span class="bw-img" data-th="${h(item.id)}">${icon(item.kind === 'asset' ? 'monitor' : 'cable', 34)}</span><dl><div><dt>ยืมแล้ว</dt><dd>${st.times}<small> ครั้ง</small></dd></div><div><dt>รวมเวลา</dt><dd>${st.days}<small> วัน</small></dd></div><div class="${now.cls}"><dt>${now.label}</dt><dd>${now.value}</dd></div></dl>${assetOf(item) ? `<button type="button" class="bw-view" data-view="${h(assetOf(item).id)}">${icon('eye', 15)}<span>ดูข้อมูลครุภัณฑ์</span></button>` : ''}</section>
       <section class="af-section" id="bo-line"></section>
       <section class="af-section" id="bo-hist"><h3 class="bw-h3">ประวัติยืม-คืน ${past.length} ครั้ง</h3>${past.length ? `<ol class="bw-past">${past.map(r => { const out = S.left(r.x); return `<li><button type="button" data-loan="${r.l.id}"><span><strong>${h(r.l.borrower)}</strong><small>${h([r.l.borrower_dept, r.l.purpose].filter(Boolean).join(' · '))}</small></span><span><b>${period(r.l)}</b><small>${S.span(r.l.start, r.l.due)} วัน${item.kind === 'supply' ? ` · ${r.x.qty} ${h(item.unit)}` : ''}${out ? '' : ` · คืนจริง ${S.thDate(r.x.returns.at(-1).date)}`}</small></span><span class="bw-pill s-${out ? S.status(r.l).key : result(r).startsWith('คืนช้า') ? 'soon' : 'returned'}">${result(r)}</span></button></li>`; }).join('')}</ol>` : empty('ยังไม่เคยถูกยืม')}</section>` });
     const go = root => root.querySelectorAll('[data-loan]').forEach(b => b.addEventListener('click', () => { d.close(); openLoan(S.loanOf(b.dataset.loan)); }));
