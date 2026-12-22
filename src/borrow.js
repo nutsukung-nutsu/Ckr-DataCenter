@@ -271,7 +271,7 @@ export function renderBorrow(ctx) {
   function summary(i, st, now) {
     const l = st.now[0]; const n = l || st.next;
     const status = assetOf(i) ? `<span class="bw-sum-state ${now.cls}">${now.value}</span>` : `<span class="bw-sum-state ${now.cls}">ว่าง ${now.value}</span>`;
-    const who = n ? `<button type="button" class="bw-sum-who" data-loan="${n.id}" title="ดูใบยืม ${h(n.no)}">${icon('user-round', 13)}<span>${h(n.borrower)}</span><b>${l ? 'คืน' : 'ยืม'} ${S.thDate(l ? S.dueOf(n) : n.start).replace(/ \d{4}$/, '')}</b></button>` : `<p class="bw-sum-who free">${icon('circle-check', 13)}<span>${st.free ? 'ไม่มีผู้ยืมหรือจองอยู่' : 'งดให้ยืม'}</span></p>`;
+    const who = n ? `<button type="button" class="bw-sum-who" data-loan="${n.id}" title="ดูใบยืม ${h(n.no)}">${icon('user-round', 13)}<span>${h(n.borrower)}</span><b>${l ? 'คืน' : 'ยืม'} ${S.thDate(l ? S.dueOf(n) : n.start)}</b></button>` : `<p class="bw-sum-who free">${icon('circle-check', 13)}<span>${st.free ? 'ไม่มีผู้ยืมหรือจองอยู่' : 'งดให้ยืม'}</span></p>`;
     return `<div class="bw-brief">${status}${who}</div>`;
   }
   function card(i, st) {

@@ -264,3 +264,7 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-card .bw-card-act button,.bw-card .bw-card-act button:first-child{min-height:36px;gap:4px;padding:0 4px;font-size:13px;border-radius:10px}
 .bw-card .bw-card-act button svg{width:14px;height:14px}
 @media(max-width:600px){.bw-cards{grid-template-columns:1fr}}
+.bw-card dl.bw-stats>div{min-width:0;padding:6px 4px}
+.bw-card dl.bw-stats dt{font-size:11.5px}.bw-card dl.bw-stats dd{font-size:16px}.bw-card dl.bw-stats dd small{font-size:11.5px}
+.bw-card dl.bw-stats>div.is-status dd{font-size:12px;white-space:normal;overflow-wrap:anywhere}
+.bw-card .bw-sum-state{font-size:12.5px}.bw-card .bw-sum-who{font-size:12px}
