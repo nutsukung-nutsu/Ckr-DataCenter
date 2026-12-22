@@ -212,7 +212,7 @@ export function renderBorrow(ctx) {
     on('fix', i => run(async () => { await S.actions.fix(i); return `${i.name} พร้อมให้ยืมแล้ว`; }));
     on('photo', changePhoto);
     bindView(body);
-    body.querySelectorAll('.bw-photo .bw-img').forEach(slot => { const asset = assetOf(S.itemOf(slot.dataset.th)); if (asset) { slot.classList.add('can-view'); slot.addEventListener('click', () => ctx.openAsset(asset.id)); } });
+    body.querySelectorAll('.bw-photo .bw-img').forEach(slot => { slot.classList.add('can-view'); slot.title = 'ดูประวัติการยืม-คืน'; slot.addEventListener('click', () => openItem(S.itemOf(slot.dataset.th), 'hist')); });
     on('drop', i => {
       if (db.loans.some(l => S.isActive(l) && l.lines.some(x => x.item === i.id && S.left(x)))) return toast('ยังมีใบยืมหรือการจองค้างอยู่ จึงเลิกให้ยืมไม่ได้', true);
       const d = dialog({ title: 'เลิกให้ยืมรายการนี้?', sub: i.name, ic: 'trash-2', html: '<p class="bw-plain">รายการนี้จะไม่แสดงให้เลือกยืมอีก แต่ประวัติการยืมและข้อมูลในทะเบียนครุภัณฑ์ยังอยู่ครบ</p>', submit: 'เลิกให้ยืม', small: true });
