@@ -731,7 +731,7 @@ function renderContent() {
   if (view === 'users') { if (!canManageUsers()) { view = 'dashboard'; activeNav = 'หน้าแรกแดชบอร์ด'; renderApp(); return; } renderUserAccess({ content, departments: systemOptions.filter(o => o.option_type === 'departments' && o.is_active !== false), supabase, session, supabaseUrl, icon, renderIcons, toast, escapeHtml }); return; }
   if (view === 'settings') { renderSettings(content); return; }
   if (view === 'reports' || view === 'annual-inventory') { renderInspectionReport({ content, supabase, assets, results: INSPECT_RESULTS, icon, renderIcons, escapeHtml, toast, openHistory: openAssetHistoryFor, mode: view === 'annual-inventory' ? 'year' : undefined }); return; }
-  if (view === 'borrow-return') { renderBorrow({ content, assets, departments: dashboardDepts().filter(d => d !== 'ไม่ระบุหน่วยงาน'), people: catalogs.assignees || [], units: catalogs.material_units || [], canManage: canManageAssets(), canEditDepartment, userName: headerDisplayName(), icon, renderIcons, escapeHtml, toast }); return; }
+  if (view === 'borrow-return') { renderBorrow({ content, assets, departments: dashboardDepts().filter(d => d !== 'ไม่ระบุหน่วยงาน'), people: catalogs.assignees || [], units: catalogs.material_units || [], canManage: canManageAssets(), canEditDepartment, userName: headerDisplayName(), getThumb: assetThumbUrl, icon, renderIcons, escapeHtml, toast }); return; }
   if (view === 'qr-labels') { renderQrLabels({ content, assets, icon, renderIcons, escapeHtml, normalizeAssetCategory }); return; }
   if (view === 'materials') { renderMaterialsPage({ content, supabase, session, userRole, catalogs, icon, renderIcons, toast, escapeHtml }); return; }
   if (view !== 'dashboard' && view !== 'assets') { content.innerHTML = `<div class="page-heading"><div><span class="section-kicker">WORKSPACE</span><h1>${escapeHtml(activeNav)}</h1><p>${moduleDescriptions[view] || `ส่วนนี้เตรียมไว้สำหรับการจัดการ${escapeHtml(activeNav)}ในขั้นถัดไป`}</p></div></div><div class="empty-module">${icon('layers-3', 28)}<strong>กำลังเตรียมพื้นที่ทำงาน</strong><span>กำลังจัดเตรียมเครื่องมือและการเชื่อมต่อข้อมูลสำหรับเมนูนี้</span><button class="button secondary" id="go-assets">ไปที่ทะเบียนครุภัณฑ์ ${icon('arrow-right', 15)}</button></div>`; document.querySelector('#go-assets').addEventListener('click', () => { view = 'assets'; activeNav = 'ทะเบียนครุภัณฑ์'; renderApp(); }); renderIcons(); return; }
@@ -852,15 +852,7 @@ async function openBulkEdit() {
     toast(replacement ? `ลบ “${value}” แล้ว · ครุภัณฑ์ที่ใช้ชื่อนี้เปลี่ยนเป็น “${replacement}”` : `ลบ “${value}” แล้ว`);
     return true;
   };
-  // Current photo of each row for the ภาพ column (signed URL, cached like the table thumbnails).
-  const getThumb = async asset => {
-    const path = primaryAssetImage(asset); if (!path || !supabase) return null;
-    const cached = thumbUrls.get(path); if (cached && Date.now() - cached.at < 25 * 60 * 1000) return cached.url;
-    const { data } = await supabase.storage.from('it-asset-images').createSignedUrl(path, 1800);
-    if (data?.signedUrl) thumbUrls.set(path, { url: data.signedUrl, at: Date.now() });
-    return data?.signedUrl || null;
-  };
-  const res = await bulkEdit({ rows, fields, onDepartmentChange, canManage: canManageSettings(), onAdd, onRename, onDelete, usageCount, photos: { getThumb }, canMove: true });
+  const res = await bulkEdit({ rows, fields, onDepartmentChange, canManage: canManageSettings(), onAdd, onRename, onDelete, usageCount, photos: { getThumb: assetThumbUrl }, canMove: true });
   if (res?.move) { renderContent(); openBulkMove(res.move); return; }
   if (!res || (!res.patches.size && !res.photos.size)) { renderContent(); renderIcons(); return; }
   await saveBulkPatches(res.patches, res.photos);
@@ -901,6 +893,14 @@ async function saveBulkPatches(patches, photos = new Map()) {
 function categorySummary() { return assetCategories.map(name => ({ name, count: categoryCount(name) })); }
 function filteredAssets() { return assets.filter(a => (!searchTerm || `${a.asset_code} ${a.name} ${a.brand} ${a.serial_number}`.toLowerCase().includes(searchTerm.toLowerCase())) && (categoryFilter === 'ทั้งหมด' || catKey(a.category) === catKey(categoryFilter)) && (statusFilter === 'ทั้งหมด' || a.status === statusFilter) && (view !== 'dashboard' || (inDashboardYear(a) && inDashboardPick(a)))); }
 
+// Signed URL of an asset's main photo, cached like the table thumbnails.
+async function assetThumbUrl(asset) {
+  const path = primaryAssetImage(asset); if (!path || !supabase) return null;
+  const cached = thumbUrls.get(path); if (cached && Date.now() - cached.at < 25 * 60 * 1000) return cached.url;
+  const { data } = await supabase.storage.from('it-asset-images').createSignedUrl(path, 1800);
+  if (data?.signedUrl) thumbUrls.set(path, { url: data.signedUrl, at: Date.now() });
+  return data?.signedUrl || null;
+}
 async function loadAssetThumbnails() {
   if (!supabase) return;
   const images = [...document.querySelectorAll('.asset-thumb[data-image-path]')];
