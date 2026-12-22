@@ -101,3 +101,5 @@ button.header-user:hover{background:rgba(255,255,255,.26)}
 @media(max-width:560px){.user-depts{margin:6px 0 0}}
 @media(min-width:1101px){.user-add-depts{order:1}}
 .user-password-dialog form.panel{background:#fff}
+.user-add .asset-panel-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px 16px}
+.user-csv{display:flex;flex-wrap:wrap;gap:8px}.user-csv .button{height:38px;background:#fff;color:var(--teal-800)}

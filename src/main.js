@@ -727,7 +727,7 @@ function renderContent() {
   const content = document.querySelector('#content');
   const moduleDescriptions = { 'qr-labels': 'สร้าง QR Code และจัดรูปแบบสติ๊กเกอร์สำหรับครุภัณฑ์', 'borrow-return': 'ติดตามรายการยืม คืน ผู้ยืม และกำหนดคืนครุภัณฑ์', 'annual-inventory': 'บันทึกและตรวจสอบผลตรวจนับครุภัณฑ์ประจำปี', reports: 'รวมรายงานครุภัณฑ์และเอกสารที่ใช้ดำเนินงาน' };
   if (view === 'profile') { renderProfile({ content, supabase, session, userRole, icon, renderIcons, toast, escapeHtml, onNameChange: updateHeaderName }); return; }
-  if (view === 'users') { if (!canManageUsers()) { view = 'dashboard'; activeNav = 'หน้าแรกแดชบอร์ด'; renderApp(); return; } renderUserAccess({ content, departments: systemOptions.filter(o => o.option_type === 'departments' && o.is_active !== false), supabase, session, supabaseUrl, icon, renderIcons, toast, escapeHtml }); return; }
+  if (view === 'users') { if (!canManageUsers()) { view = 'dashboard'; activeNav = 'หน้าแรกแดชบอร์ด'; renderApp(); return; } renderUserAccess({ content, onOwnDepartments: ids => { userDepartmentIds = ids.map(String); }, departments: systemOptions.filter(o => o.option_type === 'departments' && o.is_active !== false), supabase, session, supabaseUrl, icon, renderIcons, toast, escapeHtml }); return; }
   if (view === 'settings') { renderSettings(content); return; }
   if (view === 'reports' || view === 'annual-inventory') { renderInspectionReport({ content, supabase, assets, results: INSPECT_RESULTS, icon, renderIcons, escapeHtml, toast, openHistory: openAssetHistoryFor, mode: view === 'annual-inventory' ? 'year' : undefined }); return; }
   if (view === 'qr-labels') { renderQrLabels({ content, assets, icon, renderIcons, escapeHtml, normalizeAssetCategory }); return; }
