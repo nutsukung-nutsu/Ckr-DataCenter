@@ -70,7 +70,8 @@ begin
       raise exception 'ไม่พบฟังก์ชัน % กรุณารัน 202612170003_asset_inspections.sql และ 202612210001_asset_moves.sql ก่อน', sig;
     end if;
     def := pg_get_functiondef(to_regprocedure(sig));
-    if position('''supply_staff''' in def) = 0 then
+    -- can_edit_department = already upgraded by 202612220002_department_recorders.sql
+    if position('''supply_staff''' in def) = 0 and position('can_edit_department' in def) = 0 then
       def := replace(def, 'array[''super_admin'', ''it_staff'']', 'array[''super_admin'', ''it_staff'', ''supply_staff'']');
       if position('''supply_staff''' in def) = 0 then
         raise exception 'ปรับสิทธิ์ในฟังก์ชัน % ไม่สำเร็จ', sig;
