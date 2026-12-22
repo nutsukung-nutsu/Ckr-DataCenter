@@ -282,3 +282,18 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-filterbar .bw-chips{flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin:0;padding:2px 0 2px 12px;border-left:1px solid #d9e8ea;scrollbar-width:thin}
 .bw-filterbar .bw-chips button{flex:none;min-height:34px;padding:0 11px;font-size:13px;white-space:nowrap}
 @media(max-width:700px){.bw-filterbar{flex-direction:column;align-items:stretch;gap:8px}.bw-filterbar .bw-scope{display:flex}.bw-filterbar .bw-chips{flex:none;padding-left:0;border-left:0}}
+/* หน้าเลือกหน่วยงานของผู้ใช้ทั่วไป */
+.bw-filters[hidden]{display:none}
+.bw-choose{padding:22px 18px;text-align:center}.bw-choose h3{margin:0;color:#123f47;font-size:20px}.bw-choose>p{margin:4px 0 18px;color:#5d7b82;font-size:14px}
+.bw-choose-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}
+.bw-dep{display:flex;flex-direction:column;width:290px;max-width:100%;padding:0;overflow:hidden;border:1px solid #d9e8ea;border-radius:16px;background:#fff;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}
+.bw-dep:hover{border-color:var(--teal-600);box-shadow:0 12px 26px rgba(16,68,82,.14);transform:translateY(-2px)}
+.bw-dep-photos{display:flex;gap:2px;height:104px;background:#eaf4f4}.bw-dep-photos .bw-img{flex:1;min-width:0;width:auto}.bw-dep-photos .bw-img img{object-fit:cover}
+.bw-dep-name{display:flex;flex-wrap:wrap;align-items:center;gap:7px;flex:1;padding:12px 14px 6px;color:#0f7f78}.bw-dep-name svg{flex:none}
+.bw-dep-name strong{flex:1;min-width:0;color:#123f47;font-size:15px;line-height:1.4}
+.bw-dep-name em{padding:1px 9px;border-radius:999px;background:#e6f6ee;color:#1b7551;font-size:11.5px;font-style:normal;font-weight:700}
+.bw-dep-count{display:flex;align-items:center;gap:14px;padding:8px 14px 12px;color:#5d7b82;font-size:13px}.bw-dep-count b{color:#123f47;font-size:18px}
+.bw-dep-count .ok b{color:#15803d}.bw-dep-count .none b{color:#b45309}.bw-dep-count i{display:grid;place-items:center;width:30px;height:30px;margin-left:auto;border-radius:50%;background:var(--teal-700);color:#fff}
+.bw-choose-all{display:inline-flex;align-items:center;gap:6px;margin-top:18px;border:0;background:none;color:#0b6c66;font:700 14px 'Sarabun',sans-serif;cursor:pointer}.bw-choose-all:hover{text-decoration:underline}
+.bw-back-bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 18px 0}.bw-back-bar strong{color:#123f47;font-size:16px}
+.bw-back-bar{margin-bottom:12px}
