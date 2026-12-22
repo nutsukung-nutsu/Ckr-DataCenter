@@ -303,3 +303,7 @@
 .t-his .mb-ic{background:#e6f0fb;color:#1f6fb2}
 .t-edt .mb-ic{background:#f1ebff;color:#6b46c1}
 .mb-tile:active{transform:scale(.97)}
+/* move button in the asset detail dialog */
+.mv-btn{background:#f4efff;color:#6b46c1;border:1px solid #dccffb}
+.mv-btn:hover{background:#ece3ff}
+@media(max-width:600px){.axd .af-foot{flex-wrap:wrap}.axd .af-foot .button{flex:1 1 40%;white-space:nowrap;padding:0 8px;gap:6px}}
