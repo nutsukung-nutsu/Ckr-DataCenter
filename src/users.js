@@ -1,3 +1,4 @@
+import { downloadUserTemplate, reviewUserCsv } from './users-csv.js';
 import { ROLES, PERMISSIONS, roleInfo, roleLabel } from './roles.js';
 import './users.css';
 
@@ -158,9 +159,10 @@ export async function renderUserAccess(context) {
       ${loadError ? `<div class="settings-readonly user-migration-warning">${icon('triangle-alert', 16)} ฐานข้อมูลยังไม่รองรับการจัดการผู้ใช้แบบใหม่ ให้รันไฟล์ <code>${MIGRATION_FILE}</code> ใน Supabase SQL Editor ก่อน (${escapeHtml(loadError)})</div>` : ''}
       ${!loadError && !departmentsReady ? `<div class="settings-readonly user-migration-warning">${icon('triangle-alert', 16)} ยังกำหนดผู้ลงข้อมูลหน่วยงานไม่ได้ ให้รันไฟล์ <code>${DEPARTMENT_MIGRATION_FILE}</code> ใน Supabase SQL Editor ก่อน</div>` : ''}
       <section class="role-summary">${ROLES.map(role => `<button type="button" class="role-card role-${role.tone} ${roleFilter === role.key ? 'active' : ''}" data-role-filter="${role.key}"><span class="role-card-icon">${icon(role.icon, 20)}</span><span class="role-card-text"><strong>${role.label}</strong><small>${role.description}</small></span><b>${counts[role.key]}</b></button>`).join('')}</section>
-      <section class="panel user-add"><div class="asset-panel-head"><div><h3>เพิ่มผู้ใช้ / กำหนดสิทธิ์</h3><p>ใส่รหัสผ่านเพื่อสร้างบัญชีให้ใช้งานได้ทันที · ถ้ามีบัญชีอยู่แล้ว ระบบจะเปลี่ยนสิทธิ์ (และรหัสผ่านถ้าใส่)</p></div></div>
+      <section class="panel user-add"><div class="asset-panel-head"><div><h3>เพิ่มผู้ใช้ / กำหนดสิทธิ์</h3><p>ใส่รหัสผ่านเพื่อสร้างบัญชีให้ใช้งานได้ทันที · ถ้ามีบัญชีอยู่แล้ว ระบบจะเปลี่ยนสิทธิ์ (และรหัสผ่านถ้าใส่)</p></div><div class="user-csv"><button type="button" class="button secondary" id="import-users">${icon('file-up', 16)} นำเข้า CSV</button><button type="button" class="button secondary" id="user-csv-template">${icon('file-down', 16)} แบบฟอร์ม CSV</button><input id="user-import-file" type="file" accept=".csv,text/csv" hidden /></div></div>
         <form id="add-user-form" class="user-add-form"><label><span>อีเมล</span><input name="email" type="email" required placeholder="name@ckr.ac.th" autocomplete="off" /></label><label><span>ชื่อ</span><input name="firstName" maxlength="60" placeholder="ชื่อ" /></label><label><span>นามสกุล</span><input name="lastName" maxlength="60" placeholder="นามสกุล" /></label><label><span>รหัสผ่าน</span><input name="password" type="password" minlength="6" autocomplete="new-password" placeholder="อย่างน้อย 6 ตัวอักษร" /></label><label><span>สิทธิ์</span><select name="role">${roleOptions('viewer')}</select></label><div class="user-add-depts" id="add-user-depts" hidden></div><button type="submit" class="button primary">${icon('user-plus', 16)} บันทึกสิทธิ์</button></form>
         <p class="user-add-note">${icon('info', 14)} ถ้าไม่ใส่รหัสผ่าน ระบบจะจำสิทธิ์ไว้ แล้วสร้างบัญชีภายหลังที่ <a href="${authUsersUrl}" target="_blank" rel="noopener noreferrer">Supabase → Authentication → Users</a> · ผู้ใช้เปลี่ยนชื่อและรหัสผ่านเองได้ที่เมนู “ข้อมูลของฉัน” (คลิกชื่อมุมขวาบน)</p>
+        <p class="user-add-note">${icon('file-spreadsheet', 14)} ไฟล์ CSV: ช่องสิทธิ์ใส่ ${ROLES.map(role => `“${role.label}”`).join(' ')} · หลายหน่วยงานคั่นด้วย ; · ชื่อหน่วยงานต้องตรงกับในตั้งค่าระบบ</p>
       </section>
       ${inviteRows()}
       <section class="panel asset-panel user-list"><div class="asset-panel-head"><div><h3>บัญชีผู้ใช้งาน (${users.length})</h3><p>${disabled ? `ปิดใช้งานอยู่ ${disabled} บัญชี · ` : ''}บัญชีที่ปิดใช้งานจะเข้าสู่ระบบไม่ได้และมองไม่เห็นข้อมูล</p></div></div>
@@ -221,7 +223,63 @@ export async function renderUserAccess(context) {
     }));
   }
 
+  // บัญชีเดิมแก้เฉพาะช่องที่มีข้อมูล · บัญชีใหม่สร้างเป็นผู้ใช้ทั่วไปก่อน แล้วจึงกำหนดสิทธิ์ผู้ลงข้อมูลพร้อมหน่วยงาน
+  async function saveImported({ email, fullName, password, role, finalRole, deptIds, user, invite }) {
+    const changes = { ...(fullName ? { full_name: fullName } : {}), ...(role ? { role } : {}), ...(deptIds.length ? { department_ids: deptIds } : {}) };
+    if (!supabase) {
+      if (user) Object.assign(user, changes);
+      else if (password) { users.push({ user_id: `demo-${Date.now()}-${email}`, email, full_name: fullName, role: finalRole, department_ids: deptIds, is_active: true, last_sign_in_at: null }); const i = invites.indexOf(invite); if (i >= 0) invites.splice(i, 1); }
+      else if (invite) Object.assign(invite, changes);
+      else invites.unshift({ email, full_name: fullName, role: finalRole, department_ids: deptIds, created_at: new Date().toISOString() });
+      return null;
+    }
+    const update = async (table, column, value, patch) => {
+      const { data, error } = await supabase.from(table).update(patch).eq(column, value).select(column);
+      return error ? error.message : data?.length ? null : 'ไม่พบบัญชีที่จะบันทึก';
+    };
+    if (user) {
+      if (Object.keys(changes).length) {
+        const error = await update('user_roles', 'user_id', user.user_id, { ...changes, assigned_by: session.user.id, updated_at: new Date().toISOString() });
+        if (error) return error;
+        if (changes.department_ids && user.user_id === session.user.id) context.onOwnDepartments?.(changes.department_ids);
+      }
+      return password ? (await callAdminFunction({ action: 'set_password', user_id: user.user_id, password })).error || null : null;
+    }
+    const firstRole = finalRole === DEPT_ROLE ? 'viewer' : finalRole;
+    const name = fullName || invite?.full_name || null;
+    let status = 'invited';
+    if (password) {
+      const { data, error } = await callAdminFunction({ action: 'create', email, password, role: firstRole, full_name: name });
+      if (error) return error;
+      status = data.status;
+    } else {
+      const { data, error } = await supabase.rpc('admin_set_user_access', { p_email: email, p_role: firstRole, p_full_name: name });
+      if (error) return error.message;
+      status = data;
+    }
+    const rest = { ...(firstRole !== finalRole ? { role: finalRole } : {}), ...(deptIds.length ? { department_ids: deptIds } : {}) };
+    return Object.keys(rest).length ? update(status === 'invited' ? 'user_invitations' : 'user_roles', 'email', email, rest) : null;
+  }
+
+  async function importUsers(file) {
+    const entries = await reviewUserCsv(file, { users, invites, departments, departmentsReady, selfEmail: session?.user?.email, toast });
+    if (!entries?.length) return;
+    const failed = [];
+    for (const [index, entry] of entries.entries()) {
+      toast(`กำลังนำเข้าผู้ใช้ ${index + 1}/${entries.length}…`);
+      const error = await saveImported(entry);
+      if (error) failed.push(`${entry.email}: ${error}`);
+    }
+    if (supabase) await load();
+    draw();
+    toast(failed.length ? `นำเข้าสำเร็จ ${entries.length - failed.length} รายการ · ไม่สำเร็จ ${failed.length} รายการ (${failed[0]})` : `นำเข้าผู้ใช้สำเร็จ ${entries.length} รายการ`, failed.length > 0);
+  }
+
   function bind() {
+    const csvInput = content.querySelector('#user-import-file');
+    content.querySelector('#import-users').addEventListener('click', () => csvInput.click());
+    content.querySelector('#user-csv-template').addEventListener('click', downloadUserTemplate);
+    csvInput.addEventListener('change', async () => { const file = csvInput.files?.[0]; csvInput.value = ''; if (file) await importUsers(file); });
     content.querySelector('#refresh-users').addEventListener('click', async () => { await load(); draw(); toast('อัปเดตรายชื่อผู้ใช้แล้ว'); });
     content.querySelector('#user-search').addEventListener('input', event => { search = event.target.value; redrawRows(); });
     content.querySelector('#user-role-filter').addEventListener('change', event => { roleFilter = event.target.value; draw(); });
