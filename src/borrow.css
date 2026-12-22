@@ -271,3 +271,7 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-sum strong em{display:block;color:#5d7b82;font-size:12px;font-weight:600;font-style:normal;text-align:center}
 .bw-sum strong:has(em){text-align:center}
 .bw-events small.bw-actor{display:block}.bw-events small.bw-actor b{color:#24474f}
+.bw-scope{display:inline-flex;gap:4px;margin:0 0 12px;padding:4px;border:1px solid #d9e8ea;border-radius:12px;background:#f3f9f9}
+.bw-scope button{min-height:36px;padding:0 18px;border:0;border-radius:9px;background:none;color:#36585f;font:700 14px 'Sarabun',sans-serif;cursor:pointer}
+.bw-scope button.active{background:var(--teal-700);color:#fff}
+@media(max-width:600px){.bw-scope{display:flex}.bw-scope button{flex:1;padding:0 8px}}

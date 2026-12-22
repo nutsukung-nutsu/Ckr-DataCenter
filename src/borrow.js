@@ -4,7 +4,7 @@ import './borrow.css';
 import * as S from './borrow-store.js';
 
 const { db } = S;
-const state = { tab: 'home', show: 'all', more: 24, dept: '', kind: '', q: '', loans: 'active', open: new Set() };
+const state = { tab: 'home', show: 'all', more: 24, dept: '', kind: '', q: '', loans: 'active', scope: 'all', open: new Set() };
 const TABS = [['home', 'อุปกรณ์', 'layout-grid'], ['loans', 'ใบยืม', 'clipboard-list'], ['history', 'ประวัติทั้งหมด', 'history']];
 const EVENT_ICONS = { book: 'send', approve: 'circle-check', out: 'package-open', return: 'undo-2', extend: 'calendar-clock', cancel: 'x', notice: 'bell-ring', ask: 'calendar-clock', decline: 'x' };
 const clampLoan = days => Math.min(366, Math.max(1, days));
@@ -94,7 +94,7 @@ export function renderBorrow(ctx) {
     const out = db.loans.filter(l => l.state === 'out'); const count = key => out.filter(l => S.status(l).key === key).length;
     const kpi = (cls, ic, label, value, unit, tab, filter) => `<button class="bw-kpi ${cls}" data-go="${tab}" data-filter="${filter}"><i>${icon(ic, 21)}</i><span>${label}<b>${value}<small>${unit}</small></b></span></button>`;
     content.querySelector('#bw-kpis').innerHTML = `<div class="bw-kpis">${kpi('k1', 'package-check', 'พร้อมให้ยืมวันนี้', db.items.filter(i => S.available(i, S.today(), S.today())).length, 'รายการ', 'home', 'free')}${kpi('k3', 'inbox', 'รออนุมัติ', db.loans.filter(l => l.state === 'request').length, 'รายการ', 'loans', 'request')}${kpi('k2', 'package-open', 'กำลังถูกยืม', out.length, 'รายการ', 'loans', 'out')}${kpi('k4', 'triangle-alert', 'เกินกำหนดคืน', count('overdue'), 'รายการ', 'loans', 'overdue')}</div>`;
-    content.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.go; if (b.dataset.go === 'home') state.show = b.dataset.filter; else state.loans = b.dataset.filter; draw(); }));
+    content.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.go; if (b.dataset.go === 'home') state.show = b.dataset.filter; else { state.loans = b.dataset.filter; state.scope = 'all'; } draw(); }));
     content.querySelectorAll('[data-tab]').forEach(b => { b.classList.toggle('active', b.dataset.tab === state.tab); b.setAttribute('aria-selected', b.dataset.tab === state.tab); });
     ({ loans: drawLoans, home: drawHome, history: drawHistory })[state.tab]();
     body.querySelectorAll('[data-loan]').forEach(b => b.addEventListener('click', () => openLoan(S.loanOf(b.dataset.loan))));
@@ -187,14 +187,17 @@ export function renderBorrow(ctx) {
   }
 
   function drawLoans() {
-    const tests = { active: S.isActive, mine: isMine, asked: l => l.state === 'out' && Boolean(l.return_notice || l.extend_due), request: l => l.state === 'request', out: l => l.state === 'out', booked: l => l.state === 'booked', soon: l => S.status(l).key === 'soon', overdue: l => S.status(l).key === 'overdue', all: () => true };
-    const base = db.loans.filter(l => l.lines.some(x => matchItem(S.itemOf(x.item))) && hit(`${l.no} ${l.borrower} ${l.borrower_dept} ${l.purpose} ${l.lines.map(x => `${x.name} ${x.code}`).join(' ')}`));
+    const tests = { active: S.isActive, asked: l => l.state === 'out' && Boolean(l.return_notice || l.extend_due), request: l => l.state === 'request', out: l => l.state === 'out', booked: l => l.state === 'booked', soon: l => S.status(l).key === 'soon', overdue: l => S.status(l).key === 'overdue', all: () => true };
+    const every = db.loans.filter(l => l.lines.some(x => matchItem(S.itemOf(x.item))) && hit(`${l.no} ${l.borrower} ${l.borrower_dept} ${l.purpose} ${l.lines.map(x => `${x.name} ${x.code}`).join(' ')}`));
+    // เลือกก่อนว่าดูทุกใบหรือเฉพาะของตัวเอง แล้วกรองสถานะภายในชุดนั้น
+    const base = state.scope === 'mine' ? every.filter(isMine) : every;
     const rows = base.filter(tests[state.loans]).sort((a, b) => S.isActive(b) - S.isActive(a) || a.due.localeCompare(b.due));
-    body.innerHTML = `<div class="bw-chips">${[['all', 'ทั้งหมด'], ['active', 'กำลังดำเนินการ'], ['mine', 'คำขอของฉัน'], ['request', 'รออนุมัติ'], ['booked', 'จองไว้'], ['out', 'กำลังยืม'], ['asked', 'ผู้ยืมแจ้งเข้ามา'], ['soon', 'ใกล้ครบกำหนด'], ['overdue', 'เกินกำหนด']].map(([k, t]) => `<button data-f="${k}" class="${k === state.loans ? 'active' : ''}">${t} <small>${base.filter(tests[k]).length}</small></button>`).join('')}</div>
+    body.innerHTML = `<div class="bw-scope" role="group" aria-label="เลือกรายการ">${[['all', 'ทั้งหมด', every.length], ['mine', 'คำขอของฉัน', every.filter(isMine).length]].map(([k, t, n]) => `<button type="button" data-scope="${k}" class="${k === state.scope ? 'active' : ''}" aria-pressed="${k === state.scope}">${t} <small>${n}</small></button>`).join('')}</div><div class="bw-chips">${[['all', 'ทุกสถานะ'], ['active', 'กำลังดำเนินการ'], ['request', 'รออนุมัติ'], ['booked', 'จองไว้'], ['out', 'กำลังยืม'], ['asked', 'ผู้ยืมแจ้งเข้ามา'], ['soon', 'ใกล้ครบกำหนด'], ['overdue', 'เกินกำหนด']].map(([k, t]) => `<button data-f="${k}" class="${k === state.loans ? 'active' : ''}">${t} <small>${base.filter(tests[k]).length}</small></button>`).join('')}</div>
       ${rows.length ? `<div class="bw-loans">${rows.map(loanCard).join('')}</div>` : empty('ไม่มีใบยืมในกลุ่มนี้')}`;
     body.querySelectorAll('[data-ok]').forEach(b => b.addEventListener('click', () => doApprove(S.loanOf(b.dataset.ok))));
     body.querySelectorAll('.bw-lc-item .bw-img').forEach(slot => { slot.classList.add('can-view'); slot.title = 'ดูประวัติการยืม-คืน'; slot.addEventListener('click', () => openItem(S.itemOf(slot.dataset.th))); });
     bindNotices(body);
+    body.querySelectorAll('[data-scope]').forEach(b => b.addEventListener('click', () => { state.scope = b.dataset.scope; draw(); }));
     body.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { state.loans = b.dataset.f; draw(); }));
   }
 
