@@ -243,3 +243,6 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-lc>.bw-loan-act .button{flex:none;min-width:140px;min-height:38px;justify-content:center}
 .bw-lc>.bw-loan-act .button[data-loan]{margin-right:auto}
 @media(max-width:600px){.bw-lc>.bw-loan-act .button{flex:1;min-width:120px}.bw-lc>.bw-loan-act .button[data-loan]{margin-right:0}.bw-note-act{width:100%}.bw-note-act .button{flex:1;justify-content:center}}
+.s-asked{--c:#9d2f86;--b:#fbe9f7}.bw-hold.s-asked{background:#fef6fc;border-color:#efc6e6}
+.bw-day.busy.s-asked{background:#f7d9f0;color:#85246f}.bw-legend .s-asked i{background:#c4479f}
+.bw-prog.s-asked i{background:#c4479f}

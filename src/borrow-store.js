@@ -26,15 +26,19 @@ export const itemOf = id => db.items.find(i => i.id === id) || db.hidden.find(i 
 export const loanOf = id => db.loans.find(l => l.id === id);
 export const usable = item => Math.max(0, item.qty - item.broken);
 // ของที่ยังไม่คืนถือว่ายังไม่ว่างจนถึงวันนี้ แม้เลยกำหนดแล้ว
-export const endOf = loan => loan.state === 'out' && loan.due < today() ? today() : loan.due;
+// ระหว่างรอผู้ดูแลอนุมัติขยาย ให้ถือวันที่ผู้ยืมขอเป็นวันคืนไปก่อน
+export const asking = loan => loan.state === 'out' && Boolean(loan.extend_due) && loan.extend_due > loan.due;
+export const dueOf = loan => asking(loan) ? loan.extend_due : loan.due;
+export const endOf = loan => loan.state === 'out' && dueOf(loan) < today() ? today() : dueOf(loan);
 
 export function status(loan) {
   if (loan.state === 'cancelled') return { key: 'cancelled', label: loan.rejected ? 'ไม่อนุมัติ' : 'ยกเลิก' };
   if (loan.state === 'request') return { key: 'request', label: 'รออนุมัติ' };
   if (loan.state === 'returned') return { key: 'returned', label: 'คืนครบแล้ว' };
   if (loan.state === 'booked') return { key: 'booked', label: 'จองไว้' };
-  const days = toDay(loan.due) - toDay(today());
+  const days = toDay(dueOf(loan)) - toDay(today());
   if (days < 0) return { key: 'overdue', label: `เกินกำหนด ${-days} วัน` };
+  if (asking(loan)) return { key: 'asked', label: 'ขอขยายวันคืน' };
   if (days === 0) return { key: 'soon', label: 'ครบกำหนดวันนี้' };
   if (days <= 3) return { key: 'soon', label: `เหลือ ${days} วัน` };
   return { key: 'out', label: 'กำลังยืม' };
