@@ -297,3 +297,6 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-choose-all{display:inline-flex;align-items:center;gap:6px;margin-top:18px;border:0;background:none;color:#0b6c66;font:700 14px 'Sarabun',sans-serif;cursor:pointer}.bw-choose-all:hover{text-decoration:underline}
 .bw-back-bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 18px 0}.bw-back-bar strong{color:#123f47;font-size:16px}
 .bw-back-bar{margin-bottom:12px}
+/* การ์ดเลือกหน่วยงานเรียงชิดซ้าย */
+.bw-choose{text-align:left}.bw-choose-grid{justify-content:flex-start}
+@media(max-width:700px){.bw-choose .bw-dep{width:100%}}
