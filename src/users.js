@@ -34,7 +34,7 @@ export async function renderUserAccess(context) {
   const roleBadge = role => { const info = roleInfo(role); return `<span class="role-badge role-${info?.tone || 'none'}">${icon(info?.icon || 'circle-help', 13)} ${escapeHtml(roleLabel(role))}</span>`; };
 
   const departmentNames = ids => (ids || []).map(id => departments.find(dept => String(dept.id) === String(id))?.value).filter(Boolean);
-  const departmentButton = (ids, attrs) => { const names = departmentNames(ids); return `<button type="button" class="user-depts ${names.length ? '' : 'is-empty'}" ${attrs} title="${escapeHtml(names.join(', ') || 'ยังไม่ได้กำหนดหน่วยงาน')}">${icon('building-2', 14)}<span>${names.length ? escapeHtml(names[0]) : 'เลือกหน่วยงาน'}</span>${names.length > 1 ? `<b>+${names.length - 1}</b>` : ''}${icon('chevron-down', 13)}</button>`; };
+  const departmentButton = (ids, attrs, required = false) => { const names = departmentNames(ids); return `<button type="button" class="user-depts ${names.length ? '' : required ? 'is-empty is-required' : 'is-empty'}" ${attrs} title="${escapeHtml(names.join(', ') || 'ยังไม่ได้กำหนดหน่วยงาน')}">${icon(names.length || required ? 'building-2' : 'plus', 15)}<span>${names.length ? escapeHtml(names[0]) : 'กำหนดหน่วยงาน'}</span>${names.length > 1 ? `<b>+${names.length - 1}</b>` : ''}${icon('chevron-down', 13)}</button>`; };
 
   // Resolves with the chosen department ids, or null when cancelled.
   function pickDepartments(title, selected = [], heading = 'หน่วยงานที่สังกัด') {
@@ -128,13 +128,14 @@ export async function renderUserAccess(context) {
 
   function userRows() {
     const rows = visibleUsers();
-    if (!rows.length) return `<tr><td colspan="5"><div class="table-empty">${icon('search-x', 21)}<span>ไม่พบผู้ใช้งานที่ตรงกับการค้นหา</span></div></td></tr>`;
+    if (!rows.length) return `<tr><td colspan="6"><div class="table-empty">${icon('search-x', 21)}<span>ไม่พบผู้ใช้งานที่ตรงกับการค้นหา</span></div></td></tr>`;
     return rows.map(user => {
       const self = user.user_id === currentUserId;
       const lock = self ? 'disabled title="ไม่สามารถเปลี่ยนสิทธิ์บัญชีที่กำลังใช้งาน"' : '';
       return `<tr class="${user.is_active === false ? 'user-disabled' : ''}">
         <td><div class="user-cell"><span class="user-avatar role-${roleInfo(user.role)?.tone || 'none'}">${escapeHtml((user.full_name || user.email || '?')[0].toUpperCase())}</span><div><input class="user-name-input" data-user-id="${escapeHtml(user.user_id)}" value="${escapeHtml(user.full_name || '')}" placeholder="เพิ่มชื่อ-นามสกุล" aria-label="ชื่อของ ${escapeHtml(user.email)}" maxlength="120" /><small>${escapeHtml(user.email)}${self ? ' · <b>บัญชีของคุณ</b>' : ''}</small></div></div></td>
-        <td><select class="role-select" data-user-id="${escapeHtml(user.user_id)}" ${lock}>${roleOptions(user.role)}</select>${user.role === DEPT_ROLE || departmentsReady ? departmentButton(user.department_ids, `data-dept-user="${escapeHtml(user.user_id)}"`) : ''}</td>
+        <td><select class="role-select" data-user-id="${escapeHtml(user.user_id)}" ${lock}>${roleOptions(user.role)}</select></td>
+        <td>${user.role === DEPT_ROLE || departmentsReady ? departmentButton(user.department_ids, `data-dept-user="${escapeHtml(user.user_id)}"`, user.role === DEPT_ROLE) : '—'}</td>
         <td><button type="button" class="user-status-toggle ${user.is_active === false ? 'off' : 'on'}" data-user-id="${escapeHtml(user.user_id)}" ${lock}>${icon(user.is_active === false ? 'user-x' : 'user-check', 15)} ${user.is_active === false ? 'ปิดใช้งาน' : 'ใช้งานได้'}</button></td>
         <td><span class="user-last-seen">${escapeHtml(when(user.last_sign_in_at))}</span></td>
         <td><button type="button" class="user-password-button" data-password-user="${escapeHtml(user.user_id)}" data-password-email="${escapeHtml(user.email)}">${icon('key-round', 14)} ตั้งรหัสผ่าน</button></td>
@@ -167,7 +168,7 @@ export async function renderUserAccess(context) {
       ${inviteRows()}
       <section class="panel asset-panel user-list"><div class="asset-panel-head"><div><h3>บัญชีผู้ใช้งาน (${users.length})</h3><p>${disabled ? `ปิดใช้งานอยู่ ${disabled} บัญชี · ` : ''}บัญชีที่ปิดใช้งานจะเข้าสู่ระบบไม่ได้และมองไม่เห็นข้อมูล</p></div></div>
         <div class="table-toolbar"><label class="search-box">${icon('search', 16)}<input id="user-search" placeholder="ค้นหาชื่อหรืออีเมล…" value="${escapeHtml(search)}" /></label><div class="filters"><select id="user-role-filter"><option value="all">ทุกสิทธิ์</option>${ROLES.map(role => `<option value="${role.key}" ${roleFilter === role.key ? 'selected' : ''}>${role.label}</option>`).join('')}</select></div></div>
-        <div class="table-scroll"><table class="user-table"><thead><tr><th>ผู้ใช้งาน</th><th>สิทธิ์ / หน่วยงาน</th><th>สถานะ</th><th>เข้าใช้ล่าสุด</th><th>รหัสผ่าน</th></tr></thead><tbody id="user-rows">${userRows()}</tbody></table></div>
+        <div class="table-scroll"><table class="user-table"><thead><tr><th>ผู้ใช้งาน</th><th>สิทธิ์</th><th>หน่วยงาน</th><th>สถานะ</th><th>เข้าใช้ล่าสุด</th><th>รหัสผ่าน</th></tr></thead><tbody id="user-rows">${userRows()}</tbody></table></div>
       </section>
       ${matrix()}`;
     bind();
