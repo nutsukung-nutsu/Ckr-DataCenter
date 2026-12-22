@@ -92,7 +92,7 @@ export function returnItems(loan, rows, note, by) {
 }
 
 // ผู้ยืมแจ้งคืน / ขอขยายเวลา ผู้ดูแลเป็นคนรับคืนหรืออนุมัติ
-export function notifyReturn(loan, by) { loan.return_notice = new Date().toISOString(); log(loan, by, 'notice', 'ผู้ยืมแจ้งคืนของ'); }
+export function notifyReturn(loan, note, by) { loan.return_notice = new Date().toISOString(); log(loan, by, 'notice', `ผู้ยืมแจ้งคืนของ${note ? ` · ${note}` : ''}`); }
 export function askExtend(loan, due, reason, by) {
   if (due <= loan.due) throw new Error('วันที่คืนใหม่ต้องหลังกำหนดเดิม');
   for (const line of loan.lines) { const n = left(line); if (n && available(itemOf(line.item), addDays(loan.due, 1), due, loan.id) < n) throw new Error(`${line.name} มีผู้จองต่อในช่วงที่ขอขยาย`); }
@@ -178,7 +178,7 @@ export const actions = {
   async handOver(loan, by) { if (remote.client) return act(loan, 'hand'); handOver(loan, by); save(); },
   async cancel(loan, by) { if (remote.client) return act(loan, 'cancel'); cancelLoan(loan, by); save(); },
   async extend(loan, due, reason, by) { if (remote.client) return act(loan, 'extend', { due, reason }); extendLoan(loan, due, reason, by); save(); },
-  async notifyReturn(loan, by) { if (remote.client) return notify(loan, 'return'); notifyReturn(loan, by); save(); },
+  async notifyReturn(loan, note, by) { if (remote.client) return notify(loan, 'return', { reason: note }); notifyReturn(loan, note, by); save(); },
   async askExtend(loan, due, reason, by) { if (remote.client) return notify(loan, 'extend', { due, reason }); askExtend(loan, due, reason, by); save(); },
   async declineExtend(loan, by) { if (remote.client) return notify(loan, 'decline'); declineExtend(loan, by); save(); },
   async returnItems(loan, rows, note, by) { if (remote.client) return act(loan, 'return', { rows, note }); returnItems(loan, rows, note, by); save(); return loan.state; },

@@ -130,11 +130,17 @@ export function renderBorrow(ctx) {
   // ผู้ยืมแจ้งคืน/ขอขยายเองได้ ส่วนผู้ดูแลเห็นคำขอแล้วกดรับคืนหรืออนุมัติ
   const asBorrower = l => l.state === 'out' && isMine(l) && !canLoan(l);
   // actions = ปุ่มตอบคำขอขยาย วางไว้แถวเดียวกับคำขอ (หน้าต่างใบยืมวางปุ่มไว้ท้ายหน้าต่างแทน)
-  function notices(l, actions = '') {
+  // ข้อความเหตุการณ์ขยายวัน เขียนให้อ่านเต็มประโยค: จากวันที่ … เป็นวันที่ … · เนื่องจาก …
+  const eventText = e => e.type === 'extend' || e.type === 'ask' ? e.text.replace('คืนจาก ', 'คืนจากวันที่ ').replace(' เป็น ', ' เป็นวันที่ ').replace(' · ', ' · เนื่องจาก ') : e.text;
+  const returnNote = l => (l.events.filter(e => e.type === 'notice').at(-1)?.text || '').split(' · ').slice(1).join(' · ');
+  // full = หน้าต่างใบยืม แสดงการขยายครั้งล่าสุดที่อนุมัติแล้วด้วย
+  function notices(l, actions = '', full = false) {
     if (l.state !== 'out') return '';
-    const back = l.return_notice ? `<p class="bw-note back">${icon('bell-ring', 15)}<span>${asBorrower(l) ? 'แจ้งคืนแล้ว รอผู้ดูแลรับของ' : 'ผู้ยืมแจ้งคืนแล้ว'}</span></p>` : '';
-    const more = l.extend_due ? `<p class="bw-note more">${icon('calendar-clock', 15)}<span>${asBorrower(l) ? 'รออนุมัติขยายถึง' : 'ขอขยายถึง'} <b>${S.thDate(l.extend_due)}</b> (กำหนดเดิม ${S.thDate(l.due)})${l.extend_reason ? ` · ${h(l.extend_reason)}` : ''}</span>${actions ? `<span class="bw-note-act">${actions}</span>` : ''}</p>` : '';
-    return back + more;
+    const back = l.return_notice ? `<p class="bw-note back">${icon('bell-ring', 15)}<span>${asBorrower(l) ? 'แจ้งคืนแล้ว รอผู้ดูแลรับของ' : 'ผู้ยืมแจ้งคืนแล้ว'}${returnNote(l) ? ` · หมายเหตุ: ${h(returnNote(l))}` : ''}</span></p>` : '';
+    const granted = full && !l.extend_due ? l.events.filter(e => e.type === 'extend').at(-1) : null;
+    const done = granted ? `<p class="bw-note more">${icon('calendar-clock', 15)}<span>${h(eventText(granted))}</span></p>` : '';
+    const more = l.extend_due ? `<p class="bw-note more">${icon('calendar-clock', 15)}<span>${asBorrower(l) ? 'รออนุมัติ: ' : ''}ขอขยายกำหนดคืนจากวันที่ ${S.thDate(l.due)} เป็นวันที่ <b>${S.thDate(l.extend_due)}</b>${l.extend_reason ? ` · เนื่องจาก ${h(l.extend_reason)}` : ''}</span>${actions ? `<span class="bw-note-act">${actions}</span>` : ''}</p>` : '';
+    return back + more + done;
   }
   // บนใบยืมของตัวเองมีปุ่มแจ้งเสมอ แม้เป็นผู้ดูแลหน่วยงานเจ้าของด้วย
   const myOut = l => l.state === 'out' && isMine(l);
@@ -146,10 +152,14 @@ export function renderBorrow(ctx) {
   }
   function bindNotices(root, before = () => {}) {
     const on = (key, fn) => root.querySelectorAll(`[data-${key}]`).forEach(b => b.addEventListener('click', () => { before(); fn(S.loanOf(b.dataset[key])); }));
-    on('notify', l => run(async () => { await S.actions.notifyReturn(l, ctx.userName); return 'แจ้งคืนแล้ว รอผู้ดูแลรับของ'; }));
+    on('notify', openNotify);
     on('ask', openAsk);
     on('grant', l => run(async () => { await S.actions.extend(l, l.extend_due, l.extend_reason, ctx.userName); return 'อนุมัติขยายเวลาแล้ว'; }));
     on('deny', l => run(async () => { await S.actions.declineExtend(l, ctx.userName); return 'บันทึกว่าไม่อนุมัติการขยาย'; }));
+  }
+  function openNotify(loan) {
+    const d = dialog({ title: 'แจ้งคืนของ', sub: `${loan.no} · กำหนดคืน ${S.thDate(S.dueOf(loan))}`, ic: 'bell-ring', submit: 'แจ้งคืน', small: true, html: '<section class="af-section"><label class="field"><span class="field-label">หมายเหตุ</span><input id="bn-why" maxlength="200" placeholder="เช่น นำไปคืนบ่ายวันนี้ (ไม่ใส่ก็ได้)"></label></section>' });
+    d.onSubmit(async () => { await S.actions.notifyReturn(loan, d.$('#bn-why').value.trim(), ctx.userName); d.close(); draw(); toast('แจ้งคืนแล้ว รอผู้ดูแลรับของ'); });
   }
   function openAsk(loan) {
     const base = loan.due > S.today() ? loan.due : S.today(); const min = S.addDays(base, 1);
@@ -420,9 +430,9 @@ export function renderBorrow(ctx) {
     // มีคำขอค้างอยู่ให้ตอบจากปุ่มคำขอเท่านั้น จะได้ไม่มีปุ่มอนุมัติขยายสองปุ่ม
     const actions = (myOut(loan) ? borrowerButtons(loan) : '') + answerButtons(loan) + (loan.extend_due ? foot.replace(/<button[^>]*data-a="extend">[^<]*<\/button>/, '') : foot);
     const d = dialog({ title: `ใบยืม ${loan.no}`, sub: [loan.borrower, loan.borrower_dept].filter(Boolean).join(' · '), ic: 'clipboard-list', foot: actions, html:
-      `<section class="af-section"><div class="bw-sum"><div>${pill(loan)}<p>${h([loan.purpose, loan.phone && `โทร. ${loan.phone}`].filter(Boolean).join(' · ') || `ของ${loan.owner || 'หน่วยงานเจ้าของ'}`)}</p></div><strong>${total}<small> วัน</small></strong></div>${steps(loan)}<div class="bw-loan-dates"><span>ยืม ${S.thDate(loan.start)}</span><span>กำหนดคืน ${S.thDate(S.dueOf(loan))}</span></div>${notices(loan)}</section>
+      `<section class="af-section"><div class="bw-sum"><div>${pill(loan)}<p>${h([loan.purpose, loan.phone && `โทร. ${loan.phone}`].filter(Boolean).join(' · ') || `ของ${loan.owner || 'หน่วยงานเจ้าของ'}`)}</p></div><strong><em>ระยะเวลายืม</em>${total}<small> วัน</small></strong></div>${steps(loan)}<div class="bw-loan-dates"><span>ยืม ${S.thDate(loan.start)}</span><span>กำหนดคืน ${S.thDate(S.dueOf(loan))}</span></div>${notices(loan, '', true)}</section>
        <section class="af-section"><h3 class="bw-h3">รายการที่ยืม ${loan.lines.length} รายการ</h3><ul class="bw-lines">${loan.lines.map(x => `<li><span><strong>${h(x.name)}</strong><small>${h(x.code)}</small></span><span>${x.qty} ${h(x.unit)}</span><span class="bw-pill ${S.left(x) ? 's-out' : condition(x) === 'ปกติ' ? 's-returned' : 's-overdue'}">${S.left(x) ? (x.returns.length ? `ค้าง ${S.left(x)}` : loan.state === 'out' ? 'ยังไม่คืน' : loan.state === 'request' ? 'รออนุมัติ' : 'รอส่งมอบ') : `คืนแล้ว · ${condition(x)}`}</span></li>`).join('')}</ul></section>
-       <section class="af-section"><h3 class="bw-h3">ลำดับเหตุการณ์</h3><ol class="bw-events">${loan.events.map((e, n) => `<li class="e-${e.type}"><i>${icon(EVENT_ICONS[e.type], 15)}</i><div><strong>${n + 1}. ${h(e.text)}</strong><small>${S.thStamp(e.at)} · ${h(e.by)}</small></div></li>`).join('')}</ol></section>` });
+       <section class="af-section"><h3 class="bw-h3">ลำดับเหตุการณ์</h3><ol class="bw-events">${loan.events.map((e, n) => `<li class="e-${e.type}"><i>${icon(EVENT_ICONS[e.type], 15)}</i><div><strong>${n + 1}. ${h(eventText(e))}</strong><small>${S.thStamp(e.at)} · ${h(e.by)}</small></div></li>`).join('')}</ol></section>` });
     bindNotices(d.modal, () => d.close());
     d.$$('[data-a]').forEach(b => b.addEventListener('click', () => {
       d.close();
