@@ -203,3 +203,4 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-stats>div.wait dd,.bw-item-top .wait dd{color:#d9480f}
 .bw-stats>div.gone dd,.bw-item-top .gone dd{color:#64748b}
 .bw-stats>div.bad dd,.bw-item-top .bad dd{color:#c02a1f}
+.bw-card .bw-owner{background:#fff;border:1px solid #e2eeef}
