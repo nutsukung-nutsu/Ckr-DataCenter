@@ -154,8 +154,6 @@ button.bw-bar{cursor:pointer}button.bw-bar:hover{filter:brightness(1.1)}.bw-bar 
 .bw-owner svg{flex:none}.bw-owner span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bw-card dl.bw-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
 .bw-stats>div{padding:7px 6px 6px;border-radius:11px;background:#f4f9f9;text-align:center}
-.bw-stats>div.ok{background:#e6f6ee}.bw-stats>div.ok dd{color:#1b7551}
-.bw-stats>div.none{background:#fdf2e3}.bw-stats>div.none dd{color:#a35c00}
 .bw-hold{display:flex;flex-direction:column;justify-content:center;gap:8px;width:100%;min-height:96px;margin-top:auto;padding:10px 11px;border:1px solid #dcebec;border-radius:12px;background:#fafdfd;color:#24474f;font:inherit;text-align:left}
 button.bw-hold{cursor:pointer}button.bw-hold:hover{border-color:var(--teal-600)}
 .bw-hold.s-soon{background:#fffaf0;border-color:#f3dcae}.bw-hold.s-overdue{background:#fef4f3;border-color:#f3c3be}.bw-hold.s-out,.bw-hold.s-booked{background:#f3f8fe;border-color:#cfe0f5}.bw-hold.s-request{background:#fffbea;border-color:#efdf9f}
@@ -195,6 +193,13 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-cal .bw-legend span[class]{background:none;color:#5d7b82}
 .bw-card dl.bw-stats:has(.is-status){grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr)}
 .bw-stats>div.is-status dd,.bw-item-top .is-status dd{font-size:13.5px;line-height:1.35;overflow-wrap:anywhere}
-.bw-stats>div.lent{background:#eeeafd}.bw-stats>div.lent dd,.bw-item-top .lent dd{color:#5b43b0}
-.bw-stats>div.bad{background:#fdeceb}.bw-stats>div.bad dd,.bw-item-top .bad dd{color:#a82f25}
-.bw-item-top .ok dd{color:#1b7551}.bw-item-top .none dd{color:#a35c00}
+.bw-stats>div{background:#fff;border:1px solid #e2eeef}
+.bw-stats>div.ok dd,.bw-item-top .ok dd{color:#15803d}
+.bw-stats>div.fine dd,.bw-item-top .fine dd{color:#0f766e}
+.bw-stats>div.using dd,.bw-item-top .using dd{color:#1d6fc4}
+.bw-stats>div.spare dd,.bw-item-top .spare dd{color:#0e7490}
+.bw-stats>div.lent dd,.bw-item-top .lent dd{color:#6d3fc0}
+.bw-stats>div.repair dd,.bw-item-top .repair dd,.bw-stats>div.none dd,.bw-item-top .none dd{color:#b45309}
+.bw-stats>div.wait dd,.bw-item-top .wait dd{color:#d9480f}
+.bw-stats>div.gone dd,.bw-item-top .gone dd{color:#64748b}
+.bw-stats>div.bad dd,.bw-item-top .bad dd{color:#c02a1f}

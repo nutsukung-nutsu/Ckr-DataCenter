@@ -205,7 +205,8 @@ export function renderBorrow(ctx) {
     const asset = assetOf(item);
     if (!asset) return { cls: st.free ? 'ok' : 'none', label: 'ว่างวันนี้', value: `${st.free}<small>/${item.qty} ${h(item.unit)}</small>` };
     const status = st.now.length ? 'อยู่ระหว่างยืม-คืน' : String(asset.status || '').trim() || 'ไม่ระบุ';
-    const cls = /ยืม/.test(status) ? 'lent' : /ซ่อม/.test(status) ? 'none' : /จำหน่าย|ชำรุด|สูญหาย/.test(status) ? 'bad' : /พร้อมใช้|ใช้งาน|สำรอง/.test(status) ? 'ok' : '';
+    // ลำดับสำคัญ: "รอแทงจำหน่าย" ต้องตรวจก่อน "แทงจำหน่าย" และ "พร้อมใช้งาน" ก่อน "ใช้งาน"
+    const cls = [['lent', /ยืม/], ['repair', /ซ่อม/], ['wait', /รอ.*จำหน่าย/], ['gone', /จำหน่าย/], ['bad', /ชำรุด|สูญหาย/], ['ok', /พร้อมใช้/], ['using', /กำลังใช้/], ['spare', /สำรอง/], ['fine', /ใช้งาน/]].find(([, re]) => re.test(status))?.[0] || '';
     return { cls: `is-status ${cls}`, label: 'สถานะอุปกรณ์', value: h(status) };
   }
   function drawHome() {
