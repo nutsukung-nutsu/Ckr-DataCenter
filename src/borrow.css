@@ -123,3 +123,6 @@ button.bw-bar{cursor:pointer}button.bw-bar:hover{filter:brightness(1.1)}.bw-bar 
 .bw-card-main h4{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .bw-img.can-view{cursor:pointer}
 @media(max-width:560px){.bw-asset{flex-wrap:wrap;gap:8px 10px}.bw-asset>label{flex:1 1 calc(100% - 100px)}.bw-asset .bw-free{margin-left:auto}.bw-item-top{flex-wrap:wrap}}
+.bw-pfilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 10px}
+.bw-pfilters label{display:grid;gap:4px;min-width:0;font-size:12.5px;font-weight:600;color:#3b5d66}
+.bw-pfilters select{width:100%;min-width:0;height:38px;padding:0 8px;border:1px solid #d3e6e8;border-radius:9px;background:#fff;font:inherit;font-size:13px;font-weight:400;color:#24474f}
