@@ -89,8 +89,13 @@ button.header-user:hover{background:rgba(255,255,255,.26)}
 .user-depts.is-required{background:#fff6e5;border:1px solid #f4d48f;color:#8a5a00}
 .user-add-depts .user-depts{margin-left:8px}
 .user-table .role-select,.user-table .user-depts{width:210px;height:38px;border-radius:10px;font-size:13.5px}
-.user-table .user-depts{max-width:210px;justify-content:flex-start}.user-table .user-depts span{flex:1;min-width:0;text-align:left}
-.user-table .user-depts.is-empty:not(.is-required){justify-content:center}.user-table .user-depts.is-empty:not(.is-required) span{flex:none}
+.user-table .user-depts{max-width:210px;justify-content:flex-start;border:1px solid #d3e6e8;background:#fff;color:#24474f;font-weight:400}
+.user-table .user-depts:hover{border-color:var(--teal-600)}
+.user-table .user-depts>svg:first-child{display:none}
+.user-table .user-depts span{flex:1;min-width:0;text-align:left}
+.user-table .user-depts b{background:var(--teal-100);color:var(--teal-800)}
+.user-table .user-depts.is-empty{color:#8aa3a9}
+.user-table .user-depts.is-required{background:#fff6e5;border-color:#f4d48f;color:#8a5a00}
 .user-table td:nth-child(2),.user-table td:nth-child(3){text-align:center}
 .user-add-depts{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:4px;font-size:13px;font-weight:600;color:#3b5d66}
 .user-add-depts[hidden]{display:none}
