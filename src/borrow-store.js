@@ -73,7 +73,7 @@ export function cancelLoan(loan, by) { loan.state = 'cancelled'; log(loan, by, '
 export function extendLoan(loan, due, reason, by) {
   const from = addDays(loan.due, 1);
   for (const line of loan.lines) { const n = left(line); if (n && available(itemOf(line.item), from, due, loan.id) < n) throw new Error(`${line.name} มีผู้จองต่อในช่วงที่ขอขยาย`); }
-  log(loan, by, 'extend', `ขยายกำหนดคืนจาก ${thDate(loan.due)} เป็น ${thDate(due)}${reason ? ` · ${reason}` : ''}`); loan.due = due;
+  log(loan, by, 'extend', `ขยายกำหนดคืนจาก ${thDate(loan.due)} เป็น ${thDate(due)}${reason ? ` · ${reason}` : ''}`); loan.due = due; loan.extend_due = null;
 }
 export function returnItems(loan, rows, note, by) {
   rows.forEach(({ index, qty, cond }) => {
@@ -82,9 +82,19 @@ export function returnItems(loan, rows, note, by) {
     if (cond === 'ชำรุด') item.broken += qty;
     if (cond === 'สูญหาย') item.qty -= qty;
   });
-  const done = loan.lines.every(l => left(l) === 0); if (done) loan.state = 'returned';
+  const done = loan.lines.every(l => left(l) === 0); if (done) { loan.state = 'returned'; loan.extend_due = null; }
+  loan.return_notice = null;
   log(loan, by, 'return', `${done ? 'รับคืนครบ' : 'รับคืนบางส่วน'}: ${rows.map(r => `${loan.lines[r.index].name} ${r.qty} ${loan.lines[r.index].unit}${r.cond === 'ปกติ' ? '' : ` (${r.cond})`}`).join(', ')}${note ? ` · ${note}` : ''}`);
 }
+
+// ผู้ยืมแจ้งคืน / ขอขยายเวลา ผู้ดูแลเป็นคนรับคืนหรืออนุมัติ
+export function notifyReturn(loan, by) { loan.return_notice = new Date().toISOString(); log(loan, by, 'notice', 'ผู้ยืมแจ้งคืนของ'); }
+export function askExtend(loan, due, reason, by) {
+  if (due <= loan.due) throw new Error('วันที่คืนใหม่ต้องหลังกำหนดเดิม');
+  for (const line of loan.lines) { const n = left(line); if (n && available(itemOf(line.item), addDays(loan.due, 1), due, loan.id) < n) throw new Error(`${line.name} มีผู้จองต่อในช่วงที่ขอขยาย`); }
+  loan.extend_due = due; loan.extend_reason = reason; log(loan, by, 'ask', `ขอขยายกำหนดคืนเป็น ${thDate(due)}${reason ? ` · ${reason}` : ''}`);
+}
+export function declineExtend(loan, by) { loan.extend_due = null; log(loan, by, 'decline', 'ไม่อนุมัติการขยายเวลา'); }
 
 const M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 export const monthName = i => M[i];
@@ -93,7 +103,7 @@ export const thStamp = iso => { const d = new Date(iso); return `${thDate(new In
 
 // ---------- ฐานข้อมูล ----------
 const itemRow = r => ({ id: r.id, kind: r.kind, asset: r.asset_id ? String(r.asset_id) : '', name: r.name, code: r.code, department: r.department, qty: r.qty, broken: r.broken, unit: r.unit, photo: r.photo });
-const loanRow = r => ({ id: r.id, no: r.no, owner: r.owner, borrower_id: r.borrower_id, borrower: r.borrower, borrower_dept: r.borrower_dept, purpose: r.purpose, phone: r.phone, start: r.start_date, due: r.due_date, state: r.state, rejected: r.rejected, lines: r.lines, events: r.events });
+const loanRow = r => ({ id: r.id, no: r.no, owner: r.owner, borrower_id: r.borrower_id, borrower: r.borrower, borrower_dept: r.borrower_dept, purpose: r.purpose, phone: r.phone, start: r.start_date, due: r.due_date, state: r.state, rejected: r.rejected, lines: r.lines, events: r.events, return_notice: r.return_notice || null, extend_due: r.extend_due || null, extend_reason: r.extend_reason || '' });
 const all = async (client, table) => {
   const rows = [];
   for (let from = 0; ; from += 1000) {
@@ -122,6 +132,11 @@ const call = async (name, args) => {
   return data;
 };
 const act = (loan, action, data = {}) => call('borrow_act', { p_loan: loan.id, p_action: action, p_data: data });
+const notify = async (loan, action, data = {}) => {
+  try { await call('borrow_notify', { p_loan: loan.id, p_action: action, p_data: data }); } catch (error) {
+    throw /borrow_notify/.test(error.message) ? new Error('ยังใช้ไม่ได้ ต้องรันไฟล์ SQL 202612220005 ใน Supabase ก่อน') : error;
+  }
+};
 const store = undo => { try { save(); } catch { undo(); throw new Error('พื้นที่เก็บข้อมูลของเบราว์เซอร์เต็ม บันทึกไม่ได้'); } };
 
 export const actions = {
@@ -159,6 +174,9 @@ export const actions = {
   async handOver(loan, by) { if (remote.client) return act(loan, 'hand'); handOver(loan, by); save(); },
   async cancel(loan, by) { if (remote.client) return act(loan, 'cancel'); cancelLoan(loan, by); save(); },
   async extend(loan, due, reason, by) { if (remote.client) return act(loan, 'extend', { due, reason }); extendLoan(loan, due, reason, by); save(); },
+  async notifyReturn(loan, by) { if (remote.client) return notify(loan, 'return'); notifyReturn(loan, by); save(); },
+  async askExtend(loan, due, reason, by) { if (remote.client) return notify(loan, 'extend', { due, reason }); askExtend(loan, due, reason, by); save(); },
+  async declineExtend(loan, by) { if (remote.client) return notify(loan, 'decline'); declineExtend(loan, by); save(); },
   async returnItems(loan, rows, note, by) { if (remote.client) return act(loan, 'return', { rows, note }); returnItems(loan, rows, note, by); save(); return loan.state; },
 };
 

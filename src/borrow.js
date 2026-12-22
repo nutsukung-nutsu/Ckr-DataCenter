@@ -6,7 +6,7 @@ import * as S from './borrow-store.js';
 const { db } = S;
 const state = { tab: 'home', show: 'all', more: 24, dept: '', kind: '', q: '', loans: 'active' };
 const TABS = [['home', 'อุปกรณ์', 'layout-grid'], ['loans', 'ใบยืม', 'clipboard-list'], ['history', 'ประวัติทั้งหมด', 'history']];
-const EVENT_ICONS = { book: 'send', approve: 'circle-check', out: 'package-open', return: 'undo-2', extend: 'calendar-clock', cancel: 'x' };
+const EVENT_ICONS = { book: 'send', approve: 'circle-check', out: 'package-open', return: 'undo-2', extend: 'calendar-clock', cancel: 'x', notice: 'bell-ring', ask: 'calendar-clock', decline: 'x' };
 const clampLoan = days => Math.min(366, Math.max(1, days));
 
 const fail = (ctx, error) => ctx.toast(error.message, true);
@@ -127,6 +127,32 @@ export function renderBorrow(ctx) {
   }
 
   // การ์ดใบยืมแนวนอน: ของและผู้ยืม | ขั้นตอน | กำหนดคืนและปุ่มทำงาน
+  // ผู้ยืมที่ไม่ใช่ผู้ดูแลหน่วยงานเจ้าของ แจ้งคืน/ขอขยายเองได้ ส่วนผู้ดูแลเห็นคำขอแล้วกดรับคืนหรืออนุมัติ
+  const asBorrower = l => l.state === 'out' && isMine(l) && !canLoan(l);
+  function notices(l) {
+    if (l.state !== 'out') return '';
+    const back = l.return_notice ? `<p class="bw-note back">${icon('bell-ring', 15)}<span>${asBorrower(l) ? 'แจ้งคืนแล้ว รอผู้ดูแลรับของ' : 'ผู้ยืมแจ้งคืนแล้ว'}</span></p>` : '';
+    const more = l.extend_due ? `<p class="bw-note more">${icon('calendar-clock', 15)}<span>${asBorrower(l) ? 'รออนุมัติขยายถึง' : 'ขอขยายถึง'} <b>${S.thDate(l.extend_due)}</b>${l.extend_reason ? ` · ${h(l.extend_reason)}` : ''}</span></p>` : '';
+    return back + more;
+  }
+  function borrowerButtons(l) {
+    return `${l.return_notice ? '' : `<button type="button" class="button primary" data-notify="${l.id}">${icon('bell-ring', 16)} แจ้งคืน</button>`}${l.extend_due ? '' : `<button type="button" class="button secondary" data-ask="${l.id}">${icon('calendar-clock', 16)} ขอขยายเวลา</button>`}`;
+  }
+  function answerButtons(l) {
+    return l.state === 'out' && canLoan(l) && l.extend_due ? `<button type="button" class="button secondary" data-grant="${l.id}">${icon('check', 16)} อนุมัติขยาย</button><button type="button" class="button secondary bw-red" data-deny="${l.id}">ไม่อนุมัติขยาย</button>` : '';
+  }
+  function bindNotices(root, before = () => {}) {
+    const on = (key, fn) => root.querySelectorAll(`[data-${key}]`).forEach(b => b.addEventListener('click', () => { before(); fn(S.loanOf(b.dataset[key])); }));
+    on('notify', l => run(async () => { await S.actions.notifyReturn(l, ctx.userName); return 'แจ้งคืนแล้ว รอผู้ดูแลรับของ'; }));
+    on('ask', openAsk);
+    on('grant', l => run(async () => { await S.actions.extend(l, l.extend_due, l.extend_reason, ctx.userName); return 'อนุมัติขยายเวลาแล้ว'; }));
+    on('deny', l => run(async () => { await S.actions.declineExtend(l, ctx.userName); return 'บันทึกว่าไม่อนุมัติการขยาย'; }));
+  }
+  function openAsk(loan) {
+    const base = loan.due > S.today() ? loan.due : S.today(); const min = S.addDays(base, 1);
+    const d = dialog({ title: 'ขอขยายเวลายืม', sub: `${loan.no} · กำหนดเดิม ${S.thDate(loan.due)}`, ic: 'calendar-clock', submit: 'ส่งคำขอ', small: true, html: `<section class="af-section"><label class="field"><span class="field-label">ขอคืนวันที่ <b>*</b></span><input type="date" id="ba-due" min="${min}" value="${S.addDays(base, 3)}"></label><label class="field" style="margin-top:12px"><span class="field-label">เหตุผล</span><input id="ba-why" maxlength="200" placeholder="ผู้ดูแลจะเห็นข้อความนี้"></label></section>` });
+    d.onSubmit(async () => { const due = d.$('#ba-due').value; if (!due || due < min) throw new Error('เลือกวันที่หลังกำหนดเดิม'); await S.actions.askExtend(loan, due, d.$('#ba-why').value.trim(), ctx.userName); d.close(); draw(); toast('ส่งคำขอขยายเวลาแล้ว'); });
+  }
   function loanCard(l) {
     const total = S.span(l.start, l.due); const status = S.status(l); const key = status.key;
     const items = l.lines.map(x => ({ x, item: S.itemOf(x.item) })); const first = items[0];
@@ -142,18 +168,20 @@ export function renderBorrow(ctx) {
       <div class="bw-lc-steps">${steps(l)}</div>
       <aside>
         <div class="bw-lc-due"><small>${label}</small><strong>${S.thDate(date)}</strong><span>ยืม ${S.thDate(l.start)} · ${total} วัน</span>${l.state === 'out' ? `<span class="bw-prog s-${key}"><i style="width:${gone}%"></i></span>` : ''}</div>
-        <div class="bw-loan-act">${l.state === 'request' && canLoan(l) ? `<button class="button primary" data-ok="${l.id}">${icon('check', 16)} อนุมัติ</button>` : ''}${l.state === 'out' && canLoan(l) ? `<button class="button primary" data-return="${l.id}">${icon('undo-2', 16)} รับคืน</button>` : ''}<button class="button secondary" data-loan="${l.id}">ดูรายละเอียด</button></div>
+        ${notices(l)}
+        <div class="bw-loan-act">${asBorrower(l) ? borrowerButtons(l) : ''}${answerButtons(l)}${l.state === 'request' && canLoan(l) ? `<button class="button primary" data-ok="${l.id}">${icon('check', 16)} อนุมัติ</button>` : ''}${l.state === 'out' && canLoan(l) ? `<button class="button primary" data-return="${l.id}">${icon('undo-2', 16)} รับคืน</button>` : ''}<button class="button secondary" data-loan="${l.id}">ดูรายละเอียด</button></div>
       </aside></article>`;
   }
 
   function drawLoans() {
-    const tests = { active: S.isActive, mine: isMine, request: l => l.state === 'request', out: l => l.state === 'out', booked: l => l.state === 'booked', soon: l => S.status(l).key === 'soon', overdue: l => S.status(l).key === 'overdue', all: () => true };
+    const tests = { active: S.isActive, mine: isMine, asked: l => l.state === 'out' && Boolean(l.return_notice || l.extend_due), request: l => l.state === 'request', out: l => l.state === 'out', booked: l => l.state === 'booked', soon: l => S.status(l).key === 'soon', overdue: l => S.status(l).key === 'overdue', all: () => true };
     const base = db.loans.filter(l => l.lines.some(x => matchItem(S.itemOf(x.item))) && hit(`${l.no} ${l.borrower} ${l.borrower_dept} ${l.purpose} ${l.lines.map(x => `${x.name} ${x.code}`).join(' ')}`));
     const rows = base.filter(tests[state.loans]).sort((a, b) => S.isActive(b) - S.isActive(a) || a.due.localeCompare(b.due));
-    body.innerHTML = `<div class="bw-chips">${[['active', 'ที่ยังไม่จบ'], ['mine', 'ของฉัน'], ['request', 'รออนุมัติ'], ['booked', 'จองไว้'], ['out', 'กำลังยืม'], ['soon', 'ใกล้ครบกำหนด'], ['overdue', 'เกินกำหนด'], ['all', 'ทั้งหมด']].map(([k, t]) => `<button data-f="${k}" class="${k === state.loans ? 'active' : ''}">${t} <small>${base.filter(tests[k]).length}</small></button>`).join('')}</div>
+    body.innerHTML = `<div class="bw-chips">${[['active', 'ที่ยังไม่จบ'], ['mine', 'ของฉัน'], ['asked', 'ผู้ยืมแจ้งเข้ามา'], ['request', 'รออนุมัติ'], ['booked', 'จองไว้'], ['out', 'กำลังยืม'], ['soon', 'ใกล้ครบกำหนด'], ['overdue', 'เกินกำหนด'], ['all', 'ทั้งหมด']].map(([k, t]) => `<button data-f="${k}" class="${k === state.loans ? 'active' : ''}">${t} <small>${base.filter(tests[k]).length}</small></button>`).join('')}</div>
       ${rows.length ? `<div class="bw-loans">${rows.map(loanCard).join('')}</div>` : empty('ไม่มีใบยืมในกลุ่มนี้')}`;
     body.querySelectorAll('[data-ok]').forEach(b => b.addEventListener('click', () => doApprove(S.loanOf(b.dataset.ok))));
     body.querySelectorAll('.bw-lc-item .bw-img').forEach(slot => { slot.classList.add('can-view'); slot.title = 'ดูประวัติการยืม-คืน'; slot.addEventListener('click', () => openItem(S.itemOf(slot.dataset.th))); });
+    bindNotices(body);
     body.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { state.loans = b.dataset.f; draw(); }));
   }
 
@@ -193,6 +221,7 @@ export function renderBorrow(ctx) {
     body.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => { state.show = b.dataset.show; state.more = 24; draw(); }));
     body.querySelector('#bw-more')?.addEventListener('click', () => { state.more += 24; draw(); });
     on('hist', i => openItem(i)); on('borrow', i => openLoanForm({ item: i.id }));
+    bindNotices(body);
     on('next', i => openLoanForm({ item: i.id, start: nextFree(i) }));
     on('fix', i => run(async () => { await S.actions.fix(i); return `${i.name} พร้อมให้ยืมแล้ว`; }));
     on('photo', changePhoto);
@@ -221,6 +250,8 @@ export function renderBorrow(ctx) {
     if (st.free) return `<button class="go" data-borrow="${h(i.id)}">${icon('plus', 16)} ยืม</button>`;
     if (!S.usable(i)) return `<button class="off" disabled>${icon('ban', 16)} งดให้ยืม</button>`;
     const out = st.now[0]; const back = out && canLoan(out);
+    const own = st.now.find(asBorrower);
+    if (own) return own.return_notice && own.extend_due ? `<button class="off" disabled>${icon('clock', 16)} รอผู้ดูแล</button>` : `${own.extend_due ? '' : `<button class="next" data-ask="${own.id}">${icon('calendar-clock', 16)} ขอขยาย</button>`}${own.return_notice ? `<button class="off" disabled>${icon('bell-ring', 16)} แจ้งคืนแล้ว</button>` : `<button class="back" data-notify="${own.id}">${icon('bell-ring', 16)} แจ้งคืน</button>`}`;
     return `<button class="next" data-next="${h(i.id)}" title="ยืมต่อในวันที่ของว่าง">${icon('calendar-plus', 16)} จองต่อ</button>${back ? `<button class="back" data-return="${out.id}">${icon('undo-2', 16)} รับคืน</button>` : ''}`;
   }
   // วันแรกนับจากพรุ่งนี้ที่ของชิ้นนี้ว่าง
@@ -370,10 +401,12 @@ export function renderBorrow(ctx) {
     const st = S.status(loan); const total = S.span(loan.start, loan.due); const gone = Math.min(total, Math.max(0, S.span(loan.start, S.today()))); const edit = canLoan(loan);
     const cancel = isMine(loan) && ['request', 'booked'].includes(loan.state) ? '<button type="button" class="button secondary bw-red" data-a="cancel">ยกเลิกคำขอ</button>' : '';
     const foot = !edit ? cancel : loan.state === 'request' ? `${cancel || '<button type="button" class="button secondary bw-red" data-a="reject">ไม่อนุมัติ</button>'}<button type="button" class="button primary" data-a="approve">อนุมัติ</button>` : loan.state === 'booked' ? `${cancel || '<button type="button" class="button secondary bw-red" data-a="cancel">ยกเลิกการจอง</button>'}<button type="button" class="button primary" data-a="hand">ส่งมอบของ</button>` : loan.state === 'out' ? `<button type="button" class="button secondary" data-a="extend">ขยายวันคืน</button><button type="button" class="button primary" data-a="return">รับคืน</button>` : '';
-    const d = dialog({ title: `ใบยืม ${loan.no}`, sub: [loan.borrower, loan.borrower_dept].filter(Boolean).join(' · '), ic: 'clipboard-list', foot, html:
-      `<section class="af-section"><div class="bw-sum"><div>${pill(loan)}<p>${h([loan.purpose, loan.phone && `โทร. ${loan.phone}`].filter(Boolean).join(' · ') || `ของ${loan.owner || 'หน่วยงานเจ้าของ'}`)}</p></div><strong>${total}<small> วัน</small></strong></div>${steps(loan)}<div class="bw-loan-dates"><span>ยืม ${S.thDate(loan.start)}</span><span>กำหนดคืน ${S.thDate(loan.due)}</span></div></section>
+    const extra = asBorrower(loan) ? borrowerButtons(loan) : answerButtons(loan);
+    const d = dialog({ title: `ใบยืม ${loan.no}`, sub: [loan.borrower, loan.borrower_dept].filter(Boolean).join(' · '), ic: 'clipboard-list', foot: extra + foot, html:
+      `<section class="af-section"><div class="bw-sum"><div>${pill(loan)}<p>${h([loan.purpose, loan.phone && `โทร. ${loan.phone}`].filter(Boolean).join(' · ') || `ของ${loan.owner || 'หน่วยงานเจ้าของ'}`)}</p></div><strong>${total}<small> วัน</small></strong></div>${steps(loan)}<div class="bw-loan-dates"><span>ยืม ${S.thDate(loan.start)}</span><span>กำหนดคืน ${S.thDate(loan.due)}</span></div>${notices(loan)}</section>
        <section class="af-section"><h3 class="bw-h3">รายการที่ยืม ${loan.lines.length} รายการ</h3><ul class="bw-lines">${loan.lines.map(x => `<li><span><strong>${h(x.name)}</strong><small>${h(x.code)}</small></span><span>${x.qty} ${h(x.unit)}</span><span class="bw-pill ${S.left(x) ? 's-out' : condition(x) === 'ปกติ' ? 's-returned' : 's-overdue'}">${S.left(x) ? (x.returns.length ? `ค้าง ${S.left(x)}` : loan.state === 'out' ? 'ยังไม่คืน' : loan.state === 'request' ? 'รออนุมัติ' : 'รอส่งมอบ') : `คืนแล้ว · ${condition(x)}`}</span></li>`).join('')}</ul></section>
        <section class="af-section"><h3 class="bw-h3">ลำดับเหตุการณ์</h3><ol class="bw-events">${[...loan.events].reverse().map(e => `<li class="e-${e.type}"><i>${icon(EVENT_ICONS[e.type], 15)}</i><div><strong>${h(e.text)}</strong><small>${S.thStamp(e.at)} · ${h(e.by)}</small></div></li>`).join('')}</ol></section>` });
+    bindNotices(d.modal, () => d.close());
     d.$$('[data-a]').forEach(b => b.addEventListener('click', () => {
       d.close();
       if (b.dataset.a === 'return') openReturn(loan); else if (b.dataset.a === 'extend') openExtend(loan);
