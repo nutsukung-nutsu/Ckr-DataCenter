@@ -29,4 +29,4 @@
 .mnv-bar-item strong{display:block;font-size:13px;white-space:nowrap}
 .mnv-bar-item small{display:block;margin-top:5px;font-size:12px;color:#d5eff0}
 @media(max-width:900px){.mnv-previews{grid-template-columns:1fr}}
-@media(max-width:560px){.mnv .mnv-table{table-layout:fixed}.mnv-table th:first-child{width:48%}.mnv-role{flex-direction:column;gap:3px}.mnv-table th,.mnv-table td{padding:11px 8px}.mnv-table th{white-space:normal;font-size:12px}.mnv-icon{display:none}.mnv-switch{flex-direction:column;gap:3px}.mnv-switch span{text-align:center}.mnv-always{white-space:normal;font-size:12px}}
+@media(max-width:560px){.mnv .mnv-table{table-layout:fixed}.mnv-table td:first-child,.mnv-menu strong,.mnv-menu small{white-space:normal}.mnv-menu small{display:block;line-height:1.4}.mnv-table th:first-child{width:48%}.mnv-role{flex-direction:column;gap:3px}.mnv-table th,.mnv-table td{padding:11px 8px}.mnv-table th{white-space:normal;font-size:12px}.mnv-icon{display:none}.mnv-switch{flex-direction:column;gap:3px}.mnv-switch span{text-align:center}.mnv-always{white-space:normal;font-size:12px}}
