@@ -243,12 +243,3 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-lc>.bw-loan-act .button{flex:none;min-width:140px;min-height:38px;justify-content:center}
 .bw-lc>.bw-loan-act .button[data-loan]{margin-right:auto}
 @media(max-width:600px){.bw-lc>.bw-loan-act .button{flex:1;min-width:120px}.bw-lc>.bw-loan-act .button[data-loan]{margin-right:0}.bw-note-act{width:100%}.bw-note-act .button{flex:1;justify-content:center}}
-.bw-role{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 8px;border:1px dashed #c9dfe2;border-radius:12px}
-.bw-role>small{color:#5d7b82;font-size:12px;font-weight:700;white-space:nowrap}
-@media(max-width:600px){.bw-role{width:100%}.bw-role>small{width:100%}.bw-role .button{flex:1}}
-.bw-role>small{width:100%}
-.bw-role{flex:0 1 auto;justify-content:flex-end}
-.bw-lc>.bw-loan-act .bw-role .button{min-width:118px}
-.bw-lc>.bw-loan-act{align-items:flex-end}
-.bw-dialog .af-foot:has(.bw-role){flex-wrap:wrap;align-items:flex-end;gap:10px}
-.bw-dialog .af-foot .bw-role .button{min-width:0;flex:1 0 auto}
