@@ -1,5 +1,5 @@
 // ข้อมูลระบบยืม-คืน: กติกาวันที่ จำนวนว่าง และสถานะใบยืม
-// PREVIEW: ข้อมูลอยู่ในหน่วยความจำของแท็บเท่านั้น ยังไม่บันทึกลง Supabase
+// PREVIEW: ข้อมูลอยู่ใน localStorage ของเบราว์เซอร์นี้เท่านั้น ยังไม่บันทึกลง Supabase
 const DAY = 864e5;
 export const toDay = s => Math.round(Date.parse(`${s}T00:00:00Z`) / DAY);
 export const fromDay = n => new Date(n * DAY).toISOString().slice(0, 10);
@@ -8,10 +8,19 @@ export const addDays = (s, n) => fromDay(toDay(s) + n);
 export const span = (a, b) => toDay(b) - toDay(a) + 1; // นับทั้งวันยืมและวันคืน
 export const CONDITIONS = ['ปกติ', 'ชำรุด', 'สูญหาย'];
 
-export const db = { ready: false, items: [], hidden: [], loans: [], seq: 0 };
+const KEY = 'bcn-ckr-borrow-preview';
+const blank = () => ({ items: [], hidden: [], loans: [], seq: 0 });
+export const db = (() => { try { return { ...blank(), ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return blank(); } })();
+export const save = () => localStorage.setItem(KEY, JSON.stringify(db));
+export const reset = () => { Object.assign(db, blank()); save(); };
+// ชื่อ เลข และหน่วยงานของครุภัณฑ์ยึดตามทะเบียนเสมอ
+export function syncAssets(assets) {
+  const byId = new Map(assets.map(a => [String(a.id), a]));
+  db.items.forEach(i => { const a = i.kind === 'asset' && byId.get(i.asset); if (a) Object.assign(i, { name: a.name, code: a.asset_code || '', department: a.department || '' }); });
+}
 
 export const left = line => line.qty - line.returns.reduce((n, r) => n + r.qty, 0);
-export const isActive = loan => loan.state === 'booked' || loan.state === 'out';
+export const isActive = loan => ['request', 'booked', 'out'].includes(loan.state);
 export const itemOf = id => db.items.find(i => i.id === id) || db.hidden.find(i => i.id === id); // hidden = เลิกให้ยืมแล้ว แต่ยังอยู่ในประวัติ
 export const loanOf = id => db.loans.find(l => l.id === id);
 export const usable = item => Math.max(0, item.qty - item.broken);
@@ -19,7 +28,8 @@ export const usable = item => Math.max(0, item.qty - item.broken);
 export const endOf = loan => loan.state === 'out' && loan.due < today() ? today() : loan.due;
 
 export function status(loan) {
-  if (loan.state === 'cancelled') return { key: 'cancelled', label: 'ยกเลิก' };
+  if (loan.state === 'cancelled') return { key: 'cancelled', label: loan.rejected ? 'ไม่อนุมัติ' : 'ยกเลิก' };
+  if (loan.state === 'request') return { key: 'request', label: 'รออนุมัติ' };
   if (loan.state === 'returned') return { key: 'returned', label: 'คืนครบแล้ว' };
   if (loan.state === 'booked') return { key: 'booked', label: 'จองไว้' };
   const days = toDay(loan.due) - toDay(today());
@@ -42,15 +52,23 @@ export const outNow = item => db.loans.filter(l => l.state === 'out').reduce((n,
 const log = (loan, by, type, text, at = new Date().toISOString()) => loan.events.push({ at, by, type, text });
 const nextNo = start => { const [y, m] = start.split('-').map(Number); db.seq += 1; return `ยค-${y + 543 + (m >= 10 ? 1 : 0)}-${String(db.seq).padStart(4, '0')}`; };
 
-export function createLoan(data, by) {
-  for (const line of data.lines) { const item = itemOf(line.item); const free = available(item, data.start, data.due); if (line.qty > free) throw new Error(`${item.name} ว่างเพียง ${free} ${item.unit} ในช่วงวันที่เลือก`); }
-  const booked = data.start > today();
-  const loan = { ...data, id: `loan-${Date.now()}`, no: nextNo(data.start), state: booked ? 'booked' : 'out', events: [], lines: data.lines.map(l => { const i = itemOf(l.item); return { item: i.id, name: i.name, code: i.code, unit: i.unit, qty: l.qty, returns: [] }; }) };
-  log(loan, by, booked ? 'book' : 'out', booked ? 'จองล่วงหน้า' : 'บันทึกการยืมและส่งมอบของ');
-  db.loans.unshift(loan); return loan;
+// ส่งคำขอยืม: แยกเป็นหนึ่งใบต่อหนึ่งหน่วยงานเจ้าของ เพื่อให้แต่ละหน่วยงานอนุมัติและรับคืนของตัวเอง
+export function requestLoans({ lines, ...data }, by) {
+  for (const line of lines) { const item = itemOf(line.item); const free = available(item, data.start, data.due); if (line.qty > free) throw new Error(`${item.name} ว่างเพียง ${free} ${item.unit} ในช่วงวันที่เลือก`); }
+  return [...new Set(lines.map(l => itemOf(l.item).department))].map(owner => {
+    const no = nextNo(data.start);
+    const loan = { ...data, owner, no, id: `loan-${no}`, state: 'request', events: [], lines: lines.map(l => [itemOf(l.item), l.qty]).filter(([i]) => i.department === owner).map(([i, qty]) => ({ item: i.id, name: i.name, code: i.code, unit: i.unit, qty, returns: [] })) };
+    log(loan, by, 'book', 'ส่งคำขอยืม'); db.loans.unshift(loan); return loan;
+  });
 }
+export function approve(loan, by) {
+  if (loan.due < today()) throw new Error('เลยวันคืนที่ขอไว้แล้ว ให้ผู้ยืมส่งคำขอใหม่');
+  const later = loan.start > today(); loan.state = later ? 'booked' : 'out';
+  log(loan, by, 'approve', later ? 'อนุมัติ รอส่งมอบในวันยืม' : 'อนุมัติและส่งมอบของ');
+}
+export function reject(loan, reason, by) { loan.state = 'cancelled'; loan.rejected = true; log(loan, by, 'cancel', `ไม่อนุมัติ${reason ? ` · ${reason}` : ''}`); }
 export function handOver(loan, by) { loan.state = 'out'; log(loan, by, 'out', 'ส่งมอบของให้ผู้ยืม'); }
-export function cancelLoan(loan, by) { loan.state = 'cancelled'; log(loan, by, 'cancel', 'ยกเลิกการจอง'); }
+export function cancelLoan(loan, by) { loan.state = 'cancelled'; log(loan, by, 'cancel', 'ยกเลิกคำขอยืม'); }
 export function extendLoan(loan, due, reason, by) {
   const from = addDays(loan.due, 1);
   for (const line of loan.lines) { const n = left(line); if (n && available(itemOf(line.item), from, due, loan.id) < n) throw new Error(`${line.name} มีผู้จองต่อในช่วงที่ขอขยาย`); }
@@ -72,27 +90,3 @@ export const monthName = i => M[i];
 export const thDate = s => { const [y, m, d] = s.split('-').map(Number); return `${d} ${M[m - 1]} ${y + 543}`; };
 export const thStamp = iso => { const d = new Date(iso); return `${thDate(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(d))} · เวลา ${d.toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' })} น.`; };
 
-export function seed(assets, departments) {
-  if (db.ready) return; db.ready = true;
-  const names = departments.length ? departments : ['หน่วยงานตัวอย่าง']; const dept = i => names[i % names.length];
-  const picks = assets.filter(a => a.name).slice(0, 5);
-  db.items = picks.map((a, i) => ({ id: `as-${a.id}`, kind: 'asset', asset: String(a.id), name: a.name, code: a.asset_code || '', department: a.department || dept(0), qty: 1, broken: 0, unit: 'เครื่อง', n: i }));
-  [['ปลั๊กไฟพ่วง 5 เมตร', 12, 'เส้น', 0], ['ม้วนโรล (ปลั๊กไฟม้วนเก็บสาย) 30 เมตร', 4, 'ม้วน', 0], ['ป้ายอะคริลิกตั้งโต๊ะ A5', 40, 'อัน', 1], ['ขาตั้งป้ายโรลอัป', 6, 'ชุด', 1], ['ไมโครโฟนไร้สาย', 4, 'ตัว', 2]]
-    .forEach(([name, qty, unit, d], i) => db.items.push({ id: `sp-${i}`, kind: 'supply', name, code: '', department: dept(d), qty, broken: 0, unit }));
-  const t = today(); const D = n => addDays(t, n); const at = (n, h) => new Date(`${D(n)}T0${h}:15:00+07:00`).toISOString();
-  const add = (borrower, bd, purpose, s, e, state, lines, extra) => {
-    const loan = { id: `seed-${db.seq}`, no: nextNo(D(s)), borrower, borrower_dept: dept(bd), phone: '', purpose, start: D(s), due: D(e), state, note: '', events: [], lines: lines.filter(([id]) => itemOf(id)).map(([id, qty, returns = []]) => { const i = itemOf(id); return { item: id, name: i.name, code: i.code, unit: i.unit, qty, returns: returns.map(([n, q, cond]) => ({ date: D(n), qty: q, cond })) }; }) };
-    if (!loan.lines.length) return;
-    log(loan, 'เจ้าหน้าที่ตัวอย่าง', state === 'booked' ? 'book' : 'out', state === 'booked' ? 'จองล่วงหน้า' : 'บันทึกการยืมและส่งมอบของ', at(Math.min(s, 0), 9));
-    extra?.(loan); db.loans.unshift(loan);
-  };
-  const asset = i => picks[i] ? `as-${picks[i].id}` : '';
-  const back = (n, text) => l => log(l, 'เจ้าหน้าที่ตัวอย่าง', 'return', text, at(n, 9));
-  add('อ.สมหญิง ตัวอย่าง', 1, 'โครงการบริการวิชาการ', -24, -20, 'returned', [[asset(1), 1, [[-20, 1, 'ปกติ']]], ['sp-0', 4, [[-20, 4, 'ปกติ']]]], back(-20, 'รับคืนครบ'));
-  add('นายวิชัย ตัวอย่าง', 2, 'อบรมเชิงปฏิบัติการ', -16, -12, 'returned', [['sp-4', 2, [[-10, 2, 'ปกติ']]], ['sp-3', 2, [[-10, 2, 'ปกติ']]]], back(-10, 'รับคืนครบ'));
-  add('นางสาวมาลี ตัวอย่าง', 1, 'ประชุมคณะกรรมการ', -9, -3, 'out', [[asset(0), 1], ['sp-1', 1]]);
-  add('อ.สมหญิง ตัวอย่าง', 1, 'พิธีมอบหมวกพยาบาล', -4, 2, 'out', [['sp-2', 20, [[-1, 8, 'ปกติ']]], ['sp-0', 5], ['sp-3', 3]], back(-1, 'รับคืนบางส่วน: ป้ายอะคริลิกตั้งโต๊ะ A5 8 อัน'));
-  add('นายวิชัย ตัวอย่าง', 2, 'สอนนอกสถานที่', -2, 8, 'out', [[asset(3), 1], ['sp-4', 1]]);
-  add('นายธนา ตัวอย่าง', 0, 'นิทรรศการวันเปิดบ้าน', 4, 9, 'booked', [[asset(1), 1], ['sp-0', 6], ['sp-2', 25], ['sp-3', 2]]);
-  add('นางสาวมาลี ตัวอย่าง', 1, 'สัมมนาบุคลากร', 11, 15, 'booked', [[asset(0), 1], ['sp-1', 2]]);
-}
