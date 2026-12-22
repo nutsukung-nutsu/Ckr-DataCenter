@@ -20,9 +20,29 @@ export function renderBorrow(ctx) {
   const pill = loan => { const s = S.status(loan); return `<span class="bw-pill s-${s.key}">${s.label}</span>`; };
   const thumb = item => `<span class="bw-th" data-th="${h(item.id)}">${icon(item.kind === 'asset' ? 'monitor' : 'cable', 18)}</span>`;
   const loadThumbs = root => root.querySelectorAll('[data-th]').forEach(async slot => {
-    const asset = ctx.assets.find(a => String(a.id) === S.itemOf(slot.dataset.th)?.asset); const url = asset && await ctx.getThumb(asset).catch(() => null);
+    const item = S.itemOf(slot.dataset.th); const asset = ctx.assets.find(a => String(a.id) === item?.asset); const url = item?.photo || (asset && await ctx.getThumb(asset).catch(() => null));
     if (url && slot.isConnected) slot.innerHTML = `<img src="${h(url)}" alt="" loading="lazy">`;
   });
+  // ย่อรูปก่อนเก็บ เพราะหน้าตัวอย่างเก็บข้อมูลไว้ในเบราว์เซอร์
+  const shrinkPhoto = async file => {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image(); img.src = url; await img.decode();
+      const k = Math.min(1, 640 / Math.max(img.width, img.height)); const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.75);
+    } catch { throw new Error('เปิดไฟล์รูปนี้ไม่ได้ ลองใช้ไฟล์ JPG หรือ PNG'); } finally { URL.revokeObjectURL(url); }
+  };
+  const keep = undo => { try { S.save(); } catch { undo(); throw new Error('พื้นที่เก็บข้อมูลของเบราว์เซอร์เต็ม บันทึกรูปไม่ได้'); } };
+  const changePhoto = item => {
+    const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
+    input.addEventListener('change', async () => {
+      if (!input.files[0]) return;
+      try { const before = item.photo; item.photo = await shrinkPhoto(input.files[0]); keep(() => { item.photo = before; }); renderBorrow(ctx); toast('บันทึกรูปแล้ว'); } catch (error) { toast(error.message, true); }
+    });
+    input.click();
+  };
   const period = loan => `${S.thDate(loan.start)} – ${S.thDate(loan.due)}`;
 
   // ---------- โครงหน้า ----------
@@ -149,6 +169,7 @@ export function renderBorrow(ctx) {
     body.querySelector('#bw-more')?.addEventListener('click', () => { state.more += 24; draw(); });
     on('line', i => openItem(i, 'line')); on('hist', i => openItem(i, 'hist')); on('borrow', i => openLoanForm({ item: i.id }));
     on('fix', i => { i.broken = 0; draw(); toast(`${i.name} พร้อมให้ยืมแล้ว`); });
+    on('photo', changePhoto);
     on('drop', i => {
       if (db.loans.some(l => S.isActive(l) && l.lines.some(x => x.item === i.id && S.left(x)))) return toast('ยังมีใบยืมหรือการจองค้างอยู่ จึงเลิกให้ยืมไม่ได้', true);
       const d = dialog({ title: 'เลิกให้ยืมรายการนี้?', sub: i.name, ic: 'trash-2', html: '<p class="bw-plain">รายการนี้จะไม่แสดงให้เลือกยืมอีก แต่ประวัติการยืมและข้อมูลในทะเบียนครุภัณฑ์ยังอยู่ครบ</p>', submit: 'เลิกให้ยืม', small: true });
@@ -160,7 +181,7 @@ export function renderBorrow(ctx) {
     const l = st.now[0]; const total = l && S.span(l.start, l.due);
     const line = l ? `<div class="bw-who"><span><b>${h(l.borrower)}</b>${st.now.length > 1 ? ` และอีก ${st.now.length - 1} ราย` : ''}</span><span>คืน ${S.thDate(l.due)}</span></div><div class="bw-prog s-${S.status(l).key}"><i style="width:${Math.min(100, S.span(l.start, S.today()) / total * 100)}%"></i></div>`
       : st.next ? `<div class="bw-who"><span>${st.next.state === 'request' ? 'รออนุมัติ' : 'จองถัดไป'} <b>${h(st.next.borrower)}</b></span><span>${S.thDate(st.next.start)}</span></div>` : '<div class="bw-who"><span>ไม่มีผู้ยืมหรือจองอยู่</span></div>';
-    return `<article class="bw-card"><div class="bw-photo"><span class="bw-img" data-th="${h(i.id)}">${icon(i.kind === 'asset' ? 'monitor' : 'cable', 46)}</span><span class="bw-pill s-${badge[0]}">${h(badge[1])}</span>${canItem(i) ? `<button class="bw-drop" data-drop="${h(i.id)}" title="เลิกให้ยืม" aria-label="เลิกให้ยืม ${h(i.name)}">${icon('trash-2', 15)}</button>` : ''}</div>
+    return `<article class="bw-card"><div class="bw-photo"><span class="bw-img" data-th="${h(i.id)}">${icon(i.kind === 'asset' ? 'monitor' : 'cable', 46)}</span><span class="bw-pill s-${badge[0]}">${h(badge[1])}</span>${canItem(i) ? `<button class="bw-drop" data-drop="${h(i.id)}" title="เลิกให้ยืม" aria-label="เลิกให้ยืม ${h(i.name)}">${icon('trash-2', 15)}</button>` : ''}${i.kind === 'supply' && canItem(i) ? `<button class="bw-cam" data-photo="${h(i.id)}">${icon('camera', 15)} ${i.photo ? 'เปลี่ยนรูป' : 'เพิ่มรูป'}</button>` : ''}</div>
       <div class="bw-card-main"><h4>${h(i.name)}</h4><p>${h([i.code, i.department].filter(Boolean).join(' · '))}</p>
         <dl><div><dt>ยืมแล้ว</dt><dd>${st.times}<small> ครั้ง</small></dd></div><div><dt>รวมเวลา</dt><dd>${st.days}<small> วัน</small></dd></div><div><dt>ว่างวันนี้</dt><dd>${st.free}<small>/${i.qty} ${h(i.unit)}</small></dd></div></dl>
         ${line}${i.broken ? `<div class="bw-broken">${icon('wrench', 15)} ชำรุด ${i.broken} ${h(i.unit)}${canItem(i) ? `<button data-fix="${h(i.id)}">ซ่อมแล้ว</button>` : ''}</div>` : ''}</div>
@@ -297,12 +318,17 @@ export function renderBorrow(ctx) {
   }
 
   function openItemForm() {
-    let kind = 'asset'; let q = ''; const picked = new Set(); const mine = ctx.departments.filter(canEditDepartment);
+    let kind = 'asset'; let q = ''; let photo = ''; const picked = new Set(); const mine = ctx.departments.filter(canEditDepartment);
     const d = dialog({ title: 'กำหนดของที่ให้ยืม', sub: 'แต่ละหน่วยงานเลือกของของตัวเองได้', ic: 'package-plus', submit: 'เพิ่มเข้ารายการให้ยืม', html: `<section class="af-section"><div class="bw-seg wide"><button type="button" data-k="asset" class="active">ครุภัณฑ์จากทะเบียน</button><button type="button" data-k="supply">วัสดุอุปกรณ์</button></div><div id="bi-body"></div></section>` });
     const paint = () => {
       d.$$('[data-k]').forEach(b => b.classList.toggle('active', b.dataset.k === kind));
       d.$('#bi-body').innerHTML = kind === 'asset' ? `<input class="bw-find" id="bi-q" type="search" placeholder="ค้นหาชื่อ เลขครุภัณฑ์ หรือหน่วยงาน" aria-label="ค้นหาครุภัณฑ์" value="${h(q)}"><div class="bw-pick" id="bi-list"></div>`
-        : `<div class="form-grid af-grid"><label class="field af-span-2"><span class="field-label">ชื่อวัสดุอุปกรณ์ <b>*</b></span><input id="bi-name" maxlength="150" placeholder="เช่น ปลั๊กไฟพ่วง ม้วนโรล ป้ายอะคริลิก"></label><label class="field"><span class="field-label">จำนวนที่ให้ยืม <b>*</b></span><input id="bi-n" type="number" min="1" value="1"></label><label class="field"><span class="field-label">หน่วยนับ <b>*</b></span><input id="bi-unit" list="bi-units" value="ชิ้น" maxlength="30"><datalist id="bi-units">${ctx.units.map(u => `<option value="${h(u)}"></option>`).join('')}</datalist></label><label class="field af-span-2"><span class="field-label">หน่วยงานเจ้าของ <b>*</b></span><select id="bi-dept"><option value="">เลือกหน่วยงาน</option>${mine.map(x => `<option ${mine.length === 1 ? 'selected' : ''}>${h(x)}</option>`).join('')}</select></label></div>`;
+        : `<div class="form-grid af-grid"><label class="field af-span-2"><span class="field-label">ชื่อวัสดุอุปกรณ์ <b>*</b></span><input id="bi-name" maxlength="150" placeholder="เช่น ปลั๊กไฟพ่วง ม้วนโรล ป้ายอะคริลิก"></label><label class="field"><span class="field-label">จำนวนที่ให้ยืม <b>*</b></span><input id="bi-n" type="number" min="1" value="1"></label><label class="field"><span class="field-label">หน่วยนับ <b>*</b></span><input id="bi-unit" list="bi-units" value="ชิ้น" maxlength="30"><datalist id="bi-units">${ctx.units.map(u => `<option value="${h(u)}"></option>`).join('')}</datalist></label><div class="field af-span-2"><span class="field-label">รูปภาพอุปกรณ์</span><div class="bw-upload"><label class="bw-upload-pick"><input type="file" id="bi-photo" accept="image/*"><span id="bi-shot"></span></label><button type="button" id="bi-nophoto">ลบรูป</button></div></div><label class="field af-span-2"><span class="field-label">หน่วยงานเจ้าของ <b>*</b></span><select id="bi-dept"><option value="">เลือกหน่วยงาน</option>${mine.map(x => `<option ${mine.length === 1 ? 'selected' : ''}>${h(x)}</option>`).join('')}</select></label></div>`;
+      if (kind === 'supply') {
+        const shot = () => { d.$('#bi-shot').innerHTML = photo ? `<img src="${photo}" alt="รูปที่เลือก">` : `${icon('camera', 24)}<b>แตะเพื่อถ่ายหรือเลือกรูป</b>`; d.$('#bi-nophoto').hidden = !photo; renderIcons(); };
+        d.$('#bi-photo').addEventListener('change', async e => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; try { photo = await shrinkPhoto(file); shot(); } catch (error) { toast(error.message, true); } });
+        d.$('#bi-nophoto').addEventListener('click', () => { photo = ''; shot(); }); shot();
+      }
       if (kind === 'asset') { d.$('#bi-q').addEventListener('input', e => { q = e.target.value; list(); }); list(); }
     };
     const list = () => {
@@ -320,9 +346,9 @@ export function renderBorrow(ctx) {
         const name = d.$('#bi-name').value.trim(); const qty = +d.$('#bi-n').value; const unit = d.$('#bi-unit').value.trim(); const department = d.$('#bi-dept').value;
         if (!name || !unit || !department || !Number.isInteger(qty) || qty < 1) throw new Error('กรอกชื่อ จำนวน หน่วยนับ และหน่วยงานให้ครบ');
         if (db.items.some(i => i.kind === 'supply' && i.department === department && i.name.toLocaleLowerCase() === name.toLocaleLowerCase())) throw new Error('หน่วยงานนี้มีรายการชื่อนี้แล้ว');
-        db.items.push({ id: `sp-${Date.now()}`, kind, name, code: '', department, qty, broken: 0, unit });
+        db.items.push({ id: `sp-${Date.now()}`, kind, name, code: '', department, qty, broken: 0, unit, photo });
       }
-      S.save(); d.close(); state.tab = 'home'; state.show = 'all'; renderBorrow(ctx); toast('เพิ่มของที่ให้ยืมแล้ว');
+      keep(() => db.items.pop()); d.close(); state.tab = 'home'; state.show = 'all'; renderBorrow(ctx); toast('เพิ่มของที่ให้ยืมแล้ว');
     });
     paint();
   }
