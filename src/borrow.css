@@ -232,3 +232,4 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-lc-due .bw-prog{margin-top:7px}
 .bw-lc .bw-loan-act{flex-direction:column;gap:7px;margin:0}.bw-lc .bw-loan-act .button{flex:none;width:100%;min-height:38px}
 @media(max-width:900px){.bw-loans .bw-lc{grid-template-columns:minmax(0,1fr)}.bw-lc-steps{border:0;border-top:1px solid #e8f1f2;border-bottom:1px solid #e8f1f2}}
+.bw-lc-item .bw-img.can-view{cursor:pointer}.bw-lc-item .bw-img.can-view:hover{box-shadow:0 0 0 2px var(--teal-600)}

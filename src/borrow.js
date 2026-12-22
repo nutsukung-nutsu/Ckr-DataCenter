@@ -153,6 +153,7 @@ export function renderBorrow(ctx) {
     body.innerHTML = `<div class="bw-chips">${[['active', 'ที่ยังไม่จบ'], ['mine', 'ของฉัน'], ['request', 'รออนุมัติ'], ['booked', 'จองไว้'], ['out', 'กำลังยืม'], ['soon', 'ใกล้ครบกำหนด'], ['overdue', 'เกินกำหนด'], ['all', 'ทั้งหมด']].map(([k, t]) => `<button data-f="${k}" class="${k === state.loans ? 'active' : ''}">${t} <small>${base.filter(tests[k]).length}</small></button>`).join('')}</div>
       ${rows.length ? `<div class="bw-loans">${rows.map(loanCard).join('')}</div>` : empty('ไม่มีใบยืมในกลุ่มนี้')}`;
     body.querySelectorAll('[data-ok]').forEach(b => b.addEventListener('click', () => doApprove(S.loanOf(b.dataset.ok))));
+    body.querySelectorAll('.bw-lc-item .bw-img').forEach(slot => { slot.classList.add('can-view'); slot.title = 'ดูประวัติการยืม-คืน'; slot.addEventListener('click', () => openItem(S.itemOf(slot.dataset.th))); });
     body.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { state.loans = b.dataset.f; draw(); }));
   }
 
