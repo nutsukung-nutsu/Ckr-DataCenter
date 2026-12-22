@@ -1,7 +1,7 @@
 /* ยืม-คืน (prefix bw-) */
 .bw-preview{display:flex;gap:8px;align-items:center;margin:0 0 14px;padding:10px 14px;border-radius:10px;background:#fff7e3;color:#76540d;font-size:14px}.bw-preview svg{flex:none}
 .bw-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
-.bw-kpi{display:flex;gap:13px;align-items:center;padding:14px 16px;border:0;border-radius:14px;color:#fff;font:inherit;text-align:left;cursor:pointer}
+.bw-kpi{display:flex;gap:13px;align-items:center;justify-content:center;padding:14px 16px;border:0;border-radius:14px;color:#fff;font:inherit;text-align:center;cursor:pointer}
 .bw-kpi>i{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.22)}
 .bw-kpi span{font-size:14px;font-weight:600}.bw-kpi b{display:block;font-size:28px;line-height:1.2}.bw-kpi small{margin-left:6px;font-size:13px;font-weight:500}
 .bw-kpi.k1{background:linear-gradient(135deg,#0b8073,#12966e)}.bw-kpi.k2{background:linear-gradient(135deg,#2076b8,#4562cf)}.bw-kpi.k3{background:linear-gradient(135deg,#b56a10,#c4581b)}.bw-kpi.k4{background:linear-gradient(135deg,#cf413a,#b12c69)}
