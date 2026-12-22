@@ -1,4 +1,5 @@
 // หน้ายืม-คืนครุภัณฑ์และวัสดุ: การ์ดอุปกรณ์ ไทม์ไลน์ ใบยืม ประวัติ
+import { prettySelects } from './pretty-select.js';
 import './borrow.css';
 import * as S from './borrow-store.js';
 
@@ -9,6 +10,7 @@ const EVENT_ICONS = { book: 'send', approve: 'circle-check', out: 'package-open'
 const clampLoan = days => Math.min(366, Math.max(1, days));
 
 export function renderBorrow(ctx) {
+  prettySelects(ctx.content);
   const { content, icon, renderIcons, escapeHtml: h, toast, canManage, canEditDepartment } = ctx;
   S.syncAssets(ctx.assets);
   state.from ||= S.addDays(S.today(), -7);
@@ -233,7 +235,7 @@ export function renderBorrow(ctx) {
   function dialog({ title, sub = '', ic, html, submit, foot = '', small }) {
     const modal = document.createElement('div'); modal.className = 'modal-backdrop';
     modal.innerHTML = `<section class="asset-modal af bw-dialog ${small ? 'bw-small' : ''}" role="dialog" aria-modal="true" aria-label="${h(title)}"><header class="af-head"><div class="af-head-icon">${icon(ic, 22)}</div><div class="af-head-text"><h2>${h(title)}</h2><p>${h(sub)}</p></div><button type="button" class="af-close" data-close aria-label="ปิด">×</button></header><form class="af-form" novalidate><div class="af-body">${html}</div><div class="modal-actions af-foot">${foot}<button type="button" class="button secondary" data-close>${submit ? 'ยกเลิก' : 'ปิด'}</button>${submit ? `<button class="button primary" type="submit">${submit}</button>` : ''}</div></form></section>`;
-    document.body.append(modal); renderIcons();
+    document.body.append(modal); prettySelects(modal); renderIcons();
     const onKey = e => { if (e.key === 'Escape' && [...document.querySelectorAll('.modal-backdrop')].at(-1) === modal) close(); };
     const close = () => { modal.remove(); document.removeEventListener('keydown', onKey); };
     document.addEventListener('keydown', onKey); modal.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close));
@@ -338,14 +340,14 @@ export function renderBorrow(ctx) {
     const list = () => {
       const used = new Set(db.items.map(i => i.asset)); const key = q.trim().toLocaleLowerCase();
       const open = ctx.assets.filter(a => !used.has(String(a.id)) && canEditDepartment(a.department));
-      // ตัวเลขในวงเล็บคือจำนวนครุภัณฑ์ที่เพิ่มได้ ประเภทจะแคบลงตามหมวดหมู่ที่เลือก
+      // data-count คือจำนวนครุภัณฑ์ที่เพิ่มได้ ประเภทจะแคบลงตามหมวดหมู่ที่เลือก
       const value = { cat: a => ctx.categoryOf(a.category), type: a => String(a.asset_type || '').trim(), status: a => String(a.status || '').trim() };
       d.$$('[data-f]').forEach(el => {
         const name = el.dataset.f; const from = name === 'type' && filter.cat ? open.filter(a => value.cat(a) === filter.cat) : open;
         // รายการตามที่ตั้งค่าไว้ในระบบ รวมค่าที่มีในทะเบียนแต่ยังไม่อยู่ในรายการตั้งค่า
-        const options = [...new Set([...ctx.filterLists(filter.cat)[name], ...from.map(value[name])].filter(Boolean))];
+        const options = [...new Set([...ctx.filterLists(filter.cat)[name], ...from.map(value[name])].filter(Boolean))].sort((a, b) => /^อื่น/.test(a) - /^อื่น/.test(b));
         if (!options.includes(filter[name])) filter[name] = '';
-        el.innerHTML = `<option value="">ทั้งหมด</option>${options.map(o => `<option value="${h(o)}" ${o === filter[name] ? 'selected' : ''}>${h(o)} (${from.filter(a => value[name](a) === o).length})</option>`).join('')}`;
+        el.innerHTML = `<option value="">ทั้งหมด</option>${options.map(o => `<option value="${h(o)}" data-count="${from.filter(a => value[name](a) === o).length}" ${o === filter[name] ? 'selected' : ''}>${h(o)}</option>`).join('')}`;
       });
       const all = open.filter(a => Object.entries(filter).every(([name, v]) => !v || value[name](a) === v) && `${a.name} ${a.asset_code} ${a.department}`.toLocaleLowerCase().includes(key));
       d.$('#bi-list').innerHTML = all.slice(0, 60).map(a => `<div class="bw-opt bw-asset ${picked.has(String(a.id)) ? 'on' : ''}"><input type="checkbox" id="bi-as-${h(a.id)}" data-as="${h(a.id)}" ${picked.has(String(a.id)) ? 'checked' : ''}><button type="button" class="bw-th" data-view="${h(a.id)}" data-pic="${h(a.id)}" aria-label="ดูข้อมูล ${h(a.name)}">${icon('monitor', 20)}</button><label for="bi-as-${h(a.id)}"><span><strong>${h(a.name)}</strong><small>${h([a.asset_code, a.department].filter(Boolean).join(' · '))}</small></span></label><span class="bw-free">${h(a.status || '')}</span><button type="button" class="bw-view" data-view="${h(a.id)}">${icon('eye', 15)}<span>ดูข้อมูล</span></button></div>`).join('') + (all.length > 60 ? `<p class="bw-plain">แสดง 60 จาก ${all.length} รายการ พิมพ์ค้นหาเพื่อดูรายการอื่น</p>` : '') || empty(open.length ? 'ไม่พบครุภัณฑ์ตามตัวกรอง' : 'ไม่มีครุภัณฑ์ที่เพิ่มได้');
