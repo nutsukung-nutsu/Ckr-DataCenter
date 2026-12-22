@@ -307,3 +307,12 @@
 .mv-btn{background:#f4efff;color:#6b46c1;border:1px solid #dccffb}
 .mv-btn:hover{background:#ece3ff}
 @media(max-width:600px){.axd .af-foot{flex-wrap:wrap}.axd .af-foot .button{flex:1 1 40%;white-space:nowrap;padding:0 8px;gap:6px}}
+/* Move popup: searchable dropdowns */
+.mv-ss{margin-top:0}
+.mv-ss .searchable-select-trigger{height:40px;border-radius:9px;color:#111;font-size:14px}
+.mv-ss .searchable-select-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mv-ss .searchable-select-trigger svg{flex:none;color:#5d7c86}
+.mv-field.changed .searchable-select-trigger{border-color:#f2b33d;background:#fffaf0;box-shadow:0 0 0 3px #fff1d1}
+.mv-ss .searchable-select-menu{z-index:40}
+.mv-ss .searchable-select-options button.searchable-select-add{display:flex;align-items:center;gap:6px;margin-top:4px;border:1px dashed #7cc7bd;background:#f2fbf9;color:#0f7f76;font-weight:700}
+.mv-ss .searchable-select-options button.searchable-select-add:hover{background:#e3f6f2}

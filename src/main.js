@@ -1564,7 +1564,7 @@ function openMovePopup(a, onSaved) {
   <div class="af-body"><div class="mv-flow">
     <section class="mv-box mv-from"><h3>${icon('map-pin-off', 16)} ที่ตั้งปัจจุบัน</h3>${FIELDS.map(([k, l]) => `<div class="mv-row"><span>${l}</span><b>${escapeHtml(a[k] || '—')}</b></div>`).join('')}</section>
     <div class="mv-arrow">${icon('arrow-right', 22)}</div>
-    <section class="mv-box mv-to"><h3>${icon('map-pin-check', 16)} ที่ตั้งใหม่</h3>${FIELDS.map(([k, l, ic, list]) => `<label class="mv-field" data-k="${k}"><span>${icon(ic, 14)} ${l}${k === 'location' ? ' <em>*</em>' : ''}</span><select name="${k}">${opts(list ? list() : assigneesOfDepartment(a.department), a[k] || '')}</select></label>`).join('')}</section>
+    <section class="mv-box mv-to"><h3>${icon('map-pin-check', 16)} ที่ตั้งใหม่</h3>${FIELDS.map(([k, l, ic, list]) => `<div class="mv-field" data-k="${k}"><span>${icon(ic, 14)} ${l}${k === 'location' ? ' <em>*</em>' : ''}</span><div class="searchable-select mv-ss" data-k="${k}"><select name="${k}">${opts(list ? list() : assigneesOfDepartment(a.department), a[k] || '')}</select><button type="button" class="searchable-select-trigger" aria-haspopup="listbox" aria-expanded="false"><span></span>${icon('chevron-down', 16)}</button><div class="searchable-select-menu" hidden><input type="search" class="searchable-select-search" placeholder="ค้นหา${l}…" aria-label="ค้นหา${l}" autocomplete="off"><div class="searchable-select-options" role="listbox"></div></div></div></div>`).join('')}</section>
   </div>
   <div class="mv-extra"><label class="mv-field"><span>${icon('calendar-days', 14)} วันที่ย้าย</span><input type="date" name="moved_on" value="${today}" /></label><label class="mv-field mv-wide"><span>${icon('message-square-text', 14)} เหตุผลการย้าย / หมายเหตุ</span><input name="reason" maxlength="300" placeholder="เช่น ย้ายไปใช้งานที่ห้องประชุม, ส่งคืนงานไอที" /></label></div>
   <p class="mv-summary" id="mv-summary"></p></div>
@@ -1580,7 +1580,44 @@ function openMovePopup(a, onSaved) {
     pop.querySelector('#mv-summary').innerHTML = ch.length ? `${icon('info', 14)} จะเปลี่ยน ${ch.map(([, l]) => l).join(', ')}` : 'เลือกที่ตั้งใหม่อย่างน้อย 1 รายการ';
     pop.querySelector('#mv-save').disabled = !ch.length || !val('location'); renderIcons();
   };
-  pop.querySelector('[name="department"]').addEventListener('change', () => { const sel = pop.querySelector('[name="assignee"]'); sel.innerHTML = opts(assigneesOfDepartment(val('department')), ''); refresh(); });
+  // Searchable dropdowns: type to filter; when nothing matches, add the typed value to the settings list and pick it.
+  const OPT_TYPE = { building: 'buildings', floor: 'floors', location: 'locations', department: 'departments', assignee: 'assignees' };
+  const listFor = k => (k === 'assignee' ? assigneesOfDepartment(val('department')) : FIELDS.find(([x]) => x === k)[3]());
+  const ssClose = except => pop.querySelectorAll('.mv-ss').forEach(w => { if (w !== except) { w.querySelector('.searchable-select-menu').hidden = true; w.querySelector('.searchable-select-trigger').setAttribute('aria-expanded', 'false'); } });
+  const ssDraw = w => {
+    const sel = w.querySelector('select'), q = w.querySelector('.searchable-select-search').value.trim(), ql = q.toLocaleLowerCase();
+    const found = [...sel.options].slice(1).filter(o => o.value.toLocaleLowerCase().includes(ql));
+    const exact = [...sel.options].some(o => o.value && o.value.toLocaleLowerCase() === ql);
+    const needDept = w.dataset.k === 'assignee' && !val('department');
+    const add = q && !exact && canManageSettings() ? (needDept ? '<span class="searchable-select-empty">เลือกหน่วยงานก่อน จึงจะเพิ่มผู้รับผิดชอบได้</span>' : `<button type="button" class="searchable-select-add" data-ss-add>เพิ่ม “${escapeHtml(q)}” ลงระบบ</button>`) : '';
+    w.querySelector('.searchable-select-options').innerHTML = (q ? '' : `<button type="button" role="option" data-value="" aria-selected="${!sel.value}">— ไม่ระบุ —</button>`) + found.map(o => `<button type="button" role="option" data-value="${escapeHtml(o.value)}" aria-selected="${o.value === sel.value}">${escapeHtml(o.value)}</button>`).join('') + (!found.length && q ? `<span class="searchable-select-empty">ไม่พบ “${escapeHtml(q)}”${canManageSettings() ? '' : ' · ติดต่อผู้ดูแลระบบเพื่อเพิ่มรายการ'}</span>` : '') + add;
+    renderIcons();
+  };
+  const ssSync = w => { const sel = w.querySelector('select'); w.querySelector('.searchable-select-trigger span').textContent = sel.value || '— ไม่ระบุ —'; };
+  const ssSet = (w, v) => { const sel = w.querySelector('select'); sel.value = v; sel.dispatchEvent(new Event('change', { bubbles: true })); };
+  pop.querySelectorAll('.mv-ss').forEach(w => {
+    const sel = w.querySelector('select'), trig = w.querySelector('.searchable-select-trigger'), menu = w.querySelector('.searchable-select-menu'), search = w.querySelector('.searchable-select-search');
+    ssSync(w);
+    trig.addEventListener('click', () => { ssClose(w); menu.hidden = !menu.hidden; trig.setAttribute('aria-expanded', String(!menu.hidden)); if (!menu.hidden) { search.value = ''; ssDraw(w); search.focus(); } });
+    search.addEventListener('input', () => ssDraw(w));
+    search.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); ssClose(); trig.focus(); } else if (e.key === 'Enter') { e.preventDefault(); w.querySelector('.searchable-select-options [data-value]:not([data-value=""]), [data-ss-add]')?.click(); } });
+    w.querySelector('.searchable-select-options').addEventListener('click', async e => {
+      const addBtn = e.target.closest('[data-ss-add]');
+      if (addBtn) {
+        const q = search.value.trim(); addBtn.disabled = true;
+        const dept = w.dataset.k === 'assignee' ? systemOptions.find(o => o.option_type === 'departments' && o.value === val('department')) : null;
+        const saved = await addSystemOption(OPT_TYPE[w.dataset.k], q, dept?.id || null, '', { keepCurrentView: true });
+        if (!saved) { addBtn.disabled = false; return; }
+        sel.innerHTML = opts([...listFor(w.dataset.k), saved.value], saved.value);
+        ssSet(w, saved.value); ssClose(); trig.focus(); return;
+      }
+      const b = e.target.closest('[data-value]'); if (!b) return;
+      ssSet(w, b.dataset.value); ssClose(); trig.focus();
+    });
+    sel.addEventListener('change', () => ssSync(w));
+  });
+  pop.addEventListener('click', e => { if (!e.target.closest('.mv-ss')) ssClose(); });
+  pop.querySelector('[name="department"]').addEventListener('change', () => { const sel = pop.querySelector('[name="assignee"]'); sel.innerHTML = opts(assigneesOfDepartment(val('department')), ''); ssSync(sel.closest('.mv-ss')); refresh(); });
   pop.querySelectorAll('select').forEach(sel => sel.addEventListener('change', refresh));
   refresh();
   pop.querySelector('#mv-save').onclick = async () => {
