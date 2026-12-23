@@ -1,28 +1,27 @@
-// รายงานตรวจสอบครุภัณฑ์ รายเดือน / ประจำปี (ปีงบประมาณ 1 ต.ค. – 30 ก.ย.)
+// รายงานตรวจนับครุภัณฑ์ประจำปี (ปีงบประมาณ 1 ต.ค. – 30 ก.ย.) รายเดือนอยู่ในประวัติการตรวจสอบ (reports.js)
 // Data: it_asset_history rows with action = 'inspect' (written by record_asset_inspection).
 import { columnSort } from './column-sort.js';
+import { prettySelects } from './pretty-select.js';
 import './inspection-report.css';
 
-const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 const SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
-const state = { mode: 'month', month: null, fy: null, filter: 'all', dept: '', loc: '', cat: '', type: '', year: '', cache: new Map() };
+const state = { fy: null, filter: 'all', dept: '', loc: '', cat: '', type: '', year: '', cache: new Map() };
 
 function bkk(d) { // Date → {y, m, d, hh, mm} in Asia/Bangkok
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(d)).map(x => [x.type, x.value]));
   return { y: +p.year, m: +p.month - 1, d: +p.day, hh: p.hour, mm: p.minute };
 }
 const reportSort = columnSort(); // เรียงลำดับที่หัวคอลัมน์
-const reportColumns = () => [null, { label: 'เลขครุภัณฑ์', get: r => r.a.asset_code }, { label: 'รายการ', get: r => r.a.name }, { label: 'หน่วยงาน', get: r => r.a.department }, { label: 'สถานที่', get: r => r.a.location }, { label: 'ผลการตรวจสอบ', get: r => r.last?.changes?.result || (r.last ? '' : 'ยังไม่ตรวจ') }, { label: 'วันที่ตรวจ', get: r => r.last?.changed_at }, { label: 'ผู้ตรวจ', get: r => r.last?.changed_by_name }, ...(state.mode === 'year' ? [{ label: 'จำนวนครั้ง', get: r => r.list.length }] : []), { label: 'หมายเหตุ', get: r => r.last?.changes?.note }];
+const reportColumns = () => [null, { label: 'เลขครุภัณฑ์', get: r => r.a.asset_code }, { label: 'รายการ', get: r => r.a.name }, { label: 'หน่วยงาน', get: r => r.a.department }, { label: 'สถานที่', get: r => r.a.location }, { label: 'ผลการตรวจสอบ', get: r => r.last?.changes?.result || (r.last ? '' : 'ยังไม่ตรวจ') }, { label: 'วันที่ตรวจ', get: r => r.last?.changed_at }, { label: 'ผู้ตรวจ', get: r => r.last?.changed_by_name }, { label: 'จำนวนครั้ง', get: r => r.list.length }, { label: 'หมายเหตุ', get: r => r.last?.changes?.note }];
 const fyOf = t => (t.m >= 9 ? t.y + 1 : t.y); // ค.ศ. fiscal year
 const thDate = d => { const t = bkk(d); return `${t.d} ${SHORT[t.m]} ${t.y + 543}`; };
 const thDateTime = d => { const t = bkk(d); return `${t.d} ${SHORT[t.m]} ${t.y + 543} · เวลา ${t.hh}:${t.mm} น.`; };
 
 function periodRange() {
-  if (state.mode === 'month') { const [y, m] = state.month; return [new Date(Date.UTC(y, m, 1) - 7 * 3600e3), new Date(Date.UTC(y, m + 1, 1) - 7 * 3600e3)]; }
   return [new Date(Date.UTC(state.fy - 1, 9, 1) - 7 * 3600e3), new Date(Date.UTC(state.fy, 9, 1) - 7 * 3600e3)];
 }
-const periodLabel = () => state.mode === 'month' ? `ประจำเดือน${MONTHS[state.month[1]]} ${state.month[0] + 543}` : `ประจำปีงบประมาณ ${state.fy + 543}`;
+const periodLabel = () => `ประจำปีงบประมาณ ${state.fy + 543}`;
 
 function demoInspections(assets, results) {
   const out = []; const now = new Date();
@@ -73,10 +72,6 @@ const tone = (results, r) => (results.find(([n]) => n === r) || [, 'is-other'])[
 
 function periodPicker(esc) {
   const now = bkk(new Date());
-  if (state.mode === 'month') {
-    const opts = []; for (let i = 0; i < 24; i++) { const d = new Date(Date.UTC(now.y, now.m - i, 1)); opts.push([d.getUTCFullYear(), d.getUTCMonth()]); }
-    return `<select id="ir-period" class="ir-select" aria-label="เลือกเดือน">${opts.map(([y, m]) => `<option value="${y}-${m}" ${state.month[0] === y && state.month[1] === m ? 'selected' : ''}>${MONTHS[m]} ${y + 543}</option>`).join('')}</select>`;
-  }
   const cur = fyOf(now); const years = [cur, cur - 1, cur - 2, cur - 3];
   return `<select id="ir-period" class="ir-select" aria-label="เลือกปีงบประมาณ">${years.map(y => `<option value="${y}" ${state.fy === y ? 'selected' : ''}>ปีงบประมาณ ${y + 543}</option>`).join('')}</select>`;
 }
@@ -91,7 +86,15 @@ function filterRows(rows, results) {
 function resultPill(results, esc, r) { return r ? `<span class="ir-pill ${tone(results, r)}">${esc(r)}</span>` : '<span class="ir-pill is-none">ยังไม่ตรวจ</span>'; }
 
 function detailTable(rows, results, esc, compact, hist) {
-  return `<div class="ir-table-wrap"><table class="ir-table"><thead><tr><th>ลำดับ</th><th>เลขครุภัณฑ์</th><th>รายการ</th><th>หน่วยงาน</th><th>สถานที่</th><th>ผลการตรวจสอบ</th><th>วันที่ตรวจ</th><th>ผู้ตรวจ</th>${state.mode === 'year' ? '<th>จำนวนครั้ง</th>' : ''}<th>หมายเหตุ</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="ir-code">${esc(r.a.asset_code || '—')}</td><td>${esc(r.a.name || '—')}</td><td>${esc(r.a.department || '—')}</td><td>${esc(r.a.location || '—')}</td><td>${resultPill(results, esc, r.last?.changes?.result)}</td><td>${r.last ? (compact ? thDate(r.last.changed_at) : thDateTime(r.last.changed_at)) : '—'}</td><td>${esc(r.last?.changed_by_name || '—')}</td>${state.mode === 'year' ? `<td class="ir-num">${r.list.length}</td>` : ''}<td class="ir-note"><div class="ir-note-cell"><span>${esc(r.last?.changes?.note || '')}</span>${hist ? `<button type="button" class="ir-hist-btn" data-ir-history="${esc(String(r.a.id))}" title="ดูประวัติการบันทึกข้อมูล" aria-label="ดูประวัติการบันทึกข้อมูล ${esc(r.a.asset_code || '')}">${hist}</button>` : ''}</div></td></tr>`).join('') || `<tr><td colspan="10" class="ir-empty">ไม่มีรายการ</td></tr>`}</tbody></table></div>`;
+  return `<div class="ir-table-wrap"><table class="ir-table"><thead><tr><th>ลำดับ</th><th>เลขครุภัณฑ์</th><th>รายการ</th><th>หน่วยงาน</th><th>สถานที่</th><th>ผลการตรวจสอบ</th><th>วันที่ตรวจ</th><th>ผู้ตรวจ</th><th>จำนวนครั้ง</th><th>หมายเหตุ</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="ir-code">${esc(r.a.asset_code || '—')}</td><td>${esc(r.a.name || '—')}</td><td>${esc(r.a.department || '—')}</td><td>${esc(r.a.location || '—')}</td><td>${resultPill(results, esc, r.last?.changes?.result)}</td><td>${r.last ? (compact ? thDate(r.last.changed_at) : thDateTime(r.last.changed_at)) : '—'}</td><td>${esc(r.last?.changed_by_name || '—')}</td><td class="ir-num">${r.list.length}</td><td class="ir-note"><div class="ir-note-cell"><span>${esc(r.last?.changes?.note || '')}</span>${hist ? `<button type="button" class="ir-hist-btn" data-ir-history="${esc(String(r.a.id))}" title="ดูประวัติการบันทึกข้อมูล" aria-label="ดูประวัติการบันทึกข้อมูล ${esc(r.a.asset_code || '')}">${hist}</button>` : ''}</div></td></tr>`).join('') || `<tr><td colspan="10" class="ir-empty">ไม่มีรายการ</td></tr>`}</tbody></table></div>`;
+}
+
+// ความคืบหน้าแต่ละหน่วยงาน เรียงจากที่ตรวจน้อยที่สุด
+function deptProgress(rows, icon, esc) {
+  const map = new Map();
+  rows.forEach(r => { const k = String(r.a.department || '').trim() || 'ไม่ระบุหน่วยงาน'; const d = map.get(k) || { all: 0, done: 0 }; d.all += 1; if (r.last) d.done += 1; map.set(k, d); });
+  const list = [...map].sort(([, x], [, y]) => x.done / x.all - y.done / y.all || y.all - x.all);
+  return list.length ? `<section class="panel ir-box"><h3>${icon('building-2', 16)} ความคืบหน้าแต่ละหน่วยงาน</h3><div class="rp-depts">${list.map(([k, d]) => `<div class="ir-bar"><span>${esc(k)}</span><div><i class="is-ok" style="width:${d.done * 100 / d.all}%"></i></div><b>${d.done} / ${d.all}</b></div>`).join('')}</div></section>` : '';
 }
 
 // ---------- Layout A: dashboard-style report ----------
@@ -102,6 +105,7 @@ function layoutA(rows, s, results, icon, esc, hist) {
   return `<div class="ir-kpis">${card('k-all', 'boxes', 'ครุภัณฑ์ทั้งหมด', s.total, 'รายการ')}${card('k-done', 'clipboard-check', 'ตรวจแล้ว', s.done, `${s.pct}% ของทั้งหมด`)}${card('k-todo', 'clock-alert', 'ยังไม่ได้ตรวจ', s.todo, 'รายการ')}${card('k-bad', 'triangle-alert', 'พบปัญหา', s.problems, 'ชำรุด / ซ่อม / รอจำหน่าย')}</div>
   <div class="ir-grid"><section class="panel ir-box ir-prog-box"><h3>${icon('gauge', 16)} ความคืบหน้าการตรวจ</h3><div class="ir-prog"><div class="ir-ring" style="--p:${s.pct}"><div><b>${s.pct}%</b><small>ตรวจแล้ว</small></div></div><div class="ir-prog-side"><p class="ir-progress-text"><b>${s.done}</b> จาก ${s.total} รายการ</p><div class="ir-stack">${s.list.map(([r, n]) => `<i class="${tone(results, r)}" style="flex:${n}" title="${esc(r)} ${n}"></i>`).join('')}${s.todo ? `<i class="is-none" style="flex:${s.todo}" title="ยังไม่ตรวจ ${s.todo}"></i>` : ''}</div><div class="ir-stack-legend">${s.list.map(([r, n]) => `<span><i class="${tone(results, r)}"></i>${esc(r)} ${n}</span>`).join('')}<span><i class="is-none"></i>ยังไม่ตรวจ ${s.todo}</span></div></div></div></section>
   <section class="panel ir-box"><h3>${icon('chart-bar', 16)} สรุปผลการตรวจสอบ</h3>${s.list.length ? s.list.map(([r, n]) => `<div class="ir-bar"><span><i class="ir-swatch ${tone(results, r)}"></i>${esc(r)}</span><div><i class="${tone(results, r)}" style="width:${n * 100 / max}%"></i></div><b>${n}</b></div>`).join('') : `<div class="ir-empty-state">${icon('clipboard-list', 34)}<b>ยังไม่มีการตรวจในช่วงนี้</b><span>เปิดข้อมูลครุภัณฑ์ แล้วกด "บันทึกการตรวจสอบ" เพื่อเริ่มตรวจ</span></div>`}</section></div>
+  ${deptProgress(rows, icon, esc)}
   <section class="panel ir-box"><div class="ir-tabs">${tabs.map(([k, l, n]) => `<button type="button" data-ir-filter="${k}" class="${state.filter === k ? 'active' : ''}">${l} <small>${n}</small></button>`).join('')}</div>${detailTable(reportSort.rows(reportColumns(), filterRows(rows, results)), results, esc, false, hist)}</section>`;
 }
 
@@ -111,13 +115,11 @@ function toCsv(rows) {
   return '\ufeff' + [head, ...rows.map((r, i) => [i + 1, r.a.asset_code, r.a.name, r.a.department, r.a.location, r.last?.changes?.result || 'ยังไม่ตรวจ', r.last ? thDateTime(r.last.changed_at) : '', r.last?.changed_by_name || '', r.list.length, r.last?.changes?.note || ''])].map(l => l.map(q).join(',')).join('\r\n');
 }
 
-export async function renderInspectionReport({ content, supabase, assets: allAssets, results, icon, renderIcons, escapeHtml: esc, openHistory, mode }) {
+export async function renderInspectionReport({ content, supabase, assets: allAssets, results, icon, renderIcons, escapeHtml: esc, openHistory, canExport, go, topHtml = '', signHtml = '', print }) {
   const now = bkk(new Date());
-  if (!state.month) state.month = [now.y, now.m];
   if (!state.fy) state.fy = fyOf(now);
-  if (mode) state.mode = mode;
   const catKey = v => String(v || '').trim().replace(/^ครุภัณฑ์/, '').replace(/\.+$/, '');
-  const FILTERS = [['year', 'fiscal_year', 'ปีงบประมาณ', 'ทุกปีงบประมาณ'], ['cat', 'category', 'หมวดหมู่', 'ทุกหมวดหมู่'], ['type', 'asset_type', 'ประเภท', 'ทุกประเภท'], ['dept', 'department', 'หน่วยงาน', 'ทุกหน่วยงาน'], ['loc', 'location', 'สถานที่ใช้งาน/จัดเก็บ', 'ทุกสถานที่']];
+  const FILTERS = [['year', 'fiscal_year', 'ปีงบประมาณที่ได้มา', 'ทุกปีงบประมาณ'], ['cat', 'category', 'หมวดหมู่', 'ทุกหมวดหมู่'], ['type', 'asset_type', 'ประเภท', 'ทุกประเภท'], ['dept', 'department', 'หน่วยงาน', 'ทุกหน่วยงาน'], ['loc', 'location', 'สถานที่ใช้งาน/จัดเก็บ', 'ทุกสถานที่']];
   const val = (a, key) => key === 'category' ? catKey(a.category) : String(a[key] || '').trim();
   const matches = (a, skip) => FILTERS.every(([k, key]) => k === skip || !state[k] || val(a, key) === state[k]);
   const sortVals = (k, list) => list.sort((x, y) => k === 'year' ? Number(y) - Number(x) || y.localeCompare(x, 'th') : x.localeCompare(y, 'th'));
@@ -125,13 +127,13 @@ export async function renderInspectionReport({ content, supabase, assets: allAss
   const sel = (k, label, all, list, cur) => `<label class="ir-filter"><span>${label}</span><select id="ir-f-${k}" data-ir-f="${k}" class="ir-select"><option value="">${all}</option>${list.map(v => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(k === 'cat' ? 'ครุภัณฑ์' + v : v)}</option>`).join('')}</select></label>`;
 
   // Shell is drawn once; later changes repaint only the parts that changed.
-  content.innerHTML = `<div class="ir-page"><div class="page-heading ir-heading"><div><h1>รายงานตรวจสอบครุภัณฑ์</h1><p>สรุปผลการตรวจสอบจากที่บันทึกในหน้าข้อมูลครุภัณฑ์</p></div><div class="heading-actions"><button class="button secondary" id="ir-csv">${icon('file-down', 16)} ส่งออก CSV</button><button class="button primary" id="ir-print">${icon('printer', 16)} พิมพ์ / PDF</button></div></div>
-  <div class="ir-bar-top" id="ir-top"></div><div class="ir-filters" id="ir-filters"></div><p class="ir-scope" id="ir-scope"></p><div id="ir-body" class="ir-body ir-layout-a irc-2"><div class="ir-loading">กำลังโหลดข้อมูล…</div></div></div>`;
+  content.innerHTML = `<div class="ir-page">${topHtml}<div class="page-heading ir-heading"><div><h1>รายงานตรวจนับครุภัณฑ์ประจำปี</h1><p>เทียบครุภัณฑ์ทั้งหมดในทะเบียนกับรายการที่บันทึกการตรวจสอบในปีงบประมาณนั้น</p></div><div class="heading-actions">${canExport ? `<button class="button secondary" id="ir-csv">${icon('file-down', 16)} ส่งออก CSV</button>` : ''}<button class="button primary" id="ir-print">${icon('printer', 16)} พิมพ์ / PDF</button></div></div>
+  <div class="ir-bar-top" id="ir-top"></div><div class="ir-filters" id="ir-filters"></div><p class="ir-scope" id="ir-scope"></p><div id="ir-body" class="ir-body ir-layout-a irc-2"><div class="ir-loading">กำลังโหลดข้อมูล…</div></div>${signHtml}</div>`;
   const page = content.querySelector('.ir-page');
   const top = page.querySelector('#ir-top'), filters = page.querySelector('#ir-filters'), scope = page.querySelector('#ir-scope'), body = page.querySelector('#ir-body');
   let rows = [], s = null, token = 0, hasBody = false;
 
-  const paintTop = () => { top.innerHTML = `<div class="ir-mode">${[['month', 'รายเดือน'], ['year', 'ประจำปี']].map(([k, l]) => `<button type="button" data-ir-mode="${k}" class="${state.mode === k ? 'active' : ''}">${l}</button>`).join('')}</div>${periodPicker(esc)}`; };
+  const paintTop = () => { top.innerHTML = `<label class="ir-filter"><span>ตรวจนับประจำปีงบประมาณ</span>${periodPicker(esc)}</label>`; };
   const paintFilters = () => {
     const focused = document.activeElement?.dataset?.irF;
     const anyFilter = FILTERS.some(([k]) => state[k]);
@@ -164,19 +166,20 @@ export async function renderInspectionReport({ content, supabase, assets: allAss
   page.addEventListener('change', e => {
     const k = e.target.dataset?.irF;
     if (k) { state[k] = e.target.value; state.filter = 'all'; refresh(); return; }
-    if (e.target.id === 'ir-period') { if (state.mode === 'month') state.month = e.target.value.split('-').map(Number); else state.fy = Number(e.target.value); refresh(); }
+    if (e.target.id === 'ir-period') { state.fy = Number(e.target.value); refresh(); }
   });
   page.addEventListener('click', e => {
     const t = e.target.closest('button');
     if (!t) return;
     if (t.dataset.irHistory) { const a = allAssets.find(x => String(x.id) === t.dataset.irHistory); if (a) openHistory?.(a); }
     else if (t.id === 'ir-clear') { FILTERS.forEach(([k]) => { state[k] = ''; }); state.filter = 'all'; refresh(); }
-    else if (t.dataset.irMode && t.dataset.irMode !== state.mode) { state.mode = t.dataset.irMode; state.filter = 'all'; paintTop(); refresh(); }
+    else if (t.dataset.reportGo) go(t.dataset.reportGo);
     else if (t.dataset.irFilter) { state.filter = t.dataset.irFilter; paintBody(); renderIcons(); }
-    else if (t.id === 'ir-print') window.print();
-    else if (t.id === 'ir-csv') { const url = URL.createObjectURL(new Blob([toCsv(reportSort.rows(reportColumns(), rows))], { type: 'text/csv;charset=utf-8' })); const link = Object.assign(document.createElement('a'), { href: url, download: `รายงานตรวจสอบครุภัณฑ์-${[periodLabel(), scopeLabel()].filter(Boolean).join('-').replace(/[\s·/]+/g, '-')}.csv` }); link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+    else if (t.id === 'ir-print') print();
+    else if (t.id === 'ir-csv') { const url = URL.createObjectURL(new Blob([toCsv(reportSort.rows(reportColumns(), rows))], { type: 'text/csv;charset=utf-8' })); const link = Object.assign(document.createElement('a'), { href: url, download: `รายงานตรวจนับครุภัณฑ์-${[periodLabel(), scopeLabel()].filter(Boolean).join('-').replace(/[\s·/]+/g, '-')}.csv` }); link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
   });
   paintTop();
+  prettySelects(page);
   renderIcons();
   await refresh();
 }
