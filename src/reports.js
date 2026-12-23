@@ -4,6 +4,7 @@ import { columnSort } from './column-sort.js';
 import { prettySelects } from './pretty-select.js';
 import { db, load as loadBorrow, status as loanStatus, left, itemOf, today, thDate, thStamp, monthName, dueOf } from './borrow-store.js';
 import { dayOf, fyOf, fyStart, fyEnd, LOG_START, DISPOSED, LIFE_YEARS, lifeOf, depreciation, schedule, repairRows, disposalRows, sampleAssets, samples } from './reports-data.js';
+import { guideHtml } from './depreciation-guide.js';
 import './reports.css';
 
 export const REPORTS = [
@@ -58,7 +59,7 @@ const DEFS = {
     tabs: [['all', 'ทั้งหมด', () => true], ['active', 'กำลังคิดค่าเสื่อม', r => r.state === 'active'], ['full', 'คิดครบแล้ว', r => r.state === 'full'], ['small', 'ต่ำกว่าเกณฑ์', r => r.state === 'small'], ['missing', 'ข้อมูลไม่ครบ', r => r.state === 'missing']],
     columns: [...assetCols, { label: 'วันที่ได้รับ', get: r => r.got, text: r => (r.got ? thDate(r.got) : '') }, { label: 'ราคาทุน (บาท)', get: r => r.cost || null, text: r => (r.cost ? baht(r.cost) : ''), cls: 'rp-r' }, { label: 'อายุ (ปี)', get: r => r.life, cls: 'ir-num' }, ...[['ค่าเสื่อมปีนี้', 'year'], ['ค่าเสื่อมสะสม', 'total'], ['มูลค่าสุทธิ', 'net']].map(([label, k]) => ({ label, get: r => (r.until ? r[k] : null), text: r => (r.until ? baht(r[k]) : ''), cls: 'rp-r' })),
       { label: 'สถานะ', get: r => ({ active: 'กำลังคิดค่าเสื่อม', full: 'คิดครบแล้ว', small: 'ต่ำกว่าเกณฑ์', missing: `ยังไม่มี${r.lack}` })[r.state], tone: r => ({ active: 'is-other', full: 'is-ok', small: 'is-none', missing: 'is-warn' })[r.state] }],
-    detail: 'ดูค่าเสื่อมรายปี', hasDetail: r => Boolean(r.until),
+    guide: true, detail: 'ดูค่าเสื่อมรายปี', hasDetail: r => Boolean(r.until),
     note: () => `วิธีเส้นตรง คงมูลค่าไว้ 1 บาท · ได้รับวันที่ 1–15 คิดเต็มเดือนนั้น หลังจากนั้นเริ่มเดือนถัดไป · ปีงบประมาณ 2563 เป็นต้นไป ต่ำกว่า 10,000 บาทไม่คิดค่าเสื่อม · ไม่รวมรายการที่แทงจำหน่ายแล้ว · อายุที่ใช้: ${Object.entries(LIFE_YEARS).map(([c, y]) => `${c} ${y} ปี`).join(', ')}, หมวดอื่น ${lifeOf('')} ปี`,
   },
   'report-inspections': {
@@ -181,7 +182,7 @@ export async function renderReport({ content, view, supabase, assets, categoryOf
     const act = r => (def.hasDetail?.(r) ? `<button type="button" class="ir-hist-btn" data-rp-detail="${shown.indexOf(r)}" title="${def.detail}" aria-label="${def.detail} ${esc(r.a.asset_code || '')}">${icon('chart-column-decreasing', 17)}</button>` : !def.hasDetail && r.a.id && !r.a.sample ? `<button type="button" class="ir-hist-btn" data-rp-history="${esc(r.a.id)}" title="ดูประวัติครุภัณฑ์" aria-label="ดูประวัติครุภัณฑ์ ${esc(r.a.asset_code || '')}">${icon('file-clock', 17)}</button>` : '');
     body.innerHTML = `<div class="ir-kpis">${def.kpis(rows, ctx).map(([cls, ic, label, value, unit]) => `<div class="ir-kpi ${cls}"><i>${icon(ic, 18)}</i><div><span>${label}</span><b>${value}</b><small>${unit}</small></div></div>`).join('')}</div>
       <div class="ir-grid rp-grid">${def.charts(rows, s, h)}</div>
-      <section class="panel ir-box"><div class="ir-tabs">${def.tabs.map(([k, label, test]) => `<button type="button" data-rp-tab="${k}" class="${k === tab[0] ? 'active' : ''}">${label} <small>${num(rows.filter(r => test(r, ctx)).length)}</small></button>`).join('')}</div>
+      <section class="panel ir-box"><div class="ir-tabs">${def.tabs.map(([k, label, test]) => `<button type="button" data-rp-tab="${k}" class="${k === tab[0] ? 'active' : ''}">${label} <small>${num(rows.filter(r => test(r, ctx)).length)}</small></button>`).join('')}${def.guide ? guideButton : ''}</div>
       <div class="ir-table-wrap"><table class="ir-table"><thead><tr><th>ลำดับ</th>${def.columns.map(c => `<th>${c.label}</th>`).join('')}<th class="rp-act"></th></tr></thead><tbody>${list.map((r, i) => `<tr><td class="ir-num">${from + i + 1}</td>${def.columns.map(c => `<td class="${c.cls || ''}">${c.tone ? pill(c.tone(r, ctx), esc(text(c, r))) : esc(text(c, r))}</td>`).join('')}<td class="rp-act">${act(r)}</td></tr>`).join('') || `<tr><td colspan="${def.columns.length + 2}" class="ir-empty">ไม่มีรายการในช่วงที่เลือก</td></tr>`}</tbody></table></div>
       <div class="rp-foot"><span>แสดง ${num(shown.length ? from + 1 : 0)}–${num(from + list.length)} จาก ${num(shown.length)} รายการ</span><div><label>แถวต่อหน้า <select data-rp-f="size">${SIZES.map(n => option(n, n, s.size)).join('')}</select></label><button type="button" data-rp-page="-1" ${s.page <= 1 ? 'disabled' : ''} aria-label="หน้าก่อนหน้า">${icon('chevron-left', 16)}</button><b>${s.page} / ${total}</b><button type="button" data-rp-page="1" ${s.page >= total ? 'disabled' : ''} aria-label="หน้าถัดไป">${icon('chevron-right', 16)}</button></div></div>
       ${def.note ? `<p class="rp-note">${esc(def.note())}</p>` : ''}</section>`;
@@ -189,13 +190,19 @@ export async function renderReport({ content, view, supabase, assets, categoryOf
     renderIcons();
   };
   const paint = () => { paintFilters(); paintBanner(); paintBody(); };
-  const openSchedule = r => {
-    const pop = document.createElement('div'); pop.className = 'modal-backdrop axh-backdrop';
-    pop.innerHTML = `<section class="asset-modal af axh-pop" role="dialog" aria-modal="true" aria-label="ค่าเสื่อมรายปี"><header class="af-head axd-head"><div class="af-head-icon">${icon('trending-down', 22)}</div><div class="axd-head-text"><h2>ค่าเสื่อมรายปี</h2><p>${esc(r.a.name || '—')} · ${esc(r.a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body irc-2"><dl class="rp-facts"><div><dt>ราคาทุน</dt><dd>${baht(r.cost)} บาท</dd></div><div><dt>วันที่ได้รับ</dt><dd>${thDate(r.got)}</dd></div><div><dt>อายุการใช้งาน</dt><dd>${r.life} ปี</dd></div><div><dt>ค่าเสื่อมต่อเดือน</dt><dd>${baht((r.cost - 1) / r.months)} บาท</dd></div></dl><div class="ir-table-wrap"><table class="ir-table"><thead><tr><th>ปีงบประมาณ</th><th>ค่าเสื่อมประจำปี</th><th>ค่าเสื่อมสะสม</th><th>มูลค่าสุทธิ</th></tr></thead><tbody>${schedule(r).map(y => `<tr class="${y.fy === s.fy ? 'rp-now' : ''}"><td class="ir-num">${y.fy}</td><td class="rp-r">${baht(y.year)}</td><td class="rp-r">${baht(y.total)}</td><td class="rp-r">${baht(y.net)}</td></tr>`).join('')}</tbody></table></div></div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ปิด</button></div></section>`;
-    const onKey = e => { if (e.key === 'Escape') close(); }; const close = () => { pop.remove(); document.removeEventListener('keydown', onKey); };
-    pop.addEventListener('click', e => { if (e.target === pop || e.target.closest('[data-close]')) close(); }); document.addEventListener('keydown', onKey);
+  // Pop-up แบบเดียวกันทั้งหน้า ปิดด้วยปุ่ม คลิกพื้นหลัง หรือ Esc (ปิดทีละชั้น)
+  const popup = ({ ic, title, sub, html, foot = '' }) => {
+    const back = document.activeElement; const pop = document.createElement('div'); pop.className = 'modal-backdrop axh-backdrop';
+    pop.innerHTML = `<section class="asset-modal af axh-pop" role="dialog" aria-modal="true" aria-label="${title}"><header class="af-head axd-head"><div class="af-head-icon">${icon(ic, 22)}</div><div class="axd-head-text"><h2>${title}</h2><p>${sub}</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body irc-2">${html}</div><div class="modal-actions af-foot">${foot}<button type="button" class="button secondary" data-close>ปิด</button></div></section>`;
+    const close = () => { pop.remove(); document.removeEventListener('keydown', onKey, true); back?.focus?.({ preventScroll: true }); };
+    const onKey = e => { if (e.key === 'Escape' && pop === [...document.querySelectorAll('.axh-backdrop')].at(-1)) { e.stopImmediatePropagation(); close(); } };
+    pop.addEventListener('click', e => { if (e.target === pop || e.target.closest('[data-close]')) close(); else if (e.target.closest('[data-rp="guide"]')) openGuide(); }); document.addEventListener('keydown', onKey, true);
     document.body.append(pop); renderIcons(); pop.querySelector('.af-close').focus();
   };
+  const openGuide = () => popup({ ic: 'book-open', title: 'คู่มือค่าเสื่อมราคา', sub: 'หลักเกณฑ์ที่ระบบใช้คำนวณ และเอกสารอ้างอิง', html: guideHtml(icon) });
+  const guideButton = `<button type="button" class="button secondary rp-guide-btn" data-rp="guide">${icon('book-open', 16)} คู่มือค่าเสื่อมราคา</button>`;
+  const openSchedule = r => popup({ ic: 'trending-down', title: 'ค่าเสื่อมรายปี', sub: `${esc(r.a.name || '—')} · ${esc(r.a.asset_code || '—')}`, foot: guideButton,
+    html: `<dl class="rp-facts"><div><dt>ราคาทุน</dt><dd>${baht(r.cost)} บาท</dd></div><div><dt>วันที่ได้รับ</dt><dd>${thDate(r.got)}</dd></div><div><dt>อายุการใช้งาน</dt><dd>${r.life} ปี</dd></div><div><dt>ค่าเสื่อมต่อเดือน</dt><dd>${baht((r.cost - 1) / r.months)} บาท</dd></div></dl><div class="ir-table-wrap"><table class="ir-table"><thead><tr><th>ปีงบประมาณ</th><th>ค่าเสื่อมประจำปี</th><th>ค่าเสื่อมสะสม</th><th>มูลค่าสุทธิ</th></tr></thead><tbody>${schedule(r).map(y => `<tr class="${y.fy === s.fy ? 'rp-now' : ''}"><td class="ir-num">${y.fy}</td><td class="rp-r">${baht(y.year)}</td><td class="rp-r">${baht(y.total)}</td><td class="rp-r">${baht(y.net)}</td></tr>`).join('')}</tbody></table></div>` });
   const csv = () => {
     const safe = v => `"${String(v).replace(/^([=+@]|-(?!$))/, "'$1").replace(/"/g, '""')}"`;
     const lines = [['ลำดับ', ...def.columns.map(c => c.label)], ...shown.map((r, i) => [i + 1, ...def.columns.map(c => { const v = text(c, r); return v === '—' ? '' : v; })])];
@@ -219,6 +226,7 @@ export async function renderReport({ content, view, supabase, assets, categoryOf
     else if (d.rpDetail) openSchedule(shown[d.rpDetail]);
     else if (d.rpHistory) openHistory(assets.find(a => String(a.id) === d.rpHistory));
     else if (d.rp === 'sample') { s.sample = !s.sample; s.page = 1; paint(); }
+    else if (d.rp === 'guide') openGuide();
     else if (d.rp === 'csv') csv();
     else if (d.rp === 'print') { printing = true; paintBody(); window.addEventListener('afterprint', () => { printing = false; if (page.isConnected) paintBody(); }, { once: true }); printLandscape(); }
   });

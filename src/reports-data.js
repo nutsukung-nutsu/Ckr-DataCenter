@@ -14,8 +14,8 @@ export const LIFE_YEARS = { 'สำนักงาน': 3, 'คอมพิว�
 export const lifeOf = category => LIFE_YEARS[category] || 2;
 const monthIndex = day => { const [y, m] = day.split('-').map(Number); return y * 12 + m - 1; };
 const money = n => Math.round(n * 100) / 100;
-// เกณฑ์ขั้นต่ำต่อหน่วยตามปีงบประมาณที่ได้มา (ว 43 ลงวันที่ 29 ม.ค. 2562)
-export const minCost = fy => (fy >= 2563 ? 10000 : fy >= 2546 ? 5000 : 30000);
+// เกณฑ์ขั้นต่ำต่อหน่วยตามปีงบประมาณที่ได้มา (ว 43 ลงวันที่ 29 ม.ค. 2562) ก่อนปี 2540 ไม่คิดค่าเสื่อม
+export const minCost = fy => (fy >= 2563 ? 10000 : fy >= 2546 ? 5000 : fy >= 2540 ? 30000 : Infinity);
 
 export function depreciation(asset, category, asOf) {
   const cost = Number(asset.price) || 0; const got = String(asset.received_date || asset.purchase_date || '').slice(0, 10);
