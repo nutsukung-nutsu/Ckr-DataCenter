@@ -3,7 +3,7 @@ import { prettySelects } from './pretty-select.js';
 import './allocation.css';
 import * as S from './allocation-store.js';
 
-const state = { tab: 'requests', show: 'open', q: '', dept: '', role: 'staff', as: '', owner: '', poolQ: '', logQ: '', logDept: '', logYear: '', logState: '', logMore: 50 };
+const state = { tab: 'pool', show: 'open', q: '', dept: '', role: 'staff', as: '', owner: '', poolQ: '', logQ: '', logDept: '', logYear: '', logState: '', logMore: 50 };
 const STEPS = ['ส่งคำขอ', 'พิจารณา', 'จัดสรร'];
 const LEDGER = { grant: ['จัดสรร', 'arrow-right-left'], return: ['รับคืน', 'package-check'], offer: ['กำหนดให้จัดสรรได้', 'list-checks'], withdraw: ['ถอนออกจากรายการจัดสรร', 'undo-2'] };
 const EVENT_ICONS = { request: 'send', approve: 'circle-check', reject: 'x', hand: 'handshake', cancel: 'x' };
@@ -19,8 +19,8 @@ export function renderAllocation(ctx) {
   const canGrant = staff; // จัดสรรได้เฉพาะงานไอที งานพัสดุ และผู้ดูแลระบบ หน่วยงานอื่นกำหนดครุภัณฑ์และส่งคำขอได้
   const visible = () => S.requests.filter(r => staff || own.includes(r.dept));
   const again = () => renderAllocation(ctx);
-  const tabs = [['requests', 'คำขอจัดสรร', 'clipboard-list'], ['pool', 'ครุภัณฑ์สำหรับจัดสรร', 'package-check'], ['log', 'ประวัติการจัดสรร', 'history'], ...(staff ? [['stock', 'เทียบกับคำขอ', 'scale'], ['depts', 'แยกตามหน่วยงาน', 'building-2']] : [])];
-  if (!tabs.some(([key]) => key === state.tab)) state.tab = 'requests';
+  const tabs = [['pool', 'ครุภัณฑ์สำหรับจัดสรร', 'package-check'], ['requests', 'คำขอจัดสรร', 'clipboard-list'], ['log', 'ประวัติการจัดสรร', 'history'], ...(staff ? [['stock', 'เทียบกับคำขอ', 'scale'], ['depts', 'แยกตามหน่วยงาน', 'building-2']] : [])];
+  if (!tabs.some(([key]) => key === state.tab)) state.tab = 'pool';
   const pill = r => { const s = S.status(r); return `<span class="al-pill s-${s.key}">${s.label}</span>`; };
   const urgent = r => (r.urgent ? `<span class="al-urgent">${icon('zap', 13)} ด่วน</span>` : '');
   const options = (list, value) => list.map(o => `<option ${o === value ? 'selected' : ''}>${h(o)}</option>`).join('');
