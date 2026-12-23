@@ -195,14 +195,23 @@ function accountDepartments() {
   if (!supabase) { const sample = dashboardDepts().find(d => d !== 'ไม่ระบุหน่วยงาน'); return sample ? [sample] : []; }
   return systemOptions.filter(o => o.option_type === 'departments' && userDepartmentIds.includes(String(o.id))).map(o => o.value);
 }
-// People a top administrator can record a loan for, with their departments.
+// Borrowers a top administrator can pick: the names under ตั้งค่าระบบ › หน่วยงานและผู้รับผิดชอบ.
+// A name that matches an account's full name keeps that account's id, so the loan shows up as theirs.
 async function listPeople() {
-  if (!supabase) return ['นางสาวสมหญิง ใจดี', 'นายสมชาย รักเรียน'].map((name, i) => ({ id: `demo-${i}`, name, depts: dashboardDepts().filter(d => d !== 'ไม่ระบุหน่วยงาน').slice(i + 1, i + 2) }));
-  const [users, depts] = await Promise.all([supabase.rpc('list_app_users'), supabase.from('user_roles').select('user_id,department_ids')]);
-  if (users.error) throw users.error;
-  const ids = new Map((depts.data || []).map(row => [row.user_id, (row.department_ids || []).map(String)]));
-  const names = new Map(systemOptions.filter(o => o.option_type === 'departments').map(o => [String(o.id), o.value]));
-  return users.data.filter(u => u.user_id).map(u => ({ id: u.user_id, name: u.full_name || u.email, depts: (ids.get(u.user_id) || []).map(id => names.get(id)).filter(Boolean) }));
+  const departments = new Map(systemOptions.filter(o => o.option_type === 'departments' && o.is_active !== false).map(o => [String(o.id), o.value]));
+  const tidy = name => String(name || '').trim().replace(/\s+/g, ' ');
+  const people = new Map();
+  for (const option of systemOptions.filter(o => o.option_type === 'assignees' && o.is_active !== false).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))) {
+    const name = tidy(option.value); if (!name) continue;
+    const person = people.get(name) || people.set(name, { id: '', name, depts: [] }).get(name);
+    const dept = departments.get(String(option.department_id || ''));
+    if (dept && !person.depts.includes(dept)) person.depts.push(dept);
+  }
+  if (supabase) {
+    const { data } = await supabase.rpc('list_app_users');
+    for (const user of data || []) { const person = people.get(tidy(user.full_name)); if (person && user.user_id) person.id = user.user_id; }
+  }
+  return [...people.values()];
 }
 function canEditAsset(asset) { return canManageAssets() && canEditDepartment(asset?.department); }
 const DEPARTMENT_DENIED = 'เลือกได้เฉพาะหน่วยงานที่บัญชีนี้รับผิดชอบ';

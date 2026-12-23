@@ -314,3 +314,5 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-back-bar{padding-left:0;padding-right:0}
 /* บันทึกย้อนหลัง */
 .bw-record{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;margin:10px 0;padding:12px 14px;border:1px solid #f0d9a8;border-radius:11px;background:#fff9ec}.bw-record[hidden]{display:none}
+/* ให้ช่องเลือกที่ซ่อนไว้เลื่อนไปกับเนื้อหา ไม่ดันกรอบหน้าต่างจนหัวหายตอนเลือก */
+.bw-dialog .af-body{position:relative}
