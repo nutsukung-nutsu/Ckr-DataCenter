@@ -1,3 +1,4 @@
+import { columnSort } from './column-sort.js';
 import { can } from './roles.js';
 import { csvPreview } from './csv-preview.js';
 const DEMO_KEY = 'bcn-ckr-demo-materials';
@@ -62,6 +63,8 @@ async function fetchMaterials(context) {
   return movementResult.error;
 }
 
+const materialSort = columnSort(); // เรียงลำดับที่หัวคอลัมน์
+
 export async function renderMaterialsPage(context) {
   activeContext = context;
   const { content, icon, renderIcons, toast } = context;
@@ -75,10 +78,11 @@ export async function renderMaterialsPage(context) {
     if (!content.isConnected) return;
     const visible = materials.filter(item => (category === 'ทั้งหมด' || item.category === category)
       && (!query || `${item.sku} ${item.name} ${item.category} ${item.ink_type || ''} ${item.location || ''}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())));
+    const sorted = materialSort.rows([{ label: 'วัสดุ / รหัส', get: item => item.name }, { label: 'หมวดหมู่', get: item => item.category }, { label: 'คงเหลือ / ขั้นต่ำ', get: item => Number(item.quantity) }, { label: 'สถานที่จัดเก็บ', get: item => item.location }, { label: 'สถานะ', get: item => (Number(item.quantity) === 0 ? 'หมด' : lowStock(item) ? 'ใกล้หมด' : 'ปกติ') }, { label: 'ปรับปรุงล่าสุด', get: item => item.updated_at || item.created_at }, null], visible);
     const alerts = materials.filter(lowStock).sort((a, b) => Number(a.quantity) - Number(b.quantity));
     const units = materials.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
     const emptyRow = '<tr><td colspan="7"><div class="table-empty">ยังไม่มีรายการวัสดุที่ตรงกับเงื่อนไข</div></td></tr>';
-    const rows = visible.map(item => {
+    const rows = sorted.map(item => {
       const isLow = lowStock(item);
       const stockClass = Number(item.quantity) === 0 ? 'out' : isLow ? 'low' : 'good';
       const thumbnail = item.image_data
@@ -100,6 +104,7 @@ export async function renderMaterialsPage(context) {
       <section class="panel materials-table-panel"><div class="asset-panel-head"><div><h3>รายการวัสดุ</h3><p>ค้นหาและจัดการจำนวนคงเหลือในคลัง</p></div><div class="materials-tools"><button id="download-template" class="button secondary">${icon('download', 15)} แบบฟอร์ม CSV</button><button id="export-materials" class="button secondary">${icon('file-down', 15)} ส่งออก</button></div></div><div class="table-toolbar"><label class="search-box">${icon('search', 16)}<input id="material-search" placeholder="ค้นหารหัส ชื่อ หรือหมวดหมู่…" value="${context.escapeHtml(query)}" /></label><div class="filters"><select id="material-category"><option value="ทั้งหมด">ทุกหมวดหมู่</option>${categoryNames().map(name => `<option ${category === name ? 'selected' : ''}>${context.escapeHtml(name)}</option>`).join('')}</select><button class="filter-button" id="refresh-materials">${icon('rotate-cw', 15)} รีเฟรช</button></div></div><div class="table-scroll"><table class="materials-table"><thead><tr><th>วัสดุ / รหัส</th><th>หมวดหมู่</th><th>คงเหลือ / ขั้นต่ำ</th><th>สถานที่จัดเก็บ</th><th>สถานะ</th><th>ปรับปรุงล่าสุด</th><th>จัดการ</th></tr></thead><tbody>${rows || emptyRow}</tbody></table></div><div class="table-bottom"><span>แสดง <strong>${visible.length}</strong> จาก ${materials.length} รายการ</span><span class="materials-permission">${canManage(context) ? 'สิทธิ์จัดการคลังวัสดุ' : 'สิทธิ์ดูข้อมูล'}</span></div></section>
       <section class="panel movement-panel"><div class="panel-heading"><div><h3>ประวัติรับเข้าและเบิกจ่าย</h3><p>รายการเคลื่อนไหวล่าสุด</p></div><span class="chart-kicker">MOVEMENTS</span></div><div class="movement-list">${movementRows || '<div class="chart-empty">ยังไม่มีประวัติรับเข้า–เบิกจ่าย</div>'}</div></section>
       <footer class="app-footer"><span class="app-legal">© 2026 วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช · คณะพยาบาลศาสตร์ สถาบันพระบรมราชชนก</span><span>BCN Chakriraj Data Repository (CKR DATA CENTER)</span></footer>`;
+    materialSort.mount({ table: content.querySelector('.materials-table'), onChange: renderPage });
     renderIcons();
     bindPageEvents();
     loadMaterialImages(context);

@@ -24,6 +24,7 @@ import { bulkEdit } from './bulk-edit.js';
 import './bulk-move.css';
 import { pageSlice, mountFooter } from './table-pager.js';
 import './table-pager.css';
+import { columnSort } from './column-sort.js';
 import './nav-dropdown.css';
 import { renderQrLabels, renderScanPage, scanTargetId, clearScanTarget } from './qr-labels.js';
 
@@ -997,7 +998,14 @@ async function saveBulkPatches(patches, photos = new Map()) {
 }
 
 function categorySummary() { return assetCategories.map(name => ({ name, count: categoryCount(name) })); }
-function filteredAssets() { return assets.filter(a => (!searchTerm || `${a.asset_code} ${a.name} ${a.brand} ${a.serial_number} ${a.gfmis_code || ''}`.toLowerCase().includes(searchTerm.toLowerCase())) && (categoryFilter === 'ทั้งหมด' || catKey(a.category) === catKey(categoryFilter)) && (statusFilter === 'ทั้งหมด' || a.status === statusFilter) && (view !== 'dashboard' || (inDashboardYear(a) && inDashboardPick(a)))); }
+// เรียงลำดับที่หัวคอลัมน์ แยกกันระหว่างแดชบอร์ดกับทะเบียน
+const assetSorts = { dashboard: columnSort(), assets: columnSort() };
+const assetSort = () => assetSorts[view === 'dashboard' ? 'dashboard' : 'assets'];
+function assetColumns() {
+  const lent = lentAssets();
+  return [...(canBulkSelect() ? [null] : []), null, { label: 'เลขครุภัณฑ์', get: a => a.asset_code }, { label: 'ชื่อผลิตภัณฑ์', get: a => a.name }, { label: 'หมวดหมู่ครุภัณฑ์', get: a => `ครุภัณฑ์${normalizeAssetCategory(a.category)}` }, { label: 'สถานที่จัดเก็บ', get: a => [a.building, a.floor, a.location].filter(Boolean).join(' · ') }, { label: 'ผู้รับผิดชอบ', get: a => a.assignee || a.department || 'งาน IT' }, { label: 'สถานะ', get: a => shownStatus(a, lent) }, null];
+}
+function filteredAssets() { return assetSort().rows(assetColumns(), assets.filter(a => (!searchTerm || `${a.asset_code} ${a.name} ${a.brand} ${a.serial_number} ${a.gfmis_code || ''}`.toLowerCase().includes(searchTerm.toLowerCase())) && (categoryFilter === 'ทั้งหมด' || catKey(a.category) === catKey(categoryFilter)) && (statusFilter === 'ทั้งหมด' || a.status === statusFilter) && (view !== 'dashboard' || (inDashboardYear(a) && inDashboardPick(a))))); }
 
 // Signed URL of an asset's main photo, cached like the table thumbnails.
 async function assetThumbUrl(asset) {
@@ -1022,8 +1030,8 @@ async function loadAssetThumbnails() {
 function primaryAssetImage(asset) { return Array.isArray(asset.image_paths) && asset.image_paths.length ? asset.image_paths[0] : asset.image_path; }
 function tableRows() {
   const all = filteredAssets();
-  const rows = pageSlice(all, [view, searchTerm, categoryFilter, statusFilter, dashboardYear, dashboardDept, JSON.stringify(dashPick)].join('|'));
-  queueMicrotask(() => { mountFooter(all.length, icon, updateRows); renderIcons(); });
+  const rows = pageSlice(all, [view, searchTerm, categoryFilter, statusFilter, dashboardYear, dashboardDept, JSON.stringify(dashPick), assetSort().signature].join('|'));
+  queueMicrotask(() => { const table = document.querySelector('.asset-table'); if (table) assetSort().mount({ table, onChange: updateRows }); mountFooter(all.length, icon, updateRows); renderIcons(); });
   if (!rows.length) return `<tr><td colspan="${canBulkSelect() ? 9 : 8}"><div class="table-empty">${icon('search-x', 21)}<span>ไม่พบรายการที่ตรงกับการค้นหา</span></div></td></tr>`;
   return rows.map(a => {
     const imagePath = primaryAssetImage(a);
@@ -1598,15 +1606,18 @@ function historyFilterHtml(rows, f) {
   const opt = (v, l, cur) => `<option value="${escapeHtml(v)}" ${v === cur ? 'selected' : ''}>${escapeHtml(l)}</option>`;
   return `<div class="axh-filters"><label class="axh-f"><span>ปีงบประมาณ</span><select data-axh-f="fy">${opt('', 'ทั้งหมด', f.fy)}${fys.map(y => opt(y, y, f.fy)).join('')}</select></label><label class="axh-f"><span>เดือน</span><select data-axh-f="month">${opt('', 'ทั้งหมด', f.month)}${months.map(([v, l]) => opt(v, l, f.month)).join('')}</select></label>${f.fy || f.month ? `<button type="button" class="axh-f-clear" data-axh-clear>${icon('x', 14)} ล้างตัวกรอง</button>` : ''}</div>`;
 }
+const HISTORY_COLUMNS = [{ label: 'วันที่ · เวลา', get: h => h.changed_at }, { label: 'ผู้บันทึก', get: h => h.changed_by_name || 'ไม่ทราบชื่อ' }, { label: 'การดำเนินการ', get: h => (HISTORY_ACTIONS[h.action] || HISTORY_ACTIONS.update)[0] }, { label: 'รายละเอียด', get: h => historyChanges(h).map(c => c.label || c.text).join(' ') }, null];
 function openAssetHistoryPopup(a, rows) {
   const pop = document.createElement('div'); pop.className = 'modal-backdrop axh-backdrop';
   const f = { fy: '', month: '', all: false };
   const filtered = () => rows.filter(h => { if (!f.fy && !f.month) return true; if (!h.changed_at) return false; const p = historyPeriod(h.changed_at); return (!f.fy || p.fy === f.fy) && (!f.month || p.month === f.month); });
-  const bodyHtml = () => historyFilterHtml(rows, f) + assetHistoryHtml(filtered(), Boolean(f.fy || f.month), f.all);
+  const sorter = columnSort(); // เรียงลำดับที่หัวคอลัมน์
+  const bodyHtml = () => { const list = sorter.rows(HISTORY_COLUMNS, filtered()); return historyFilterHtml(rows, f) + assetHistoryHtml(list, Boolean(f.fy || f.month), f.all); };
+  const mountSort = () => sorter.mount({ table: pop.querySelector('.axh-table'), onChange: () => repaint() });
   pop.innerHTML = `<section class="asset-modal af axh-pop" role="dialog" aria-modal="true" aria-labelledby="axh-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('history', 22)}</div><div class="axd-head-text"><h2 id="axh-title">ประวัติการบันทึกข้อมูล</h2><p>${escapeHtml(a.name || '—')} · ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body">${bodyHtml()}</div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ปิด</button></div></section>`;
-  document.body.appendChild(pop); renderIcons();
+  document.body.appendChild(pop); mountSort(); renderIcons();
   const body = pop.querySelector('.af-body');
-  const repaint = focusKey => { body.innerHTML = bodyHtml(); renderIcons(); if (focusKey) body.querySelector(`[data-axh-f="${focusKey}"]`)?.focus(); };
+  const repaint = focusKey => { body.innerHTML = bodyHtml(); mountSort(); renderIcons(); if (focusKey) body.querySelector(`[data-axh-f="${focusKey}"]`)?.focus(); };
   body.addEventListener('change', e => { const k = e.target.dataset?.axhF; if (!k) return; f[k] = e.target.value; if (k === 'fy' && f.fy && f.month) { const [y, m] = f.month.split('-').map(Number); if (String(m >= 10 ? y + 1 : y) !== f.fy) f.month = ''; } repaint(k); });
   body.addEventListener('click', e => {
     if (e.target.closest('[data-axh-clear]')) { f.fy = ''; f.month = ''; repaint(); return; }
@@ -1617,7 +1628,7 @@ function openAssetHistoryPopup(a, rows) {
   body.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.axh-card[data-axh-row]')) { e.preventDefault(); e.target.click(); } });
   const close = () => pop.remove();
   pop.addEventListener('click', e => { if (e.target === pop || e.target.closest('[data-close]')) close(); });
-  const onKey = e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); document.removeEventListener('keydown', onKey, true); } };
+  const onKey = e => { if (e.key === 'Escape' && !document.querySelector('.ps-pop')) { e.stopImmediatePropagation(); close(); document.removeEventListener('keydown', onKey, true); } };
   document.addEventListener('keydown', onKey, true);
 }
 async function fetchAssetHistory(a) {
@@ -1819,10 +1830,13 @@ function openBulkMove(ids) {
   };
   const patchFor = a => { const { next } = planFor(a); return Object.fromEntries(FIELDS.filter(([k]) => next[k] !== (a[k] || '')).map(([k]) => [k, next[k] || null])); };
   const moving = () => rows.filter(a => Object.keys(patchFor(a)).length);
+  // เรียงลำดับที่หัวคอลัมน์จากค่าเดิม แถวจึงไม่ย้ายที่ระหว่างแก้
+  const sorter = columnSort();
+  const columns = [null, { label: 'เลขครุภัณฑ์', get: a => a.asset_code }, ...FIELDS.map(([k, label]) => ({ label, get: a => a[k] })), null];
   const refresh = () => {
     FIELDS.forEach(([k]) => pop.querySelector(`.mv-field[data-k="${k}"]`).classList.toggle('changed', Boolean(val(k))));
     pop.querySelector('#bm-count').textContent = `เลือกไว้ ${rows.length} รายการ`;
-    pop.querySelector('.bm-table tbody').innerHTML = rows.map((a, i) => {
+    pop.querySelector('.bm-table tbody').innerHTML = sorter.rows(columns, rows).map((a, i) => {
       const { next } = planFor(a), id = String(a.id), own = edits.get(id);
       const cells = FIELDS.map(([k, l]) => {
         const changed = next[k] !== (a[k] || '');
@@ -1831,6 +1845,7 @@ function openBulkMove(ids) {
       }).join('');
       return `<tr><td class="bm-no">${i + 1}</td><td class="bm-asset"><b>${escapeHtml(a.asset_code || '—')}</b><small>${escapeHtml(a.name || '')}</small></td>${cells}<td class="bm-act"><button type="button" class="bm-remove" data-bm-remove="${escapeHtml(a.id)}" title="ไม่ย้ายรายการนี้" aria-label="ไม่ย้าย ${escapeHtml(a.asset_code || a.name || '')}" ${rows.length < 2 ? 'disabled' : ''}>${icon('x', 14)}</button></td></tr>`;
     }).join('');
+    sorter.mount({ table: pop.querySelector('.bm-table'), onChange: refresh });
     const jobs = moving(), n = jobs.length, same = rows.length - n, noPlace = jobs.filter(a => !planFor(a).next.location).length, ready = n > 0 && !noPlace;
     const touched = FIELDS.some(([k]) => val(k)) || [...edits.values()].some(own => Object.keys(own).length);
     const cleared = jobs.filter(a => planFor(a).dropped).length;

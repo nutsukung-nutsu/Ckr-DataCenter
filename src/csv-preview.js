@@ -1,6 +1,7 @@
 // Preview dialog shown before every CSV import. Resolves true when the user confirms.
 // rows: [{ cells: string[], status: 'new' | 'update' | 'skip', reason?: string, note?: string }]
 import { createIcons, icons } from 'lucide';
+import { columnSort } from './column-sort.js';
 import './csv-preview.css';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
@@ -16,10 +17,12 @@ export function csvPreview({ title, fileName = '', headers = [], rows = [], used
   rows.forEach(row => { counts[row.status] += 1; });
   const importable = counts.new + counts.update;
   let filter = 'all';
+  const sorter = columnSort(); // เรียงลำดับที่หัวคอลัมน์
+  const columns = [null, { id: 'status', label: 'ผลตรวจ', get: ({ row }) => STATUS[row.status].label }, ...head.map((label, index) => ({ id: index, label, get: ({ row }) => row.cells[index] }))];
 
   const statusBadge = row => `<span class="cp-badge cp-${row.status}">${ic(STATUS[row.status].icon, 13)}${STATUS[row.status].label}</span>`;
   const rowMessage = row => row.status === 'skip' ? `<small class="cp-why">${esc(row.reason || 'ข้อมูลไม่ครบ')}</small>` : row.note ? `<small class="cp-note">${esc(row.note)}</small>` : '';
-  const visibleRows = () => rows.map((row, index) => ({ row, index })).filter(({ row }) => (filter === 'all' || row.status === filter));
+  const visibleRows = () => sorter.rows(columns, rows.map((row, index) => ({ row, index })).filter(({ row }) => (filter === 'all' || row.status === filter)));
   const headCells = () => head.map((label, index) => `<th class="${used(index) ? '' : 'cp-unused'}" title="${used(index) ? '' : 'ระบบไม่ใช้คอลัมน์นี้'}">${esc(label)}${used(index) ? '' : '<em>ไม่ใช้</em>'}</th>`).join('');
   const bodyCells = row => head.map((_, index) => `<td class="${used(index) ? '' : 'cp-unused'}">${esc(row.cells[index] ?? '') || '<span class="cp-empty">—</span>'}</td>`).join('');
 
@@ -46,6 +49,7 @@ export function csvPreview({ title, fileName = '', headers = [], rows = [], used
     modal.className = 'modal-backdrop cp-backdrop';
     const render = () => {
       modal.innerHTML = `<section class="cp-dialog" role="dialog" aria-modal="true" aria-labelledby="cp-title"><header class="cp-head"><div class="cp-head-icon">${ic('table-properties', 22)}</div><div class="cp-head-text"><span class="cp-kicker">ตรวจข้อมูลก่อนนำเข้า</span><h2 id="cp-title">${esc(title)}</h2></div><button type="button" class="cp-close" data-cp-cancel aria-label="ปิด">${ic('x', 18)}</button></header><div class="cp-body">${bodyHtml()}</div>${foot}</section>`;
+      sorter.mount({ table: modal.querySelector('.cp-table'), onChange: render });
       createIcons({ icons });
     };
     const close = value => { document.removeEventListener('keydown', onKey); modal.remove(); resolve(value); };
