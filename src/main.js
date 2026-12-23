@@ -5,7 +5,6 @@ import { renderMaterialsPage } from './materials.js';
 import { renderUserAccess } from './users.js';
 import { renderProfile } from './profile.js';
 import { can, roleInfo, roleLabel } from './roles.js';
-import { setDxVariant } from './dashboard-mix.js';
 import { renderDashboard, yearPicker, bindYearPicker, categoryCards, CATEGORY_CARDS } from './dashboard.js';
 import './dashboard-fx.css';
 import './style.css';
@@ -1084,7 +1083,6 @@ function bindDashboardFx() {
   if (!dv) return;
   dv.classList.toggle('fx-clickable', fxStyle === 'c');
   markPick(dv);
-  bindDonutTip(dv);
   dv.addEventListener('click', event => {
     const rdYear = event.target.closest('[data-rd-year]');
     if (rdYear) {
@@ -1093,10 +1091,6 @@ function bindDashboardFx() {
       if (!sel.length) return;
       localStorage.setItem('bcn-ckr-rd-years', JSON.stringify(sel)); refreshDashboard(); return;
     }
-    const more = event.target.closest('[data-tip-more]');
-    if (more) { dashPick = { type: 'cat', key: more.dataset.tipMore, label: `ครุภัณฑ์${more.dataset.tipMore}` }; hideDonutTip(); refreshDashboard(); document.querySelector('#content .asset-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-    const dx = event.target.closest('[data-dx]');
-    if (dx) { setDxVariant(dx.dataset.dx); dv.querySelectorAll('[data-dx]').forEach(b => b.setAttribute('aria-pressed', String(b === dx))); refreshDashboard(); return; }
     if (fxStyle !== 'c') return;
     const go = event.target.closest('.dx [data-go]');
     if (go) { openAllocationRequests(go.dataset.go); view = 'allocation'; activeNav = 'การจัดสรรครุภัณฑ์'; renderApp(); return; }
@@ -1107,39 +1101,6 @@ function bindDashboardFx() {
     const label = type === 'cat' ? (key === 'อื่น ๆ' || key === 'ไม่ระบุหมวด' ? `หมวด${key}` : `ครุภัณฑ์${key}`) : type === 'status' ? `สถานะ: ${key}` : type === 'atype' ? `ประเภท: ${key}` : key;
     dashPick = type === 'all' || same ? null : { type, key, label };
     refreshDashboard();
-  });
-}
-
-let donutTipTimer = 0;
-function hideDonutTip() { document.querySelector('#content .dn-tip.show')?.classList.remove('show'); }
-addEventListener('scroll', hideDonutTip, { passive: true });
-function bindDonutTip(dv) {
-  dv.addEventListener('mouseover', event => {
-    const tipHost = event.target.closest('.dn-tip');
-    if (tipHost) { clearTimeout(donutTipTimer); return; }
-    const src = event.target.closest('.dn [data-slice]');
-    if (!src) return;
-    const dn = src.closest('.dn'); const tip = dn.querySelector(`.dn-tip[data-slice="${src.dataset.slice}"]`);
-    clearTimeout(donutTipTimer);
-    dn.querySelectorAll('.dn-tip.show').forEach(t => t !== tip && t.classList.remove('show'));
-    dn.querySelectorAll('.dn-hot').forEach(el => el.classList.remove('dn-hot'));
-    dn.querySelectorAll(`[data-slice="${src.dataset.slice}"]:not(.dn-tip)`).forEach(el => el.classList.add('dn-hot'));
-    if (!tip) return;
-    if (tip.classList.contains('show')) return;
-    tip.classList.add('show');
-    // Fixed position near the pointer, so the panel's overflow never clips it.
-    // On desktop the root has CSS zoom (wide-layout.css): pointer coords are screen px, style px get multiplied by the zoom.
-    const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
-    const w = tip.offsetWidth * z, h = tip.offsetHeight * z;
-    const x = Math.min(event.clientX + 16, innerWidth - w - 10);
-    const y = event.clientY + 16 + h > innerHeight - 10 ? event.clientY - h - 12 : event.clientY + 16;
-    tip.style.left = `${Math.max(10, x) / z}px`; tip.style.top = `${Math.max(10, y) / z}px`;
-  });
-  dv.addEventListener('mouseout', event => {
-    if (!event.target.closest('.dn [data-slice], .dn-tip')) return;
-    if (event.relatedTarget && event.relatedTarget.closest?.('.dn-tip, .dn [data-slice]')) return;
-    clearTimeout(donutTipTimer);
-    donutTipTimer = setTimeout(() => { hideDonutTip(); dv.querySelectorAll('.dn-hot').forEach(el => el.classList.remove('dn-hot')); }, 220);
   });
 }
 
@@ -1161,10 +1122,10 @@ function refreshDashboard() {
   updateRows();
   if (animate) tweenDashboard(dv, before);
 }
-const fxKey = el => `${el.closest('.cc-pastel') ? 'card' : el.closest('.dn-legend') ? 'legend' : el.closest('.hb') ? 'bar' : el.closest('.dv-years') ? 'col' : el.closest('.dx-alloc') ? 'alloc' : 'x'}:${el.dataset.key}`;
+const fxKey = el => `${el.closest('.cc-pastel') ? 'card' : el.closest('.dx-hb') ? 'bar' : el.closest('.dv-years') ? 'col' : el.closest('.dx-alloc') ? 'alloc' : 'x'}:${el.dataset.key}`;
 function snapshotNumbers(dv) {
   const map = new Map();
-  dv.querySelectorAll('[data-key]').forEach(el => map.set(fxKey(el), { nums: [...el.querySelectorAll('[data-num]')].map(n => Number(n.dataset.num)), size: el.querySelector('.hb-bar')?.style.width || el.querySelector('.dv-year-track i')?.style.height || '' }));
+  dv.querySelectorAll('[data-key]').forEach(el => map.set(fxKey(el), { nums: [...el.querySelectorAll('[data-num]')].map(n => Number(n.dataset.num)), size: el.querySelector('.dx-hr em b')?.style.width || el.querySelector('.dv-year-track i')?.style.height || '' }));
   return map;
 }
 function tweenDashboard(dv, before) {
@@ -1172,7 +1133,7 @@ function tweenDashboard(dv, before) {
   dv.querySelectorAll('[data-key]').forEach(el => {
     const old = before.get(fxKey(el));
     el.querySelectorAll('[data-num]').forEach((n, i) => { const from = old ? old.nums[i] ?? 0 : 0; const to = Number(n.dataset.num); if (from !== to) tweens.push({ n, from, to }); });
-    const bar = el.querySelector('.hb-bar'); const col = el.querySelector('.dv-year-track i');
+    const bar = el.querySelector('.dx-hr em b'); const col = el.querySelector('.dv-year-track i');
     const prop = bar ? 'width' : col ? 'height' : ''; const target = bar || col;
     if (target) { const end = target.style[prop]; target.style.transition = 'none'; target.style[prop] = old?.size || '0%'; target.getBoundingClientRect(); target.style.transition = ''; requestAnimationFrame(() => { target.style[prop] = end; }); }
   });

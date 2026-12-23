@@ -1,13 +1,5 @@
-// ตัวอย่างการ์ด "จำแนกตามหมวดหมู่" 3 แบบ (?dx=a|b|c) รอผู้ใช้เลือก และการ์ดสถานะแบบแท่งแนวนอน
+// การ์ด "จำแนกตามหมวดหมู่" (วงแหวน) และ "จำแนกตามสถานะการใช้งาน" (แท่งแนวนอน)
 import './dashboard-mix.css';
-
-const KEY = 'bcn-ckr-dx';
-const VARIANTS = { a: 'วงแหวน', b: 'แท่ง', c: 'ผังพื้นที่' };
-const asked = new URLSearchParams(location.search).get('dx');
-if (VARIANTS[asked]) localStorage.setItem(KEY, asked);
-export const dxVariant = () => (VARIANTS[localStorage.getItem(KEY)] ? localStorage.getItem(KEY) : 'a');
-export const setDxVariant = v => localStorage.setItem(KEY, v);
-export const dxSwitcher = () => `<div class="dx-switch" role="group" aria-label="เลือกแบบตัวอย่าง"><b>การ์ดหมวดหมู่</b>${Object.entries(VARIANTS).map(([k, name]) => `<button type="button" data-dx="${k}" aria-pressed="${k === dxVariant()}">${name}</button>`).join('')}</div>`;
 
 // สีประจำสถานะ: ผูกกับชื่อสถานะ ไม่เปลี่ยนตามอันดับ
 const STATUS = {
@@ -63,35 +55,9 @@ function ring(rows, total, esc) {
   const arcs = rows.map(x => { const d = x.count / total * len; const s = `<circle class="dx-arc"${pickAttrs(x, esc)} cx="${C}" cy="${C}" r="${r}" fill="none" stroke="${x.color}" stroke-width="${w}" stroke-dasharray="${Math.max(1, d - gap).toFixed(2)} ${len.toFixed(2)}" stroke-dashoffset="${(-at).toFixed(2)}" transform="rotate(-90 ${C} ${C})"><title>${esc(x.label)}: ${th(x.count)} รายการ (${share(x.count, total)})${typeList(x, esc)}</title></circle>`; at += d; return s; }).join('');
   return `<div class="dx-ring"><svg viewBox="0 0 220 220" role="img" aria-label="สัดส่วนครุภัณฑ์">${arcs}</svg><div class="dx-ring-c" data-key="total"><strong>${num(total)}</strong><span>รายการ</span></div></div>`;
 }
-function catA(p, total, esc, icon) {
+function categoryRing(p, total, esc, icon) {
   return `${catHead(p, total, esc, icon)}<div class="dx-a-cat">${ring(p.rows, total, esc)}<div class="dx-list">${p.rows.map(r => `<div class="dx-li"${pickAttrs(r, esc)}${hint(r, total, esc)}><i style="background:${r.color}"></i><span>${esc(r.label)}</span><strong>${num(r.count)}</strong><small>${share(r.count, total)}</small></div>`).join('')}</div></div>`;
 }
-function catB(p, total, esc, icon) {
-  const max = Math.max(1, ...p.rows.map(r => r.count));
-  return `${catHead(p, total, esc, icon)}<div class="dx-bars">${p.rows.map(r => `<div class="dx-br"${pickAttrs(r, esc)}${hint(r, total, esc)}><div><span>${esc(r.label)}</span><strong>${num(r.count)} <small>รายการ</small></strong></div><em><b style="width:${r.count / max * 100}%;background:${p.byType ? '#1595a2' : r.color}"></b></em>${!p.byType && r.items?.length ? `<p>${r.items.slice(0, 3).map(t => `${esc(t.type)} ${th(t.count)}`).join(' · ')}${r.items.length > 3 ? ` · อีก ${th(r.items.length - 3)} ประเภท` : ''}</p>` : ''}</div>`).join('')}</div>`;
-}
-// Squarified treemap ในกรอบ W x H คืนค่าเป็นเปอร์เซ็นต์
-function treemap(rows, W, H) {
-  const sum = rows.reduce((s, r) => s + r.count, 0) || 1;
-  const todo = [...rows].sort((a, b) => b.count - a.count).map(r => ({ r, area: r.count / sum * W * H }));
-  const out = []; let x = 0, y = 0, w = W, h = H;
-  const worst = (row, side) => { const s = row.reduce((a, b) => a + b.area, 0); return Math.max(...row.map(t => Math.max(side * side * t.area / (s * s), s * s / (side * side * t.area)))); };
-  while (todo.length) {
-    const side = Math.min(w, h); const row = [todo.shift()];
-    while (todo.length && worst([...row, todo[0]], side) <= worst(row, side)) row.push(todo.shift());
-    const thick = row.reduce((a, b) => a + b.area, 0) / side; let at = 0;
-    row.forEach(t => { const l = t.area / thick; out.push({ r: t.r, ...(w >= h ? { x, y: y + at, w: thick, h: l } : { x: x + at, y, w: l, h: thick }) }); at += l; });
-    if (w >= h) { x += thick; w -= thick; } else { y += thick; h -= thick; }
-  }
-  return out.map(t => ({ r: t.r, x: t.x / W * 100, y: t.y / H * 100, w: t.w / W * 100, h: t.h / H * 100 }));
-}
-function catC(p, total, esc, icon) {
-  const cells = treemap(p.rows, 100, 58);
-  // ช่องที่แคบเกินกว่าจะใส่ชื่อ มีชื่อกำกับใต้แผนผัง
-  const names = cells.filter(t => t.w < 24 || t.h < 24).map(t => `<span class="${t.w < 10 || t.h < 14 ? 'tiny' : ''}"${pickAttrs(t.r, esc)}><i style="background:color-mix(in srgb,${t.r.color} 84%,#000)"></i>${esc(t.r.label)} ${th(t.r.count)}</span>`).join('');
-  return `${catHead(p, total, esc, icon)}<div class="dx-map">${cells.map(t => `<div class="dx-cell" style="left:${t.x}%;top:${t.y}%;width:${t.w}%;height:${t.h}%"><div${pickAttrs(t.r, esc)}${hint(t.r, total, esc)} style="--c:${t.r.color}"><strong>${num(t.r.count)}</strong><span>${esc(t.r.label)}</span><small>${share(t.r.count, total)}</small></div></div>`).join('')}</div>${names ? `<div class="dx-names">${names}</div>` : ''}`;
-}
-
 // ---------- สถานะ ----------
 function statusRows(ctx) {
   const rows = (ctx.usage || []).map(r => ({ ...r }));
@@ -113,9 +79,9 @@ function statusBars(rows, total, esc, icon) {
 }
 
 export function mixCards(ctx, categories, panel) {
-  const { total, esc, icon } = ctx; const v = dxVariant();
+  const { total, esc, icon } = ctx;
   const p = categoryParts(ctx, categories); const rows = statusRows(ctx);
-  const cat = !total ? '<div class="dv-empty">ไม่มีครุภัณฑ์ตามตัวกรองที่เลือก</div>' : { a: catA, b: catB, c: catC }[v](p, total, esc, icon);
+  const cat = !total ? '<div class="dv-empty">ไม่มีครุภัณฑ์ตามตัวกรองที่เลือก</div>' : categoryRing(p, total, esc, icon);
   const st = statusBars(rows, ctx.statusTotal, esc, icon);
-  return panel('จำแนกตามหมวดหมู่', cat, `dx dx-${v}`) + panel('จำแนกตามสถานะการใช้งาน', st + allocStrip(ctx.allocation, esc, icon), `dx dx-${v}`);
+  return panel('จำแนกตามหมวดหมู่', cat, 'dx') + panel('จำแนกตามสถานะการใช้งาน', st + allocStrip(ctx.allocation, esc, icon), 'dx');
 }
