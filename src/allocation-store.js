@@ -149,7 +149,7 @@ export function reset(departments, types) { localStorage.removeItem(KEY); seed(d
 
 // ---------- ฐานข้อมูล ----------
 const requestRow = r => ({ id: r.id, no: r.no, dept: r.dept, who: r.who, needBy: r.need_by, urgent: r.urgent, reason: r.reason, note: r.note, lines: r.lines, events: r.events, createdOn: r.created_on, approvedOn: r.approved_on || undefined, givenOn: r.given_on || undefined, closed: r.closed || undefined, stoppedAt: r.stopped_at ?? undefined });
-const ledgerRow = e => ({ rid: e.id, act: e.act, no: e.no || '', id: String(e.asset_id), code: e.code, name: e.name, type: e.type || NO_TYPE, from: e.from_dept, fromPerson: e.from_person, fromLocation: e.from_location, fromStatus: e.from_status, fromBuilding: e.from_building || '', fromFloor: e.from_floor || '', building: e.building || '', floor: e.floor || '', to: e.to_dept, person: e.person, location: e.location, status: e.status, date: e.moved_on || iso(new Date(e.at)), note: e.note, by: e.by_name || '-', at: e.at });
+const ledgerRow = e => ({ rid: e.id, act: e.act, no: e.no || '', id: String(e.asset_id), code: e.code, name: e.name, type: e.type || NO_TYPE, from: e.from_dept, fromPerson: e.from_person, fromLocation: e.from_location, fromStatus: e.from_status, fromBuilding: e.from_building || '', fromFloor: e.from_floor || '', building: e.building || '', floor: e.floor || '', to: e.to_dept, editedBy: e.edited_by || '', editedAt: e.edited_at || '', person: e.person, location: e.location, status: e.status, date: e.moved_on || iso(new Date(e.at)), note: e.note, by: e.by_name || '-', at: e.at });
 const all = async (client, table, order) => {
   const rows = [];
   for (let from = 0; ; from += 1000) {
@@ -197,6 +197,11 @@ export const actions = {
   async takeBack(e, who, d) {
     if (remote.client) await placed('allocation_return', { ...place(d), p_grant: e.rid, p_to: d.to, p_location: d.location, p_status: d.status, p_on: d.date, p_note: d.note });
     else if (!takeBack(e, who, d)) throw new Error('เครื่องนี้รับคืนหรือจัดสรรต่อไปแล้ว ปิดหน้าต่างแล้วลองใหม่');
+  },
+  async editGrant(e, who, d) {
+    if (!remote.client) { Object.assign(e, d, { editedBy: who, editedAt: new Date().toISOString() }); save(); return; }
+    try { await call('allocation_edit', { p_id: e.rid, p_from: d.from, p_to: d.to, p_person: d.person, p_location: d.location, p_building: d.building, p_floor: d.floor }); }
+    catch (error) { throw /Could not find the function|schema cache/i.test(error.message) ? new Error('ยังแก้ไขไม่ได้ ต้องรันไฟล์ SQL ใน Supabase ก่อน') : error; }
   },
   async stop(r, who, kind, reason) { if (remote.client) await call('allocation_stop', { p_id: r.id, p_kind: kind, p_reason: reason }); else stop(r, who, kind, reason); },
   async offer(dept, ids, who) { return remote.client ? call('allocation_offer', { p_dept: dept, p_ids: [...ids] }) : offer(dept, ids, who); },
