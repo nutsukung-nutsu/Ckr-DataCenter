@@ -75,3 +75,11 @@
 .al-view{flex:none;display:inline-flex;gap:6px;align-items:center;min-height:36px;padding:0 12px;border:1px solid #cfe0e2;border-radius:9px;background:#fff;color:#0b6c66;font:600 13.5px 'Sarabun',sans-serif;white-space:nowrap;cursor:pointer}.al-view:hover{border-color:#0f7f78;background:#eef8f7}
 .al-cell{display:flex;gap:12px;align-items:center}
 @media(max-width:640px){.al-view{width:44px;height:44px;padding:0;justify-content:center}.al-view span{display:none}.al-assets li{flex-wrap:wrap;gap:8px 10px}.al-assets li>label,.al-assets li>.al-asset{flex:1 1 120px}.al-cell{flex-direction:row-reverse}}
+
+/* ไม่อนุมัติ / ยกเลิก */
+.al-card .button.al-stop{border-color:#f0cfcb;color:#b52f25}.al-card .button.al-stop:hover{background:#fdf1ef}
+.al-card>.al-why{grid-column:1/-1;display:flex;gap:8px;margin:0;padding:9px 16px;border-top:1px solid #e8f1f2;background:#eaf4f4;color:#24474f;font-size:14px}.al-why svg{flex:none;margin-top:3px}.al-card>.al-why.no{background:#fdf1ef;color:#8f2a21}
+.al-choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}.al-dialog .al-choice{display:flex;gap:12px;align-items:center;padding:12px 14px;border:1.5px solid #d3e3e5;border-radius:12px;cursor:pointer}.al-choice input{position:absolute;opacity:0;width:1px!important;height:1px!important}.al-choice i{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#eef4f5;color:#4c6c73}.al-choice strong,.al-choice small{display:block}.al-choice strong{color:#123f47;font-size:15px}.al-choice small{color:#5d7b82;font-size:13px;font-weight:400}
+.al-choice:has(:checked){border-color:#b52f25;background:#fdf6f5}.al-choice:has(:checked) i{background:#b52f25;color:#fff}.al-choice:has(:focus-visible){outline:3px solid #f2b33d;outline-offset:2px}
+.al-dialog .button.primary.al-danger{background:#b52f25!important;box-shadow:none}.al-dialog .button.primary.al-danger:hover{background:#992519!important}
+@media(max-width:640px){.al-choices{grid-template-columns:1fr}}

@@ -65,7 +65,7 @@ export function renderAllocation(ctx) {
       .sort((a, b) => (state.show === 'closed' ? 0 : Number(b.urgent) - Number(a.urgent) || a.needBy.localeCompare(b.needBy)) || b.no.localeCompare(a.no));
     const box = body.querySelector('#al-list');
     box.innerHTML = rows.map(card).join('') || `<div class="al-empty">${icon('inbox', 34)}<strong>ไม่มีคำขอในกลุ่มนี้</strong><span>ลองเลือกกลุ่มอื่น หรือกด “ขอจัดสรรอุปกรณ์”</span></div>`;
-    box.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => ({ detail: openDetail, decide: openDecide, pick: openPick, hand: openHand })[b.dataset.act](S.requests.find(r => r.no === b.dataset.no))));
+    box.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => ({ detail: openDetail, decide: openDecide, pick: openPick, hand: openHand, stop: openStop })[b.dataset.act](S.requests.find(r => r.no === b.dataset.no))));
     renderIcons();
   }
   function lineText(r, l) {
@@ -75,6 +75,7 @@ export function renderAllocation(ctx) {
   function card(r) {
     const s = S.status(r); const dates = [r.createdOn, r.approvedOn, '', r.handover?.date];
     const act = (name, ic, label, kind = 'secondary') => `<button class="button ${kind}" data-act="${name}" data-no="${r.no}">${ic ? icon(ic, 16) : ''} ${label}</button>`;
+    const stop = s.step < 4 && !r.closed ? act('stop', 'ban', staff ? 'ไม่อนุมัติ / ยกเลิก' : 'ยกเลิกคำขอ', 'secondary al-stop') : '';
     const buttons = !staff ? '' : s.key === 'request' ? act('decide', 'clipboard-check', 'พิจารณาคำขอ', 'primary')
       : s.key === 'approved' ? act('pick', 'search-check', 'เลือกเครื่อง', 'primary')
       : s.key === 'ready' ? act('pick', 'pencil', 'แก้เครื่องที่เลือก') + act('hand', 'handshake', 'บันทึกส่งมอบ', 'primary') : '';
@@ -83,7 +84,8 @@ export function renderAllocation(ctx) {
       <div class="al-who"><h4>${h(r.dept)}</h4><p>${h(r.who)}</p><ul>${r.lines.map(l => `<li><span>${h(l.type)}</span><em>${lineText(r, l)}</em></li>`).join('')}</ul></div>
       <ol class="al-steps">${STEPS.map((label, i) => { const cls = r.closed && i === s.step ? 'stop' : i < s.step ? 'done' : i === s.step ? 'now' : ''; return `<li class="${cls}"><i>${cls === 'done' ? '✓' : cls === 'stop' ? '×' : i + 1}</i><strong>${label}</strong><small>${i === 2 && r.approvedOn ? `${S.picked(r)}/${S.approved(r)} เครื่อง` : dates[i] ? S.thDate(dates[i]) : ''}</small></li>`; }).join('')}</ol>
       <aside><small>ต้องการใช้ภายใน</small><strong>${S.thDate(r.needBy)}</strong>${open ? `<span class="${left < 0 ? 'late' : left <= 3 ? 'soon' : ''}">${left < 0 ? `เลยมา ${-left} วัน` : left === 0 ? 'วันนี้' : `อีก ${left} วัน`}</span>` : ''}</aside>
-      <footer><p>${icon('message-square-text', 15)} ${h(r.reason)}</p>${act('detail', '', 'ดูรายละเอียด')}${buttons}</footer></article>`;
+      ${r.note && (r.closed || S.approved(r) < S.asked(r)) ? `<p class="al-why ${r.closed ? 'no' : ''}">${icon('info', 16)}<span><b>${r.closed === 'cancelled' ? 'เหตุผลที่ยกเลิก' : r.closed ? 'เหตุผลที่ไม่อนุมัติ' : 'หมายเหตุ'}:</b> ${h(r.note)}</span></p>` : ''}
+      <footer><p>${icon('message-square-text', 15)} ${h(r.reason)}</p>${stop}${act('detail', '', 'ดูรายละเอียด')}${buttons}</footer></article>`;
   }
 
   // ---------- ครุภัณฑ์ที่แต่ละหน่วยงานกำหนดให้จัดสรรได้ ----------
@@ -254,12 +256,28 @@ export function renderAllocation(ctx) {
     d.onSubmit(f => { const v = k => String(f.get(k) || '').trim(); if (!v('receiver')) return 'กรอกชื่อผู้รับมอบ'; if (!v('location')) return 'กรอกสถานที่ตั้ง'; if (!v('date') || v('date') > S.today()) return 'เลือกวันที่ส่งมอบไม่เกินวันนี้'; S.handOver(r, ctx.userName, { receiver: v('receiver'), location: v('location'), date: v('date') }); finish(d, `ส่งมอบ ${items.length} เครื่องแล้ว`); });
   }
 
+  // เจ้าหน้าที่เลือกได้ว่าไม่อนุมัติ หรือยกเลิกตามที่ผู้ขอแจ้ง ส่วนหน่วยงานยกเลิกคำขอของตัวเองได้
+  function openStop(r) {
+    const given = S.handed(r); const rest = S.approved(r) - given; const held = r.lines.flatMap(l => l.picks.filter(p => !p.handed)); let kind = staff ? 'rejected' : 'cancelled';
+    const part = given ? 'ส่วนที่ค้าง' : '';
+    const choice = (value, ic, title, text) => `<label class="al-choice"><input type="radio" name="kind" value="${value}" ${kind === value ? 'checked' : ''}><i>${icon(ic, 19)}</i><span><strong>${title}</strong><small>${text}</small></span></label>`;
+    const d = dialog({ title: staff ? `ไม่อนุมัติหรือยกเลิก ${r.no}` : `ยกเลิกคำขอ ${r.no}`, sub: r.dept, ic: 'ban', submit: 'ยืนยัน', html: `${summary(r)}
+      ${staff ? `<section class="af-section"><div class="al-choices">${choice('rejected', 'circle-x', `ไม่อนุมัติ${part || 'การจัดสรร'}`, 'เจ้าหน้าที่พิจารณาแล้วไม่จัดสรรให้')}${choice('cancelled', 'undo-2', part ? `ยกเลิก${part}` : 'ยกเลิกคำขอ', 'ผู้ขอแจ้งว่าไม่ต้องการแล้ว หรือส่งผิด')}</div></section>` : ''}
+      <section class="af-section"><label class="al-block">เหตุผล<textarea name="reason" rows="2" maxlength="500" placeholder="ผู้ขอและเจ้าหน้าที่จะเห็นข้อความนี้"></textarea></label>
+      ${given ? `<p class="al-note">${icon('info', 16)}<span>ส่งมอบไปแล้ว ${given} เครื่อง ส่วนนั้นยังอยู่กับหน่วยงาน จะปิดเฉพาะอีก ${rest} เครื่องที่ค้าง</span></p>` : ''}${held.length ? `<p class="al-note warn">${icon('undo-2', 16)}<span>เครื่องที่จองไว้ ${held.length} เครื่องจะกลับไปพร้อมจัดสรร: ${held.map(p => h(p.code)).join(', ')}</span></p>` : ''}</section>` });
+    const button = d.modal.querySelector('[type=submit]'); button.classList.add('al-danger');
+    const show = () => { button.textContent = kind === 'rejected' ? `ยืนยันไม่อนุมัติ${part}` : `ยืนยันยกเลิก${part || 'คำขอ'}`; }; show();
+    d.modal.querySelector('[data-close].button').textContent = 'กลับ';
+    d.modal.querySelectorAll('[name=kind]').forEach(x => x.addEventListener('change', () => { kind = x.value; show(); }));
+    d.onSubmit(f => { const reason = f.get('reason').trim(); if (!reason) return 'กรอกเหตุผลก่อนยืนยัน'; const freed = S.stop(r, ctx.userName, kind, reason); finish(d, `${kind === 'rejected' ? 'บันทึกว่าไม่อนุมัติ' : 'ยกเลิก'}${part} ${r.no} แล้ว${freed ? ` คืนเครื่อง ${freed} เครื่อง` : ''}`); });
+  }
+
   function openDetail(r) {
-    const canCancel = S.status(r).key === 'request' && !staff;
-    const d = dialog({ title: `คำขอ ${r.no}`, sub: S.status(r).label, ic: 'clipboard-list', foot: canCancel ? '<button type="button" class="button secondary al-cancel" id="al-cancel">ยกเลิกคำขอ</button>' : '', html: `${summary(r)}
+    const canCancel = !r.closed && S.status(r).step < 4;
+    const d = dialog({ title: `คำขอ ${r.no}`, sub: S.status(r).label, ic: 'clipboard-list', foot: canCancel ? `<button type="button" class="button secondary al-cancel" id="al-cancel">${staff ? 'ไม่อนุมัติ / ยกเลิก' : 'ยกเลิกคำขอ'}</button>` : '', html: `${summary(r)}
       <section class="af-section"><h3 class="al-h3">อุปกรณ์</h3>${r.lines.map(l => `<div class="al-dline"><header><strong>${h(l.type)}</strong><span>${lineText(r, l)}</span></header>${l.spec ? `<small>${h(l.spec)}</small>` : ''}${l.picks.length ? `<ul class="al-assets">${l.picks.map(p => `<li>${thumb(p.id)}<div class="al-asset"><strong>${h(p.name)}</strong><small>${h(p.code)} · เดิม ${h(p.from || 'ยังไม่มีหน่วยงาน')}</small></div><span class="al-pill ${p.handed ? 's-done' : 's-ready'}">${p.handed ? 'ส่งมอบแล้ว' : 'จองไว้'}</span></li>`).join('')}</ul>` : ''}</div>`).join('')}${r.note ? `<p class="al-note">${icon('info', 16)}<span>${h(r.note)}</span></p>` : ''}</section>
       <section class="af-section"><h3 class="al-h3">ประวัติ</h3><ol class="al-events">${r.events.map(e => `<li class="e-${e.kind}"><i>${icon(EVENT_ICONS[e.kind], 15)}</i><div><strong>${h(e.text)}</strong><small>${h(e.who)} · ${S.thDate(e.at)} เวลา ${new Date(e.at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.</small></div></li>`).join('')}</ol></section>` });
     bindOpen(d.modal);
-    d.modal.querySelector('#al-cancel')?.addEventListener('click', () => { S.cancel(r, ctx.userName); finish(d, `ยกเลิกคำขอ ${r.no} แล้ว`); });
+    d.modal.querySelector('#al-cancel')?.addEventListener('click', () => { d.close(); openStop(r); });
   }
 }

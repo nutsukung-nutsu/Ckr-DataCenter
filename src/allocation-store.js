@@ -49,8 +49,8 @@ export const handed = r => sum(r.lines, l => l.picks.filter(p => p.handed).lengt
 export const waiting = r => (r.closed || r.approvedOn === undefined ? 0 : approved(r) - picked(r));
 
 export function status(r) {
-  if (r.closed === 'rejected') return { key: 'rejected', label: 'ไม่อนุมัติ', step: 1 };
-  if (r.closed === 'cancelled') return { key: 'cancelled', label: 'ยกเลิกคำขอ', step: 0 };
+  if (r.closed === 'rejected') return { key: 'rejected', label: 'ไม่อนุมัติ', step: r.stoppedAt ?? 1 };
+  if (r.closed === 'cancelled') return { key: 'cancelled', label: 'ยกเลิกแล้ว', step: r.stoppedAt ?? 1 };
   if (!r.approvedOn) return { key: 'request', label: 'รอพิจารณา', step: 1 };
   if (handed(r) >= approved(r)) return { key: 'done', label: 'ส่งมอบครบแล้ว', step: 4 };
   if (picked(r) > handed(r)) return { key: 'ready', label: 'รอส่งมอบ', step: 3 };
@@ -81,7 +81,16 @@ export function handOver(r, who, { receiver, location, date }) {
   r.lines.forEach(l => l.picks.forEach(p => { p.handed = p.handed || date; })); r.handover = { receiver, location, date };
   log(r, 'hand', who, `ส่งมอบ ${count} เครื่องให้ ${receiver} ที่ ${location}`); save();
 }
-export function cancel(r, who) { r.closed = 'cancelled'; log(r, 'cancel', who, 'ยกเลิกคำขอ'); save(); }
+// ปิดคำขอก่อนส่งมอบครบ kind = rejected (เจ้าหน้าที่ไม่อนุมัติ) หรือ cancelled เครื่องที่จองไว้กลับไปพร้อมจัดสรร
+export function stop(r, who, kind, reason) {
+  const step = status(r).step; const freed = picked(r) - handed(r); const back = freed ? ` คืนเครื่องที่จองไว้ ${freed} เครื่อง` : '';
+  r.lines.forEach(l => { l.picks = l.picks.filter(p => p.handed); });
+  if (handed(r)) { // ส่งมอบไปแล้วบางส่วน ปิดเฉพาะส่วนที่เหลือ
+    const rest = approved(r) - handed(r); r.lines.forEach(l => { l.approved = l.picks.length; }); r.note = reason;
+    log(r, 'cancel', who, `${kind === 'rejected' ? 'ไม่อนุมัติ' : 'ยกเลิก'}ส่วนที่ค้าง ${rest} เครื่อง: ${reason}${back}`);
+  } else { r.closed = kind; r.stoppedAt = step; r.note = reason; log(r, kind === 'rejected' ? 'reject' : 'cancel', who, `${kind === 'rejected' ? 'ไม่อนุมัติการจัดสรร' : 'ยกเลิกคำขอ'}: ${reason}${back}`); }
+  save(); return freed;
+}
 
 const pickOf = a => ({ id: a.id, code: a.code, name: a.name, from: a.department });
 export const toPick = pickOf;
