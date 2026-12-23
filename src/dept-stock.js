@@ -22,7 +22,7 @@ export function drawStock(env) {
     <div class="ds-depts">${chips.map(d => `<button type="button" data-dept="${h(d)}" class="${d === view.dept ? 'active' : ''}">${icon('warehouse', 15)} ${h(d)} <small>${supplies.filter(i => i.department === d).length}</small></button>`).join('')}
       ${all.length > chips.length ? `<select id="ds-other" aria-label="คลังของหน่วยงานอื่น"><option value="">หน่วยงานอื่น</option>${all.filter(d => !chips.includes(d)).map(d => `<option>${h(d)}</option>`).join('')}</select>` : ''}</div>
     <div class="ds-head"><div><h3>คลังวัสดุอุปกรณ์ ${h(view.dept)}</h3><p>${canEdit ? 'รับเข้า ตัดออก และดูประวัติของแต่ละรายการได้' : 'ดูได้อย่างเดียว เฉพาะผู้ดูแลของหน่วยงานนี้แก้ไขได้'}</p></div>${canEdit ? `<button type="button" class="button primary" id="ds-add">${icon('plus', 16)} เพิ่มวัสดุเข้าคลัง</button>` : ''}</div>
-    <div class="ds-tiles">${tile('t1', 'รายการวัสดุ', mine.length, 'รายการ')}${tile('t2', 'จำนวนทั้งหมด', sum('total'), 'ชิ้น')}${tile('t3', 'ถูกยืมอยู่', sum('lent'), 'ชิ้น')}${tile('t4', 'ชำรุด', sum('broken'), 'ชิ้น')}${tile('t5', 'พร้อมให้ยืม', sum('ready'), 'ชิ้น')}</div>
+    <div class="ds-tiles">${tile('t1', 'รายการวัสดุ', mine.length, 'รายการ')}${tile('t2', 'จำนวนทั้งหมด', sum('total'), 'ชิ้น')}${tile('t3', 'อยู่ระหว่างยืม-คืน', sum('lent'), 'ชิ้น')}${tile('t4', 'ชำรุด', sum('broken'), 'ชิ้น')}${tile('t5', 'พร้อมให้ยืม', sum('ready'), 'ชิ้น')}</div>
     ${mine.length ? `<input type="search" id="ds-q" class="ds-find" placeholder="ค้นหาชื่อวัสดุ" aria-label="ค้นหาชื่อวัสดุ" value="${h(view.q)}">${cards(mine)}`
     : `<div class="bw-empty">${icon('package-open', 26)}<span>คลังของหน่วยงานนี้ยังไม่มีวัสดุอุปกรณ์</span></div>`}</div>`;
 
