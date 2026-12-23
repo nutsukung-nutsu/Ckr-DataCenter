@@ -2,22 +2,18 @@
 .fx-stage{position:fixed;left:-10000px;top:0;width:1200px;visibility:hidden;pointer-events:none}
 
 /* Animated values */
-.dv .hb-bar{transition:width .65s cubic-bezier(.2,.75,.25,1)}
 .dv .dv-year-track i{transition:height .65s cubic-bezier(.2,.75,.25,1)}
-.dv.fx-tween .dn-chart svg{animation:fx-donut .55s cubic-bezier(.2,.75,.25,1) both}
 .dv.fx-tween .lc .lc-line,.dv.fx-tween .lc .lc-area,.dv.fx-tween .lc .lc-dot{animation:fx-fade .5s ease both}
 @keyframes fx-donut{from{opacity:.35;transform:rotate(-24deg) scale(.94)}to{opacity:1;transform:none}}
 @keyframes fx-fade{from{opacity:.25}to{opacity:1}}
 .dv bdi{unicode-bidi:normal;font-variant-numeric:tabular-nums}
 
 /* Click to cross-filter */
-.dv.fx-clickable .cc-pastel [data-pick],.dv.fx-clickable .dn-legend [data-pick],.dv.fx-clickable .hb [data-pick],.dv.fx-clickable .dv-years [data-pick]{cursor:pointer;transition:opacity .25s ease,transform .2s ease,box-shadow .2s ease,filter .2s ease}
+.dv.fx-clickable .cc-pastel [data-pick],.dv.fx-clickable .dv-years [data-pick]{cursor:pointer;transition:opacity .25s ease,transform .2s ease,box-shadow .2s ease,filter .2s ease}
 .dv.fx-clickable .cc-pastel .cc-p:hover{transform:translateY(-3px);box-shadow:0 10px 22px color-mix(in srgb,var(--c) 30%,transparent)}
-.dv.fx-clickable .dn-legend .dn-row:hover,.dv.fx-clickable .hb .hb-row:hover{background:#eef7f8;border-radius:8px}
 .dv.fx-clickable .dv-years .dv-year:hover{filter:brightness(1.08)}
-.dv.pick-cat .cc-pastel [data-pick="cat"]:not(.is-picked),.dv.pick-cat .dn-legend [data-pick]:not(.is-picked),.dv.pick-status .hb [data-pick]:not(.is-picked),.dv.pick-bld .dv-years [data-pick]:not(.is-picked){opacity:.42}
+.dv.pick-cat .cc-pastel [data-pick="cat"]:not(.is-picked),.dv.pick-bld .dv-years [data-pick]:not(.is-picked){opacity:.42}
 .dv.has-pick .cc-p.is-picked{transform:translateY(-3px);box-shadow:0 0 0 3px #fff,0 0 0 5px var(--c),0 12px 24px color-mix(in srgb,var(--c) 35%,transparent)}
-.dv.has-pick .dn-row.is-picked,.dv.has-pick .hb-row.is-picked{background:#e3f3f4;border-radius:8px;box-shadow:inset 3px 0 0 #1595a2}
 .dv.has-pick .dv-year.is-picked .dv-year-label{color:#0f7480;font-weight:700}
 .pick-chip{height:40px;display:inline-flex;align-items:center;gap:7px;padding:0 12px;border-radius:10px;border:1px solid #9fd3d8;background:#e9f7f8;color:#0f7480;font-size:13px;font-weight:600;animation:fx-fade .25s ease both}
 .pick-chip:hover{background:#d8f0f2}
@@ -25,33 +21,7 @@
 
 
 /* Category donut: hover lift + dark tooltip listing latest items */
-.dn{position:relative}
-.dn-slice{transition:transform .2s ease,filter .2s ease;cursor:pointer}
-.dn-slice.dn-hot{transform:translate(var(--dx,0),var(--dy,0));filter:brightness(1.06) drop-shadow(0 4px 8px rgba(0,0,0,.18))}
-.dn-row.dn-hot{background:#eef7f8;border-radius:8px}
-.dn-tip{position:fixed;z-index:60;left:0;top:0;min-width:280px;max-width:360px;background:#141b2b;color:#e8eef5;border-radius:12px;padding:12px 14px 8px;box-shadow:0 14px 34px rgba(10,20,35,.32);font-size:13px;opacity:0;visibility:hidden;transform:translateY(4px);transition:opacity .15s ease,transform .15s ease,visibility 0s linear .15s;pointer-events:none}
-.dn-tip.show{opacity:1;visibility:visible;transform:none;transition:opacity .15s ease,transform .15s ease;pointer-events:auto}
-.dn-tip-head{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,.14)}
-.dn-tip-head i{width:10px;height:10px;border-radius:3px;display:inline-block}
-.dn-tip-row{display:flex;justify-content:space-between;gap:14px;padding:4px 0;white-space:nowrap}
-.dn-tip-row span{overflow:hidden;text-overflow:ellipsis}
-.dn-tip-row b{color:#5fd3e0;font-weight:700}
-.dn-tip-more{display:block;width:100%;margin-top:6px;padding:8px 0 4px;border:0;border-top:1px solid rgba(255,255,255,.14);background:none;color:#f5c451;font-weight:700;font-size:13px;cursor:pointer}
-.dn-tip-more:hover{color:#ffd978}
-.dv.pick-cat .dn-slice:not(.is-picked){opacity:.35}
-.dv.pick-cat .dn-slice.is-picked{transform:translate(var(--dx,0),var(--dy,0))}
-.dn .dn-chart{margin:0 auto}
 /* True pie chart */
-.dn{flex-direction:column;gap:12px}
-.dn-label-big{font-size:16px}
-.dn-total{font-size:13.5px;color:#5c7a85;text-align:center}
-.dn-total strong{font-size:18px;color:#0f4f5a;margin:0 3px}
 /* Status bars: one solid colour per bar (rank colours, green at top) */
-.hb-bar{background:var(--c)}
-.hb-row.is-zero .hb-bar{background:color-mix(in srgb,var(--c) 45%,#fff)}
 /* Pie caption: bold black */
-.dn-total,.dn-total strong{color:#111;font-weight:800}
 /* Pie caption: same size as panel titles, bold black */
-.dn-total,.dn-total strong{font-size:15px;margin:0}
-.dn-total strong{margin:0 2px}
-.dn-total,.dn-total strong{color:#0b5d6b;font-weight:700}

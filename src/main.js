@@ -784,7 +784,8 @@ function allocationRows(statusAssets) {
 }
 function pickMatches(pick, asset) {
   if (!pick) return true;
-  if (pick.type === 'status' && allocSets[pick.key]) return allocSets[pick.key].has(String(asset.id));
+  if (pick.type === 'atype') return assetTypeName(asset) === pick.key;
+  if (pick.type === 'status' && allocSets[pick.key]) return allocSets[pick.key].has(String(asset.id)) || usageGroup(asset) === pick.key;
   if (pick.type === 'status') return USAGE_MATCHES[pick.key] ? usageGroup(asset) === pick.key : String(asset.status || '').trim() === pick.key;
   if (pick.type === 'bld') return assetBuilding(asset) === pick.key;
   const cat = catKey(asset.category);
@@ -1035,8 +1036,9 @@ function tableRows() {
 function updateRows() { document.querySelector('#asset-rows').innerHTML = tableRows(); syncBulkSelection(); document.querySelector('#row-count').textContent = filteredAssets().length; const totalEl = document.querySelector('#row-total'); if (totalEl && view === 'dashboard') totalEl.textContent = assets.filter(inDashboardYear).filter(inDashboardPick).length; renderIcons(); loadAssetThumbnails(); }
 
 // Count of a category's assets by ประเภทอุปกรณ์ (asset_type) for the donut hover tooltip.
+const assetTypeName = a => String(a.asset_type || '').trim() || 'ไม่ระบุประเภท';
 function catTopItems(list) {
-  const counts = list.reduce((m, a) => { const t = String(a.asset_type || '').trim() || 'ไม่ระบุประเภท'; m.set(t, (m.get(t) || 0) + 1); return m; }, new Map());
+  const counts = list.reduce((m, a) => { const t = assetTypeName(a); m.set(t, (m.get(t) || 0) + 1); return m; }, new Map());
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'th')).map(([type, count]) => ({ type, count }));
 }
 function buildDashboardCtx(assetPanel) {
@@ -1044,7 +1046,7 @@ function buildDashboardCtx(assetPanel) {
   allocationRows([]); // เตรียมชุดรายการก่อนกรองข้ามกราฟ
   const pick = activePick();
   // Cross-filter: each chart shows the selection from the other charts, but not its own (so the picked item stays visible).
-  const scoped = type => (pick && pick.type !== type ? base.filter(a => pickMatches(pick, a)) : base);
+  const scoped = type => (pick && pick.type !== type && !(type === 'cat' && pick.type === 'atype') ? base.filter(a => pickMatches(pick, a)) : base);
   const catAssets = scoped('cat'), statusAssets = scoped('status'), bldAssets = scoped('bld');
   const categoryCounts = catAssets.reduce((m, asset) => { const k = normalizeAssetCategory(asset.category); m[k] = (m[k] || 0) + 1; return m; }, {});
   const buildingCounts = new Map((catalogs.buildings || []).map(name => [String(name).trim(), 0]));
@@ -1057,7 +1059,7 @@ function buildDashboardCtx(assetPanel) {
   const radar = { allYears: rdAll, years: rdSel.sort((a, b) => a - b), rows: assets.filter(inDashboardDept).filter(inDashboardPick).map(a => ({ year: fiscalYear(a), cat: KNOWN_CARD_CATS.has(catKey(a.category)) ? catKey(a.category) : 'อื่น ๆ', usage: usageOf(a), img: Boolean(a.image_path || a.image_paths?.length), owner: Boolean(String(a.assignee || '').trim()), sn: Boolean(String(a.serial_number || '').trim()) })) };
   const ages = ageSummary(assets.filter(inDashboardDept).filter(inDashboardPick));
   const usage = Object.keys(USAGE_MATCHES).map(name => ({ name, icon: USAGE_ICONS[name], count: countIn(statusAssets, a => usageGroup(a) === name) }));
-  return { radar, ages, usage, allocation: allocationRows(statusAssets), buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: [...new Map(assetCategories.map(name => [catKey(name), name])).values()].map(name => { const inCat = catAssets.filter(asset => catKey(asset.category) === catKey(name)); return { name: catKey(name), count: inCat.length, icon: categoryIcon(name), items: catTopItems(inCat) }; }), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
+  return { radar, ages, usage, granted: countIn(statusAssets, a => usageGroup(a) === 'จัดสรรแล้ว'), statusTotal: statusAssets.length, typeOrder: catTopItems(assets).map(t => t.type), allocation: allocationRows(statusAssets), buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: [...new Map(assetCategories.map(name => [catKey(name), name])).values()].map(name => { const inCat = catAssets.filter(asset => catKey(asset.category) === catKey(name)); return { name: catKey(name), count: inCat.length, icon: categoryIcon(name), items: catTopItems(inCat) }; }), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
 }
 
 function pickChip() {
@@ -1072,7 +1074,7 @@ function syncPicker(id, value) {
 function markPick(dv) {
   const pick = activePick();
   dv.classList.toggle('has-pick', Boolean(pick));
-  ['cat', 'status', 'bld'].forEach(type => dv.classList.toggle(`pick-${type}`, pick?.type === type));
+  ['cat', 'atype', 'status', 'bld'].forEach(type => dv.classList.toggle(`pick-${type}`, pick?.type === type));
   dv.querySelectorAll('[data-pick]').forEach(el => el.classList.toggle('is-picked', Boolean(pick) && el.dataset.pick === pick.type && el.dataset.key === pick.key));
 }
 function bindDashboardFx() {
@@ -1081,7 +1083,6 @@ function bindDashboardFx() {
   if (!dv) return;
   dv.classList.toggle('fx-clickable', fxStyle === 'c');
   markPick(dv);
-  bindDonutTip(dv);
   dv.addEventListener('click', event => {
     const rdYear = event.target.closest('[data-rd-year]');
     if (rdYear) {
@@ -1090,51 +1091,16 @@ function bindDashboardFx() {
       if (!sel.length) return;
       localStorage.setItem('bcn-ckr-rd-years', JSON.stringify(sel)); refreshDashboard(); return;
     }
-    const more = event.target.closest('[data-tip-more]');
-    if (more) { dashPick = { type: 'cat', key: more.dataset.tipMore, label: `ครุภัณฑ์${more.dataset.tipMore}` }; hideDonutTip(); refreshDashboard(); document.querySelector('#content .asset-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (fxStyle !== 'c') return;
-    const go = event.target.closest('.hb [data-go]');
+    const go = event.target.closest('.dx [data-go]');
     if (go) { openAllocationRequests(go.dataset.go); view = 'allocation'; activeNav = 'การจัดสรรครุภัณฑ์'; renderApp(); return; }
-    const el = event.target.closest('.cc-pastel [data-pick], .dn-slice[data-pick], .hb [data-pick], .dv-years [data-pick]');
+    const el = event.target.closest('.cc-pastel [data-pick], .dx [data-pick], .dv-years [data-pick]');
     if (!el) return;
     const { pick: type, key } = el.dataset;
     const same = dashPick && dashPick.type === type && dashPick.key === key;
-    const label = type === 'cat' ? (key === 'อื่น ๆ' || key === 'ไม่ระบุหมวด' ? `หมวด${key}` : `ครุภัณฑ์${key}`) : type === 'status' ? `สถานะ: ${key}` : key;
+    const label = type === 'cat' ? (key === 'อื่น ๆ' || key === 'ไม่ระบุหมวด' ? `หมวด${key}` : `ครุภัณฑ์${key}`) : type === 'status' ? `สถานะ: ${key}` : type === 'atype' ? `ประเภท: ${key}` : key;
     dashPick = type === 'all' || same ? null : { type, key, label };
     refreshDashboard();
-  });
-}
-
-let donutTipTimer = 0;
-function hideDonutTip() { document.querySelector('#content .dn-tip.show')?.classList.remove('show'); }
-addEventListener('scroll', hideDonutTip, { passive: true });
-function bindDonutTip(dv) {
-  dv.addEventListener('mouseover', event => {
-    const tipHost = event.target.closest('.dn-tip');
-    if (tipHost) { clearTimeout(donutTipTimer); return; }
-    const src = event.target.closest('.dn [data-slice]');
-    if (!src) return;
-    const dn = src.closest('.dn'); const tip = dn.querySelector(`.dn-tip[data-slice="${src.dataset.slice}"]`);
-    clearTimeout(donutTipTimer);
-    dn.querySelectorAll('.dn-tip.show').forEach(t => t !== tip && t.classList.remove('show'));
-    dn.querySelectorAll('.dn-hot').forEach(el => el.classList.remove('dn-hot'));
-    dn.querySelectorAll(`[data-slice="${src.dataset.slice}"]:not(.dn-tip)`).forEach(el => el.classList.add('dn-hot'));
-    if (!tip) return;
-    if (tip.classList.contains('show')) return;
-    tip.classList.add('show');
-    // Fixed position near the pointer, so the panel's overflow never clips it.
-    // On desktop the root has CSS zoom (wide-layout.css): pointer coords are screen px, style px get multiplied by the zoom.
-    const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
-    const w = tip.offsetWidth * z, h = tip.offsetHeight * z;
-    const x = Math.min(event.clientX + 16, innerWidth - w - 10);
-    const y = event.clientY + 16 + h > innerHeight - 10 ? event.clientY - h - 12 : event.clientY + 16;
-    tip.style.left = `${Math.max(10, x) / z}px`; tip.style.top = `${Math.max(10, y) / z}px`;
-  });
-  dv.addEventListener('mouseout', event => {
-    if (!event.target.closest('.dn [data-slice], .dn-tip')) return;
-    if (event.relatedTarget && event.relatedTarget.closest?.('.dn-tip, .dn [data-slice]')) return;
-    clearTimeout(donutTipTimer);
-    donutTipTimer = setTimeout(() => { hideDonutTip(); dv.querySelectorAll('.dn-hot').forEach(el => el.classList.remove('dn-hot')); }, 220);
   });
 }
 
@@ -1156,10 +1122,10 @@ function refreshDashboard() {
   updateRows();
   if (animate) tweenDashboard(dv, before);
 }
-const fxKey = el => `${el.closest('.cc-pastel') ? 'card' : el.closest('.dn-legend') ? 'legend' : el.closest('.hb') ? 'bar' : el.closest('.dv-years') ? 'col' : 'x'}:${el.dataset.key}`;
+const fxKey = el => `${el.closest('.cc-pastel') ? 'card' : el.closest('.dx-hb') ? 'bar' : el.closest('.dv-years') ? 'col' : el.closest('.dx-alloc') ? 'alloc' : 'x'}:${el.dataset.key}`;
 function snapshotNumbers(dv) {
   const map = new Map();
-  dv.querySelectorAll('[data-key]').forEach(el => map.set(fxKey(el), { nums: [...el.querySelectorAll('[data-num]')].map(n => Number(n.dataset.num)), size: el.querySelector('.hb-bar')?.style.width || el.querySelector('.dv-year-track i')?.style.height || '' }));
+  dv.querySelectorAll('[data-key]').forEach(el => map.set(fxKey(el), { nums: [...el.querySelectorAll('[data-num]')].map(n => Number(n.dataset.num)), size: el.querySelector('.dx-hr em b')?.style.width || el.querySelector('.dv-year-track i')?.style.height || '' }));
   return map;
 }
 function tweenDashboard(dv, before) {
@@ -1167,7 +1133,7 @@ function tweenDashboard(dv, before) {
   dv.querySelectorAll('[data-key]').forEach(el => {
     const old = before.get(fxKey(el));
     el.querySelectorAll('[data-num]').forEach((n, i) => { const from = old ? old.nums[i] ?? 0 : 0; const to = Number(n.dataset.num); if (from !== to) tweens.push({ n, from, to }); });
-    const bar = el.querySelector('.hb-bar'); const col = el.querySelector('.dv-year-track i');
+    const bar = el.querySelector('.dx-hr em b'); const col = el.querySelector('.dv-year-track i');
     const prop = bar ? 'width' : col ? 'height' : ''; const target = bar || col;
     if (target) { const end = target.style[prop]; target.style.transition = 'none'; target.style[prop] = old?.size || '0%'; target.getBoundingClientRect(); target.style.transition = ''; requestAnimationFrame(() => { target.style[prop] = end; }); }
   });

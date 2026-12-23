@@ -106,35 +106,8 @@
 
 /* Usage status: ranked horizontal bars */
 .dv-badge{margin-left:auto;padding:5px 12px;border-radius:99px;background:#e6f6f6;border:1px solid #bfe5e7;color:#11808f;font-size:12.5px;font-weight:700;white-space:nowrap}
-.hb{display:grid;gap:4px;--lab:150px;--gut:74px}
-.hb-plot{position:relative;display:grid;gap:7px;padding-right:var(--gut)}
-.hb-grid{position:absolute;top:0;bottom:-3px;left:var(--lab);right:var(--gut);pointer-events:none}
-.hb-grid i{position:absolute;top:0;bottom:0;width:1px;background:#edf3f4}
-.hb-row{position:relative;display:grid;grid-template-columns:var(--lab) 1fr;align-items:center}
-.hb-row.is-zero{opacity:.6}
-.hb-label{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#36585f;min-width:0;padding-right:8px}
-.hb-label span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hb-label svg{color:var(--c);flex-shrink:0}
-.hb-lane{display:flex;align-items:center;gap:8px;height:14px}
-.hb-bar{height:100%;flex-shrink:0;min-width:5px;border-radius:99px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 55%,#fff),var(--c) 70%,color-mix(in srgb,var(--c) 80%,#000));transition:width .5s}
-.hb-row.is-zero .hb-bar{background:color-mix(in srgb,var(--c) 45%,#fff)}
-.hb-lane strong{font-size:12.5px;color:#2c4a50;white-space:nowrap;margin-right:calc(-1 * var(--gut))}
-.hb-axis{position:relative;height:16px;margin-left:var(--lab);margin-right:var(--gut);font-size:11.5px;color:#7d979d}
-@media (max-width:700px){.hb{--lab:118px;--gut:66px}}
-.hb-axis span{position:absolute;transform:translateX(-50%)}
 
 /* Category donut */
-.dn{display:flex;align-items:center;gap:28px;flex-wrap:wrap;justify-content:center}
-.dn-chart{position:relative;flex-shrink:0}
-.dn-chart svg{display:block;filter:drop-shadow(0 4px 10px rgba(11,93,107,.12))}
-.dn-label{font:700 11.5px 'Sarabun',sans-serif;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:rgba(0,0,0,.18);stroke-width:2px;pointer-events:none}
-.dn-center{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}
-.dn-center strong{font-size:26px;line-height:1.1;color:#123f47}
-.dn-center span{font-size:11.5px;color:#6b8c94;font-weight:600}
-.dn-legend{display:grid;gap:6px;flex:1;min-width:240px;max-width:420px}
-.dn-row{display:grid;grid-template-columns:12px 1fr auto 42px;align-items:center;gap:9px;font-size:13.5px;color:#36585f}
-.dn-row i{width:12px;height:12px;border-radius:50%}
-.dn-row strong{color:#0b5d6b}.dn-row small{color:#8aa5ab;text-align:right}
 
 /* ---------- Category stat cards (coloured) ---------- */
 .cc-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex-shrink:0}
@@ -152,22 +125,9 @@
 @media (max-width:700px){.cc-pastel{grid-template-columns:1fr 1fr}}
 .cc-p.cc-all{background:linear-gradient(140deg,#14919f,#0b5d6b)}
 
-.dn-row strong em{font-style:normal;font-weight:600;font-size:12px;color:#6b8c94}
-.dn-row.is-zero{opacity:.6}
-.dn-center strong{font-size:34px}.dn-center span{font-size:12.5px}
-.dn-label{font-size:13px}
-@media (max-width:700px){.dn-chart svg{width:220px;height:220px}}
 
 /* Balance: status bars stretch to the height of the category donut panel */
 .dva-grid-2>.dv-panel>.dv-panel-body{display:flex;flex-direction:column}
-.dv-panel-body>.hb{flex:1;display:flex;flex-direction:column;gap:8px}
-.hb .hb-plot{flex:1;align-content:space-around;gap:10px;padding-top:6px;padding-bottom:6px}
-.hb .hb-lane{height:24px}
-.hb .hb-label{font-size:14px}
-.hb .hb-lane strong{font-size:13.5px}
-.hb .hb-axis{font-size:12px}
-.dv-panel-body>.dn{flex:1}
-@media (max-width:1100px){.hb .hb-plot{align-content:start}}
 .dva-status-cols .dv-panel-body{display:flex;flex-direction:column}
 .dva-status-cols .dv-years{flex:1;height:auto;min-height:240px}
 .dva-status-cols .dv-year-track{width:38px}
@@ -327,6 +287,3 @@
 .rd-pair .ag-gauge{width:min(380px,100%)}
 .ag-e{padding-bottom:70px}
 
-.hb .hb-group{position:relative;margin-top:4px;padding-top:10px;border-top:1px dashed #cfe0e3;font-size:12.5px;font-weight:700;color:#0f6b75}
-.dv.fx-clickable .hb [data-go]{cursor:pointer}
-.dv.fx-clickable .hb [data-go]:hover{background:#eef7f8;border-radius:8px}
