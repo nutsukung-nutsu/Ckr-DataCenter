@@ -316,3 +316,10 @@
 .mv-ss .searchable-select-menu{z-index:40}
 .mv-ss .searchable-select-options button.searchable-select-add{display:flex;align-items:center;gap:6px;margin-top:4px;border:1px dashed #7cc7bd;background:#f2fbf9;color:#0f7f76;font-weight:700}
 .mv-ss .searchable-select-options button.searchable-select-add:hover{background:#e3f6f2}
+/* Sticker fields: all form headings */
+.ql-toggles{grid-template-columns:1fr 1fr;column-gap:12px;gap:7px 12px}
+.ql-toggles .ql-check:first-child,.ql-toggles .ql-heads,.ql-toggles .ql-hint{grid-column:1/-1}
+.ql-toggles .ql-heads{margin-top:4px;padding-top:8px;border-top:1px dashed #d6e6e8}
+.ql-hint{font-size:12px;color:#6f8a90;line-height:1.4}
+.qs-meta span{display:block}
+.qs-meta i{font-style:normal;font-weight:700;opacity:.8}
