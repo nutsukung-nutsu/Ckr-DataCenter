@@ -1,5 +1,5 @@
 // คำขอจัดสรรครุภัณฑ์ (รุ่นตัวอย่าง): เก็บในเบราว์เซอร์นี้เท่านั้น ไม่เขียนฐานข้อมูลและไม่แก้ทะเบียน
-const KEY = 'bcn-ckr-allocation-preview-3';
+const KEY = 'bcn-ckr-allocation-preview-4';
 const READY = ['พร้อมใช้งาน', 'เครื่องสำรอง'];
 const UNUSABLE = ['ซ่อมบำรุง', 'รอซ่อม', 'ส่งซ่อม', 'รอแทงจำหน่าย', 'รอจำหน่าย', 'แทงจำหน่ายแล้ว', 'แทงจำหน่าย', 'จำหน่ายแล้ว', 'อยู่ระหว่างยืม-คืน'];
 export const NO_TYPE = 'ไม่ระบุประเภท';
@@ -22,15 +22,15 @@ export const save = () => localStorage.setItem(KEY, JSON.stringify({ requests, o
 export const typeOf = asset => String(asset.asset_type || '').trim() || NO_TYPE;
 const sum = (list, get) => list.reduce((total, item) => total + get(item), 0);
 
-// ครุภัณฑ์ตามทะเบียน ทับด้วยผลการส่งมอบที่ทำในหน้านี้
+// ครุภัณฑ์ตามทะเบียน ทับด้วยผลการจัดสรรที่ทำในหน้านี้
 export function stock() {
-  const moved = new Map(ledger.filter(e => e.act === 'grant').map(e => [e.id, e])); const held = new Map(); // รายการหลังทับรายการก่อน
-  requests.forEach(r => r.closed || r.lines.forEach(l => l.picks.forEach(p => p.handed || held.set(p.id, r))));
+  const moved = new Map(ledger.filter(e => e.act === 'grant').map(e => [e.id, e])); // รายการหลังทับรายการก่อน
   return assets.map(a => {
     const id = String(a.id); const to = moved.get(id);
-    const row = { id, code: a.asset_code || '-', name: a.name || '-', type: typeOf(a), department: to?.to || a.department || '', location: to?.location || a.location || '', person: to ? to.person : a.assignee || '', status: to ? IN_USE : a.status, age: a.age, heldBy: held.get(id) || null };
-    const usable = !UNUSABLE.includes(row.status); const offer = offers[id] || null;
-    return { ...row, usable, offer, ready: Boolean(offer) && usable && !row.heldBy };
+    const row = { id, code: a.asset_code || '-', name: a.name || '-', type: typeOf(a), department: to?.to || a.department || '', location: to?.location || a.location || '', person: to ? to.person : a.assignee || '', status: to ? IN_USE : a.status, age: a.age };
+    // พร้อมจัดสรร = สถานะในทะเบียนพร้อมใช้งานหรือเครื่องสำรอง หรือหน่วยงานเจ้าของกำหนดไว้
+    const usable = !UNUSABLE.includes(row.status); const offer = offers[id] || null; const auto = READY.includes(row.status);
+    return { ...row, usable, offer, auto, ready: usable && (auto || Boolean(offer)) };
   });
 }
 
@@ -39,35 +39,33 @@ function hand(list, by, details) { list.forEach(a => { write('grant', a, by, { f
 
 // งานไอทีหรืองานพัสดุจัดสรรโดยไม่ต้องมีคำขอ person ว่าง = ใช้ร่วมกันในหน่วยงาน
 export function grant(ids, by, { to, person, location, date, note }) {
-  const list = stock().filter(a => ids.has(a.id)); if (list.length !== ids.size || list.some(a => !a.ready)) return null;
+  const list = stock().filter(a => ids.has(a.id)); if (list.length !== ids.size || list.some(a => !a.usable)) return null;
   const no = numbered('จต', ledger.map(e => e.no)); hand(list, by, { no, to, person, location, date, note }); save(); return no;
 }
 export const trail = id => ledger.filter(e => e.id === id).sort((a, b) => b.at.localeCompare(a.at));
 
-// ids คือเครื่องทั้งหมดของหน่วยงานที่ติ๊กไว้ เครื่องที่จองให้คำขอแล้วเอาออกไม่ได้
+// ids คือเครื่องทั้งหมดของหน่วยงานที่ติ๊กไว้
 export function offer(dept, ids, who) {
   let added = 0; let removed = 0;
   stock().filter(a => a.department === dept).forEach(a => {
     if (ids.has(a.id) && !a.offer) { offers[a.id] = { by: who, on: today() }; write('offer', a, who); added += 1; }
-    if (!ids.has(a.id) && a.offer && !a.heldBy) { delete offers[a.id]; write('withdraw', a, who); removed += 1; }
+    if (!ids.has(a.id) && a.offer) { delete offers[a.id]; write('withdraw', a, who); removed += 1; }
   });
   save(); return { added, removed };
 }
-export function withdraw(id, who) { const a = stock().find(x => x.id === id); if (!a?.offer || a.heldBy) return; delete offers[id]; write('withdraw', a, who); save(); }
+export function withdraw(id, who) { const a = stock().find(x => x.id === id); if (!a?.offer) return; delete offers[id]; write('withdraw', a, who); save(); }
 
 export const asked = r => sum(r.lines, l => l.qty);
 export const approved = r => sum(r.lines, l => l.approved ?? 0);
 export const picked = r => sum(r.lines, l => l.picks.length);
-export const handed = r => sum(r.lines, l => l.picks.filter(p => p.handed).length);
 export const waiting = r => (r.closed || r.approvedOn === undefined ? 0 : approved(r) - picked(r));
 
 export function status(r) {
   if (r.closed === 'rejected') return { key: 'rejected', label: 'ไม่อนุมัติ', step: r.stoppedAt ?? 1 };
   if (r.closed === 'cancelled') return { key: 'cancelled', label: 'ยกเลิกแล้ว', step: r.stoppedAt ?? 1 };
   if (!r.approvedOn) return { key: 'request', label: 'รอพิจารณา', step: 1 };
-  if (handed(r) >= approved(r)) return { key: 'done', label: 'ส่งมอบครบแล้ว', step: 4 };
-  if (picked(r) > handed(r)) return { key: 'ready', label: 'รอส่งมอบ', step: 3 };
-  return { key: 'approved', label: handed(r) ? `ค้างจัดสรร ${waiting(r)} เครื่อง` : 'รอจัดสรร', step: 2 };
+  if (picked(r) >= approved(r)) return { key: 'done', label: 'จัดสรรครบแล้ว', step: 3 };
+  return { key: 'approved', label: picked(r) ? `ค้างจัดสรร ${waiting(r)} เครื่อง` : 'รอจัดสรร', step: 2 };
 }
 
 const log = (r, kind, who, text, at = new Date().toISOString()) => r.events.push({ kind, who, text, at });
@@ -86,35 +84,28 @@ export function decide(r, who, amounts, note) {
   }
   save();
 }
-export function allocate(r, who, picks) {
-  r.lines.forEach((l, i) => { l.picks = [...l.picks.filter(p => p.handed), ...picks[i]]; });
-  const now = picked(r) - handed(r);
-  log(r, 'pick', who, now ? `จัดสรร ${now} เครื่อง${waiting(r) ? ` ยังขาดอีก ${waiting(r)} เครื่อง` : ''}` : 'ยกเลิกเครื่องที่เลือกไว้'); save();
+// จัดสรรตามคำขอ picks = เครื่องที่เลือกของแต่ละรายการ มีผลทันที ไม่มีการจองค้างไว้
+export function fulfil(r, who, picks, { receiver, location, date }) {
+  const ids = new Set(picks.flat()); const list = stock().filter(a => ids.has(a.id)); if (list.length !== ids.size || list.some(a => !a.usable)) return false;
+  hand(list, who, { no: r.no, to: r.dept, person: receiver, location, date, note: r.reason });
+  r.lines.forEach((l, i) => l.picks.push(...list.filter(a => picks[i].includes(a.id)).map(pickOf))); r.givenOn = date;
+  log(r, 'hand', who, `จัดสรร ${ids.size} เครื่องให้ ${receiver} ที่ ${location}${waiting(r) ? ` ยังขาดอีก ${waiting(r)} เครื่อง` : ''}`); save(); return true;
 }
-export function handOver(r, who, { receiver, location, date }) {
-  const ids = new Set(r.lines.flatMap(l => l.picks.filter(p => !p.handed).map(p => p.id))); const count = ids.size;
-  hand(stock().filter(a => ids.has(a.id)), who, { no: r.no, to: r.dept, person: receiver, location, date, note: r.reason });
-  r.lines.forEach(l => l.picks.forEach(p => { p.handed = p.handed || date; })); r.handover = { receiver, location, date };
-  log(r, 'hand', who, `ส่งมอบ ${count} เครื่องให้ ${receiver} ที่ ${location}`); save();
-}
-// ปิดคำขอก่อนส่งมอบครบ kind = rejected (เจ้าหน้าที่ไม่อนุมัติ) หรือ cancelled เครื่องที่จองไว้กลับไปพร้อมจัดสรร
+// ปิดคำขอก่อนจัดสรรครบ kind = rejected (เจ้าหน้าที่ไม่อนุมัติ) หรือ cancelled
 export function stop(r, who, kind, reason) {
-  const step = status(r).step; const freed = picked(r) - handed(r); const back = freed ? ` คืนเครื่องที่จองไว้ ${freed} เครื่อง` : '';
-  r.lines.forEach(l => { l.picks = l.picks.filter(p => p.handed); });
-  if (handed(r)) { // ส่งมอบไปแล้วบางส่วน ปิดเฉพาะส่วนที่เหลือ
-    const rest = approved(r) - handed(r); r.lines.forEach(l => { l.approved = l.picks.length; }); r.note = reason;
-    log(r, 'cancel', who, `${kind === 'rejected' ? 'ไม่อนุมัติ' : 'ยกเลิก'}ส่วนที่ค้าง ${rest} เครื่อง: ${reason}${back}`);
-  } else { r.closed = kind; r.stoppedAt = step; r.note = reason; log(r, kind === 'rejected' ? 'reject' : 'cancel', who, `${kind === 'rejected' ? 'ไม่อนุมัติการจัดสรร' : 'ยกเลิกคำขอ'}: ${reason}${back}`); }
-  save(); return freed;
+  const step = status(r).step; r.note = reason;
+  if (picked(r)) { // จัดสรรไปแล้วบางส่วน ปิดเฉพาะส่วนที่เหลือ
+    const rest = waiting(r); r.lines.forEach(l => { l.approved = l.picks.length; });
+    log(r, 'cancel', who, `${kind === 'rejected' ? 'ไม่อนุมัติ' : 'ยกเลิก'}ส่วนที่ค้าง ${rest} เครื่อง: ${reason}`);
+  } else { r.closed = kind; r.stoppedAt = step; log(r, kind === 'rejected' ? 'reject' : 'cancel', who, `${kind === 'rejected' ? 'ไม่อนุมัติการจัดสรร' : 'ยกเลิกคำขอ'}: ${reason}`); }
+  save();
 }
 
 const pickOf = a => ({ id: a.id, code: a.code, name: a.name, from: a.department });
-export const toPick = pickOf;
 
 // คำขอสมมติ สร้างจากหน่วยงานและประเภทที่มีจริงในทะเบียน
 function seed(departments, types) {
   requests = []; offers = {}; ledger = [];
-  assets.filter(a => READY.includes(a.status) && a.department).forEach(a => { offers[String(a.id)] = { by: 'ผู้ดูแลหน่วยงาน (ตัวอย่าง)', on: addDays(-10) }; });
   const pool = stock(); const count = t => pool.filter(a => a.type === t && a.ready).length;
   const known = [...new Set([...types, ...pool.map(a => a.type)])].filter(t => t !== NO_TYPE).sort((a, b) => count(b) - count(a));
   if (!departments.length || !known.length) return;
@@ -122,13 +113,13 @@ function seed(departments, types) {
   const make = (i, daysAgo, needIn, urgent, reason, lines) => {
     const r = create({ dept: dept(i), who: 'ผู้ยื่นคำขอ (ตัวอย่าง)', needBy: addDays(needIn), urgent, reason, lines }); r.createdOn = addDays(-daysAgo); return r;
   };
-  const free = (t, n, to) => stock().filter(a => a.type === t && a.ready && a.department !== to).slice(0, n).map(pickOf);
+  const free = (t, n, to) => stock().filter(a => a.type === t && a.ready && a.department !== to).slice(0, n).map(a => a.id);
   const done = make(3, 20, -8, false, 'ทดแทนเครื่องเดิมที่ชำรุด', [{ type: type(0), qty: 1, spec: '' }]);
   decide(done, staff, [1], ''); const first = free(type(0), 1, dept(3));
-  if (first.length) { allocate(done, staff, [first]); handOver(done, staff, { receiver: 'ผู้รับมอบ (ตัวอย่าง)', location: 'ห้องสำนักงาน', date: addDays(-9) }); }
+  if (first.length) { fulfil(done, staff, [first], { receiver: 'ผู้รับมอบ (ตัวอย่าง)', location: 'ห้องสำนักงาน', date: addDays(-9) }); }
   const no = make(4, 15, 0, false, 'ขอเพิ่มสำรองไว้ในสำนักงาน', [{ type: type(1), qty: 2, spec: '' }]); decide(no, staff, [0], 'มีเครื่องเดิมใช้งานได้เพียงพอ');
   const ready = make(2, 8, 3, false, 'เจ้าหน้าที่บรรจุใหม่ 1 คน', [{ type: type(0), qty: 1, spec: 'ใช้งานเอกสารทั่วไป' }]);
-  decide(ready, staff, [1], ''); const second = free(type(0), 1, dept(2)); if (second.length) allocate(ready, staff, [second]);
+  decide(ready, staff, [1], '');
   const short = make(1, 5, 10, false, 'เปิดห้องปฏิบัติการใหม่', [{ type: type(1), qty: count(type(1)) + 2, spec: '' }]); decide(short, staff, [count(type(1)) + 2], '');
   make(0, 1, 5, true, 'เครื่องเดิมเปิดไม่ติด กระทบงานประจำวัน', [{ type: type(0), qty: 2, spec: '' }, { type: type(2), qty: 1, spec: 'พิมพ์สองหน้าได้' }]);
   make(1, 0, 14, false, 'เพิ่มจุดบริการนักศึกษา', [{ type: type(2), qty: 1, spec: '' }]);
