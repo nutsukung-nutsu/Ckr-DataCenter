@@ -1,11 +1,13 @@
 // หน้ายืม-คืนครุภัณฑ์และวัสดุ: การ์ดอุปกรณ์ ใบยืม ประวัติ
 import { drawStock, moveLog } from './dept-stock.js';
 import { prettySelects } from './pretty-select.js';
+import { columnFilter } from './column-filter.js';
 import './borrow.css';
 import * as S from './borrow-store.js';
 
 const { db } = S;
 const state = { tab: 'home', show: 'all', more: 24, dept: '', kind: '', q: '', loans: 'active', scope: 'all', picks: [], depts: [], browseAll: false, open: new Set() };
+const historyFilter = columnFilter(); // ตัวกรองที่หัวคอลัมน์ของตารางประวัติ
 const TABS = [['home', 'อุปกรณ์', 'layout-grid'], ['loans', 'ใบยืม', 'clipboard-list'], ['history', 'ประวัติทั้งหมด', 'history']];
 const EVENT_ICONS = { book: 'send', approve: 'circle-check', out: 'package-open', return: 'undo-2', extend: 'calendar-clock', cancel: 'x', notice: 'bell-ring', ask: 'calendar-clock', decline: 'x', record: 'file-pen-line' };
 const clampLoan = days => Math.min(366, Math.max(1, days));
@@ -405,11 +407,13 @@ export function renderBorrow(ctx) {
   }
   const condition = x => { const bad = x.returns.filter(r => r.cond !== 'ปกติ'); return !x.returns.length ? '–' : bad.length ? bad.map(r => `${r.cond} ${r.qty}`).join(', ') : 'ปกติ'; };
   function drawHistory() {
-    const rows = historyRows();
+    const back = r => r.x.returns.at(-1)?.date;
+    const rows = historyFilter.rows([{ label: 'เลขใบยืม', get: r => r.l.no }, { label: 'รายการ', get: r => r.x.name }, { label: 'จำนวน', get: r => `${r.x.qty} ${r.x.unit}` }, { label: 'ผู้ยืม', get: r => r.l.borrower }, { label: 'ผู้อนุมัติ', get: r => approval(r.l)?.by }, { label: 'วันยืม', date: r => r.l.start }, { label: 'กำหนดคืน', date: r => S.dueOf(r.l) }, { label: 'คืนจริง', date: back }, { label: 'ผล', get: r => result(r).replace(/^คืนช้า.*/, 'คืนช้า') }, { label: 'สภาพ', get: r => (r.x.returns.length ? r.x.returns.map(x => x.cond) : '') }], historyRows());
     const owners = [...new Set(db.loans.map(l => l.owner))].sort((a, b) => a.localeCompare(b, 'th'));
     const count = (owner, test) => db.loans.filter(l => l.owner === owner && test(l)).length;
     const summary = owners.length ? `<div class="bw-depts">${owners.map(o => `<button type="button" data-owner="${h(o)}" class="${state.dept === o ? 'active' : ''}"><strong>${h(o)}</strong><span>ใบยืม <b>${count(o, () => true)}</b></span><span>รออนุมัติ <b>${count(o, l => l.state === 'request')}</b></span><span>ค้างคืน <b>${count(o, l => l.state === 'out' || l.state === 'booked')}</b></span><span>คืนแล้ว <b>${count(o, l => l.state === 'returned')}</b></span></button>`).join('')}</div>` : '';
     body.innerHTML = `${summary}<div class="bw-hist-bar"><span>พบ <b>${rows.length}</b> รายการ</span><button class="button secondary" id="bw-csv">${icon('download', 16)} ส่งออก CSV</button></div>${rows.length ? `<div class="bw-table-wrap"><table class="bw-table"><thead><tr><th>เลขใบยืม</th><th>รายการ</th><th>จำนวน</th><th>ผู้ยืม</th><th>ผู้อนุมัติ</th><th>วันยืม</th><th>กำหนดคืน</th><th>คืนจริง</th><th>ผล</th><th>สภาพ</th></tr></thead><tbody>${rows.map(r => `<tr><td data-l="เลขใบยืม"><button class="bw-link" data-loan="${r.l.id}">${r.l.no}</button></td><td data-l="รายการ">${h(r.x.name)}</td><td data-l="จำนวน" class="num">${r.x.qty} ${h(r.x.unit)}</td><td data-l="ผู้ยืม">${h(r.l.borrower)}</td><td data-l="ผู้อนุมัติ">${h(approval(r.l)?.by || '–')}</td><td data-l="วันยืม" class="nw">${S.thDate(r.l.start)}</td><td data-l="กำหนดคืน" class="nw">${S.thDate(S.dueOf(r.l))}</td><td data-l="คืนจริง" class="nw">${r.x.returns.length ? S.thDate(r.x.returns.at(-1).date) : '–'}</td><td data-l="ผล"><span class="bw-pill s-${S.left(r.x) ? S.status(r.l).key : result(r).startsWith('คืนช้า') ? 'soon' : 'returned'}">${result(r)}</span></td><td data-l="สภาพ">${condition(r.x)}</td></tr>`).join('')}</tbody></table></div>` : empty('ยังไม่มีประวัติที่ตรงกับตัวกรอง')}`;
+    const table = body.querySelector('.bw-table'); historyFilter.mount({ table, host: body, onChange: () => { drawHistory(); renderIcons(); } });
     body.querySelectorAll('[data-owner]').forEach(b => b.addEventListener('click', () => {
       state.dept = state.dept === b.dataset.owner ? '' : b.dataset.owner; renderBorrow(ctx);
     }));

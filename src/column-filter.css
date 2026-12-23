@@ -1,0 +1,33 @@
+/* ตัวกรองที่หัวคอลัมน์ (column-filter.js) */
+.cf{position:relative;display:inline-flex;align-items:center;vertical-align:middle;margin:-7px 0 -7px 4px}
+th .cf .ps-button{justify-content:center;gap:0;width:26px;height:26px;padding:0;border:0;border-radius:7px;background:transparent;color:inherit;box-shadow:none}
+th .cf .ps-button span{display:none}
+.cf .ps-button svg,.be-table thead th .cf .ps-button svg{display:block;width:15px;height:15px;margin:0;color:inherit;opacity:.72;transform:none!important}
+th .cf .ps-button:hover,th .cf .ps-button[aria-expanded=true]{background:rgba(20,120,130,.16)}
+.al-table th .cf .ps-button:hover,.al-table th .cf .ps-button[aria-expanded=true]{background:rgba(255,255,255,.22)}
+th .cf .ps-button:hover svg,th .cf .ps-button[aria-expanded=true] svg{opacity:1}
+th .cf .ps-button:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+th .cf.on .ps-button,th .cf.on .ps-button:hover,th .cf.on .ps-button[aria-expanded=true]{background:#fff;color:var(--teal-700);box-shadow:0 0 0 1.5px var(--teal-600)}
+.cf.on .ps-button svg{fill:currentColor;opacity:1}
+.cf.on::after{content:attr(data-count);position:absolute;top:-6px;right:-7px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#d9822b;color:#fff;font-size:10.5px;font-weight:700;line-height:16px;text-align:center;pointer-events:none}
+.cf-bar{display:none;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 0}
+.cf-bar:has(.cf-chip),.cf-bar.cf-all{display:flex}
+.mnv>.cf-bar,.table-toolbar+.cf-bar,.asset-panel-head+.cf-bar{padding:10px 16px}
+.cf-chip,.cf-clear{display:inline-flex;align-items:center;gap:6px;min-height:32px;max-width:100%;padding:0 12px;border-radius:999px;font:inherit;font-size:13px;cursor:pointer}
+.cf-chip{border:1px solid #bfe0e2;background:var(--teal-50);color:#24474f}
+.cf-chip b{flex:none;color:var(--teal-800)}
+.cf-chip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cf-chip i{flex:none;font-size:17px;font-style:normal;line-height:1;color:#5d7a82}
+.cf-chip:hover{border-color:var(--teal-600)}
+.cf-clear{border:0;background:none;color:#c0392b;text-decoration:underline;text-underline-offset:3px}
+/* จอเล็ก: ปุ่มกรองทุกคอลัมน์เรียงในแถบเลื่อนข้าง */
+.cf-bar .cf{flex:none;margin:0}
+.cf-bar.cf-all{flex-wrap:nowrap;gap:12px;overflow-x:auto;padding:10px 10px 10px 2px;scrollbar-width:none}
+.cf-bar.cf-all::-webkit-scrollbar{display:none}
+.cf-bar .cf .ps-button{width:auto;height:36px;gap:6px;border-radius:999px;font-size:13.5px}
+.cf-bar .cf .ps-button span{display:none}
+.cf-bar .cf .ps-button::before{content:attr(data-label);white-space:nowrap}
+.cf-bar .cf-chip,.cf-bar .cf-clear{flex:none}
+tr.cf-hide{display:none!important}
+.ps-pop{z-index:1300}
+@media print{.cf{display:none!important}.cf-clear,.cf-chip i{display:none}}

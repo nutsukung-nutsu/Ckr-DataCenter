@@ -25,7 +25,8 @@ function open(select, button) {
     pop.style.width = `${width / z}px`;
     pop.style.maxHeight = `${Math.max(160, Math.min(360, up ? above : below)) / z}px`;
     pop.style.left = `${Math.min(r.left, vw - width - 8) / z}px`;
-    pop.style.top = `${(up ? r.top - 6 - pop.getBoundingClientRect().height : r.bottom + 6) / z}px`;
+    const tall = pop.getBoundingClientRect().height; const top = up ? r.top - 6 - tall : r.bottom + 6;
+    pop.style.top = `${Math.max(8, Math.min(top, vh - tall - 8)) / z}px`; // ปุ่มเลื่อนพ้นจอแล้วรายการยังอยู่ในจอ
   };
   place();
 
