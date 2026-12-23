@@ -3,7 +3,7 @@ import { prettySelects } from './pretty-select.js';
 import './allocation.css';
 import * as S from './allocation-store.js';
 
-const state = { tab: 'requests', show: 'open', q: '', dept: '', role: 'staff', as: '', owner: '', poolQ: '', logQ: '', logDept: '', logYear: '', logMore: 50 };
+const state = { tab: 'requests', show: 'open', q: '', dept: '', role: 'staff', as: '', owner: '', poolQ: '', logQ: '', logDept: '', logYear: '', logState: '', logMore: 50 };
 const STEPS = ['ส่งคำขอ', 'พิจารณา', 'จัดสรร'];
 const LEDGER = { grant: ['จัดสรร', 'arrow-right-left'], return: ['รับคืน', 'package-check'], offer: ['กำหนดให้จัดสรรได้', 'list-checks'], withdraw: ['ถอนออกจากรายการจัดสรร', 'undo-2'] };
 const EVENT_ICONS = { request: 'send', approve: 'circle-check', reject: 'x', hand: 'handshake', cancel: 'x' };
@@ -45,9 +45,10 @@ export function renderAllocation(ctx) {
 
   const bar = $('.al-tabs'); const on = bar?.querySelector('[aria-selected=true]'); if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - 12; // แท็บที่เปิดอยู่ไม่หลุดขอบจอมือถือ
   const list = visible(); const count = key => list.filter(r => S.status(r).key === key).length;
-  const kpis = [['request', 'รอพิจารณา', 'inbox', count('request'), 'คำขอ'], ['approved', 'รอจัดสรร', 'search-check', count('approved'), 'คำขอ'], ['closed', 'ปิดแล้ว', 'circle-check', list.length - count('request') - count('approved'), 'คำขอ'], ['pool', 'พร้อมจัดสรร', 'package-check', S.stock().filter(a => a.ready).length, 'เครื่อง']];
-  $('#al-kpis').innerHTML = kpis.map(([key, label, ic, n, unit], i) => `<button class="al-kpi k${i + 1}" data-kpi="${key}"><i>${icon(ic, 22)}</i><span>${label}<b>${n}<small>${unit}</small></b></span></button>`).join('');
-  content.querySelectorAll('[data-kpi]').forEach(b => b.addEventListener('click', () => { if (b.dataset.kpi === 'pool') state.tab = 'pool'; else { state.tab = 'requests'; state.show = b.dataset.kpi; } again(); }));
+  const grants = S.ledger.filter(e => e.act === 'grant' && (staff || own.includes(e.from) || own.includes(e.to)));
+  const kpis = [['pool', 'พร้อมจัดสรร', 'package-check', S.stock().filter(a => a.ready).length, 'เครื่อง'], ['request', 'รอพิจารณา', 'inbox', count('request'), 'คำขอ'], ['approved', 'รอจัดสรร', 'search-check', count('approved'), 'คำขอ'], ['given', 'จัดสรรแล้ว', 'circle-check', grants.filter(e => !S.after(e)).length, 'เครื่อง']];
+  $('#al-kpis').innerHTML = kpis.map(([key, label, ic, n, unit]) => `<button class="al-kpi k-${key}" data-kpi="${key}"><i>${icon(ic, 22)}</i><span>${label}<b>${n}<small>${unit}</small></b></span></button>`).join('');
+  content.querySelectorAll('[data-kpi]').forEach(b => b.addEventListener('click', () => { if (b.dataset.kpi === 'pool') Object.assign(state, { tab: 'pool', owner: '', poolQ: '' }); else if (b.dataset.kpi === 'given') Object.assign(state, { tab: 'log', logQ: '', logDept: '', logYear: '', logState: 'out' }); else { state.tab = 'requests'; state.show = b.dataset.kpi; } again(); }));
   const body = $('#al-body');
   ({ requests: drawRequests, pool: drawPool, log: drawLog, stock: drawStock, depts: drawDepts })[state.tab]();
   renderIcons();
@@ -110,11 +111,11 @@ export function renderAllocation(ctx) {
 
   // ---------- ประวัติการจัดสรร ----------
   function drawLog() {
-    const mine = S.ledger.filter(e => e.act === 'grant' && (staff || own.includes(e.from) || own.includes(e.to))); const years = [...new Set(mine.map(e => S.fiscal(e.date)))].sort((a, b) => b - a);
+    const mine = grants; const years = [...new Set(mine.map(e => S.fiscal(e.date)))].sort((a, b) => b - a);
     const names = [...new Set(mine.flatMap(e => [e.from, e.to]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th'));
     if (!names.includes(state.logDept)) state.logDept = ''; if (!years.includes(+state.logYear)) state.logYear = '';
-    body.innerHTML = `<div class="al-bar al-logbar"><label>ค้นหา<input id="lg-q" type="search" placeholder="เลขที่ ครุภัณฑ์ ผู้รับ ผู้จัดสรร" value="${h(state.logQ)}"></label><label>หน่วยงาน<select id="lg-dept"><option value="">ทุกหน่วยงาน</option>${options(names, state.logDept)}</select></label><label>ปีงบประมาณ<select id="lg-year"><option value="">ทุกปี</option>${options(years, +state.logYear)}</select></label><button class="button secondary" id="lg-csv">${icon('download', 16)} ส่งออก CSV</button></div><div class="al-pad" id="lg-body"></div>`;
-    const rows = () => { const q = state.logQ.trim().toLocaleLowerCase(); return mine.filter(e => (!state.logDept || [e.from, e.to].includes(state.logDept)) && (!state.logYear || S.fiscal(e.date) === +state.logYear) && (!q || [e.no, e.code, e.name, e.type, e.from, e.to, e.person, e.by, e.location, e.note].join(' ').toLocaleLowerCase().includes(q))).sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at)); };
+    body.innerHTML = `<div class="al-bar al-logbar"><label>ค้นหา<input id="lg-q" type="search" placeholder="เลขที่ ครุภัณฑ์ ผู้รับ ผู้จัดสรร" value="${h(state.logQ)}"></label><label>หน่วยงาน<select id="lg-dept"><option value="">ทุกหน่วยงาน</option>${options(names, state.logDept)}</select></label><label>ปีงบประมาณ<select id="lg-year"><option value="">ทุกปี</option>${options(years, +state.logYear)}</select></label><label>สถานะ<select id="lg-state">${[['', 'ทุกสถานะ'], ['out', 'ยังไม่คืน'], ['back', 'รับคืนแล้ว']].map(([v, t]) => `<option value="${v}" ${v === (state.logState || '') ? 'selected' : ''}>${t}</option>`).join('')}</select></label><button class="button secondary" id="lg-csv">${icon('download', 16)} ส่งออก CSV</button></div><div class="al-pad" id="lg-body"></div>`;
+    const rows = () => { const q = state.logQ.trim().toLocaleLowerCase(); return mine.filter(e => (!state.logState || (state.logState === 'out' ? !S.after(e) : S.after(e)?.act === 'return')) && (!state.logDept || [e.from, e.to].includes(state.logDept)) && (!state.logYear || S.fiscal(e.date) === +state.logYear) && (!q || [e.no, e.code, e.name, e.type, e.from, e.to, e.person, e.by, e.location, e.note].join(' ').toLocaleLowerCase().includes(q))).sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at)); };
     const returned = e => {
       const next = S.after(e); if (next?.act === 'return') return `<div><strong>${S.thDate(next.date)}</strong><small class="al-sub">รับคืนโดย ${h(next.by)}</small></div>`;
       if (next) return '<span class="al-pill s-cancelled">จัดสรรต่อแล้ว</span>';
@@ -126,7 +127,7 @@ export function renderAllocation(ctx) {
         : `<div class="al-empty">${icon('history', 34)}<strong>${mine.length ? 'ไม่พบรายการที่ค้นหา' : 'ยังไม่มีประวัติการจัดสรร'}</strong></div>`;
       bindOpen(box); renderIcons(); box.querySelectorAll('[data-trail]').forEach(b => b.addEventListener('click', () => openTrail(b.dataset.trail))); box.querySelectorAll('[data-return]').forEach(b => b.addEventListener('click', () => openReturn(S.ledger[+b.dataset.return]))); box.querySelector('#lg-more')?.addEventListener('click', () => { state.logMore += 50; draw(); });
     };
-    body.querySelector('#lg-q').addEventListener('input', e => { state.logQ = e.target.value; draw(); }); body.querySelector('#lg-dept').addEventListener('change', e => { state.logDept = e.target.value; draw(); }); body.querySelector('#lg-year').addEventListener('change', e => { state.logYear = e.target.value; draw(); });
+    body.querySelector('#lg-q').addEventListener('input', e => { state.logQ = e.target.value; draw(); }); body.querySelector('#lg-dept').addEventListener('change', e => { state.logDept = e.target.value; draw(); }); body.querySelector('#lg-year').addEventListener('change', e => { state.logYear = e.target.value; draw(); }); body.querySelector('#lg-state').addEventListener('change', e => { state.logState = e.target.value; draw(); });
     body.querySelector('#lg-csv').addEventListener('click', () => {
       const cell = value => `"${String(value ?? '').replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
       const csv = [['เลขที่', 'วันที่จัดสรร', 'เลขครุภัณฑ์', 'ชื่อครุภัณฑ์', 'ประเภท', 'หน่วยงานที่จัดสรร', 'ผู้รับผิดชอบเดิม', 'จัดสรรให้ (ผู้ใช้งาน)', 'จัดสรรให้ (หน่วยงาน)', 'สถานที่ใช้งาน', 'หมายเหตุ', 'ผู้จัดสรร', 'วันที่รับคืน', 'ผู้รับคืน', 'บันทึกเมื่อ'], ...rows().map(e => { const next = S.after(e); return [e, next?.act === 'return' ? next : null]; }).map(([e, back]) => [e.no, S.thDate(e.date), e.code, e.name, e.type, e.from, e.fromPerson, e.person || 'ใช้ร่วมกันในหน่วยงาน', e.to, e.location, e.note, e.by, back ? S.thDate(back.date) : '', back?.by, `${S.thDate(e.at)} เวลา ${S.thTime(e.at)} น.`])].map(row => row.map(cell).join(',')).join('\r\n');
@@ -277,7 +278,7 @@ export function renderAllocation(ctx) {
       if (!chosen.size) return 'เลือกครุภัณฑ์อย่างน้อย 1 เครื่อง'; if (!v('to')) return 'เลือกหน่วยงานที่รับ'; if (kind === 'person' && !who) return 'ระบุผู้ใช้งานที่รับเครื่อง'; if (!v('location')) return 'กรอกสถานที่ตั้ง'; if (!v('date') || v('date') > S.today()) return 'เลือกวันที่จัดสรรไม่เกินวันนี้';
       const same = kind === 'dept' ? pool.filter(a => chosen.has(a.id) && a.department === v('to')) : []; if (same.length) return `${same.map(a => a.code).join(', ')} อยู่ที่${v('to')}อยู่แล้ว เอาออก หรือเลือกให้ผู้ใช้งานแทน`; // ให้คนในหน่วยงานเดิมได้
       const no = S.grant(chosen, ctx.userName, { to: v('to'), person: who, location: v('location'), date: v('date'), note: v('note') }); if (!no) return 'มีเครื่องที่สถานะเปลี่ยนไป ปิดหน้าต่างแล้วลองใหม่';
-      Object.assign(state, { tab: 'log', logQ: '', logDept: '', logYear: '' }); finish(d, `จัดสรร ${chosen.size} เครื่องให้${who || v('to')}แล้ว เลขที่ ${no}`);
+      Object.assign(state, { tab: 'log', logQ: '', logDept: '', logYear: '', logState: '' }); finish(d, `จัดสรร ${chosen.size} เครื่องให้${who || v('to')}แล้ว เลขที่ ${no}`);
     });
   }
 
