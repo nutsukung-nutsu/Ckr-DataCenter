@@ -3,6 +3,7 @@
 // cell keeps showing its original value ("เดิม: …"). Resolves with Map(id -> patch), or null when cancelled.
 // fields: [{ key, label, type: 'select' | 'number', options?: (draft) => string[] }]
 import { createIcons, icons } from 'lucide';
+import { columnSort } from './column-sort.js';
 import './csv-preview.css';
 import './bulk-edit.css';
 
@@ -102,7 +103,10 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
     const r = byId.get(id); const text = [r.asset_code, r.name, r.asset_type, ...Object.values(original.get(id)), ...Object.values(drafts.get(id))].join(' ').toLocaleLowerCase();
     return search.toLocaleLowerCase().split(/\s+/).filter(Boolean).every(word => text.includes(word));
   };
-  const visibleIds = () => [...drafts.keys()].filter(id => (filter === 'all' || (filter === 'picked' ? picked.has(id) : changedKeys(id).length)) && matches(id));
+  // เรียงลำดับที่หัวคอลัมน์จากค่าเดิม แถวที่กำลังแก้จึงไม่ย้ายที่ระหว่างแก้ไข
+  const sorter = columnSort();
+  const columns = [null, null, { label: 'เลขครุภัณฑ์', get: id => byId.get(id).asset_code }, ...(photos ? [null] : []), { label: 'ผลการแก้ไข', get: id => changedKeys(id).length }, ...fields.map(f => ({ id: f.key, label: f.label, get: id => original.get(id)[f.key] }))];
+  const visibleIds = () => sorter.rows(columns, [...drafts.keys()].filter(id => (filter === 'all' || (filter === 'picked' ? picked.has(id) : changedKeys(id).length)) && matches(id)));
   const cell = (id, f) => {
     const before = original.get(id)[f.key], after = drafts.get(id)[f.key], changed = before !== after;
     return `<td class="be-cell ${changed ? 'be-changed' : ''}">${control(f, after, `data-be-cell="${esc(id)}" data-be-key="${f.key}" title="คลิกเพื่อแก้ไข"`)}${changed ? `<small class="be-was">เดิม: <s>${esc(shown(f, before)) || 'ว่าง'}</s>${(f.key in overrides.get(id)) ? `<button type="button" class="be-undo" data-be-undo="${esc(id)}" data-be-key="${f.key}" title="กลับเป็นค่าเดิม">${ic('undo-2', 12)}</button>` : ''}</small>` : ''}</td>`;
@@ -140,6 +144,7 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
       const searching = document.activeElement?.matches?.('[data-be-search]') ? document.activeElement.selectionStart : null;
       bodyEl.innerHTML = bodyHtml(); footEl.innerHTML = footHtml();
       if (searching !== null) { const box = bodyEl.querySelector('[data-be-search]'); box.focus(); box.setSelectionRange(searching, searching); }
+      sorter.mount({ table: bodyEl.querySelector('.be-table'), onChange: render });
       const next = bodyEl.querySelector('.cp-table-wrap'); if (next && scroll) [next.scrollTop, next.scrollLeft] = scroll;
       const numHead = bodyEl.querySelector('.be-table th.cp-num'), pickHead = bodyEl.querySelector('.be-table th.be-pick');
       if (numHead) { const t = bodyEl.querySelector('.be-table'); t.style.setProperty('--be-num-w', `${numHead.offsetWidth}px`); t.style.setProperty('--be-code-left', `${numHead.offsetWidth + (pickHead?.offsetWidth || 0)}px`); }

@@ -1,0 +1,18 @@
+/* เรียงลำดับที่หัวคอลัมน์ (column-sort.js) */
+th[data-cs]{cursor:pointer;user-select:none}
+.cs{display:inline-grid;place-items:center;width:24px;height:24px;margin:-6px 0 -6px 4px;padding:0;border:0;border-radius:7px;background:transparent;color:inherit;vertical-align:middle;cursor:pointer}
+.cs svg,.be-table thead th .cs svg{display:block;width:17px;height:17px;margin:0;opacity:1;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.cs path{opacity:.5}
+th[data-cs]:hover .cs{background:rgba(20,120,130,.14)}
+.al-table th[data-cs]:hover .cs,.bw-table th[data-cs]:hover .cs,.ir-table th[data-cs]:hover .cs{background:rgba(255,255,255,.2)}
+.cs:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.cs[data-dir=asc],.cs[data-dir=desc],th[data-cs]:hover .cs[data-dir=asc],th[data-cs]:hover .cs[data-dir=desc]{background:#fff;color:var(--teal-700);box-shadow:0 0 0 1.5px var(--teal-600)}
+.cs[data-dir=asc] path,.cs[data-dir=desc] path{opacity:.22}
+.cs[data-dir=asc] .cs-up,.cs[data-dir=desc] .cs-down{opacity:1;stroke-width:3.2}
+/* จอเล็กที่แสดงตารางเป็นการ์ด */
+.cs-bar{display:flex;align-items:center;gap:8px;padding:10px 0;color:#36585f;font-size:14px;font-weight:600}
+.cs-bar>span{flex:none}.cs-bar>div{position:relative;flex:1;min-width:0}
+.cs-bar>button{flex:none;height:40px;padding:0 12px;border:1px solid var(--teal-600);border-radius:10px;background:var(--teal-50);color:var(--teal-800);font:inherit;cursor:pointer}
+.cs-bar>button[hidden]{display:none}
+.ps-pop{z-index:1300}
+@media print{.cs,.cs-bar{display:none!important}}

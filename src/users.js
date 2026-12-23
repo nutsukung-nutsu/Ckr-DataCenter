@@ -1,5 +1,6 @@
 import { downloadUserTemplate, reviewUserCsv } from './users-csv.js';
 import { ROLES, PERMISSIONS, roleInfo, roleLabel } from './roles.js';
+import { columnSort, sortTable } from './column-sort.js';
 import './users.css';
 
 const MIGRATION_FILE = 'supabase/migrations/202612150001_four_level_user_roles.sql';
@@ -17,6 +18,7 @@ const demoInvites = [{ email: 'new.staff@ckr.ac.th', full_name: 'บุคลา
 
 let search = '';
 let roleFilter = 'all';
+const userSort = columnSort(); const inviteSort = columnSort(); const matrixSort = columnSort(); // เรียงลำดับที่หัวคอลัมน์
 
 export async function renderUserAccess(context) {
   const { content, departments = [], supabase, session, supabaseUrl, icon, renderIcons, toast, escapeHtml } = context;
@@ -123,7 +125,8 @@ export async function renderUserAccess(context) {
 
   function visibleUsers() {
     const term = search.trim().toLowerCase();
-    return users.filter(user => (roleFilter === 'all' || roleInfo(user.role)?.key === roleFilter) && (!term || `${user.email} ${user.full_name || ''}`.toLowerCase().includes(term)));
+    const columns = [{ label: 'ผู้ใช้งาน', get: user => user.full_name || user.email }, { label: 'สิทธิ์', get: user => roleLabel(user.role) }, { label: 'หน่วยงาน', get: user => departmentNames(user.department_ids).join(', ') }, { label: 'สถานะ', get: user => (user.is_active === false ? 'ปิดใช้งาน' : 'ใช้งานได้') }, { label: 'เข้าใช้ล่าสุด', get: user => user.last_sign_in_at }, null];
+    return userSort.rows(columns, users.filter(user => (roleFilter === 'all' || roleInfo(user.role)?.key === roleFilter) && (!term || `${user.email} ${user.full_name || ''}`.toLowerCase().includes(term))));
   }
 
   function userRows() {
@@ -171,8 +174,15 @@ export async function renderUserAccess(context) {
         <div class="table-scroll"><table class="user-table"><thead><tr><th>ผู้ใช้งาน</th><th>สิทธิ์</th><th>หน่วยงาน</th><th>สถานะ</th><th>เข้าใช้ล่าสุด</th><th>รหัสผ่าน</th></tr></thead><tbody id="user-rows">${userRows()}</tbody></table></div>
       </section>
       ${matrix()}`;
+    mountSorts();
     bind();
     renderIcons();
+  }
+
+  function mountSorts() {
+    userSort.mount({ table: content.querySelector('.user-table'), onChange: redrawRows });
+    const inviteTable = content.querySelector('.user-invites table'); if (inviteTable) sortTable(inviteSort, inviteTable);
+    sortTable(matrixSort, content.querySelector('.permission-matrix table'), { text: cell => cell.querySelector('[aria-label]')?.getAttribute('aria-label') || cell.textContent });
   }
 
   function redrawRows() {

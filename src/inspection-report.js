@@ -1,5 +1,6 @@
 // รายงานตรวจสอบครุภัณฑ์ รายเดือน / ประจำปี (ปีงบประมาณ 1 ต.ค. – 30 ก.ย.)
 // Data: it_asset_history rows with action = 'inspect' (written by record_asset_inspection).
+import { columnSort } from './column-sort.js';
 import './inspection-report.css';
 
 const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
@@ -11,6 +12,8 @@ function bkk(d) { // Date → {y, m, d, hh, mm} in Asia/Bangkok
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(d)).map(x => [x.type, x.value]));
   return { y: +p.year, m: +p.month - 1, d: +p.day, hh: p.hour, mm: p.minute };
 }
+const reportSort = columnSort(); // เรียงลำดับที่หัวคอลัมน์
+const reportColumns = () => [null, { label: 'เลขครุภัณฑ์', get: r => r.a.asset_code }, { label: 'รายการ', get: r => r.a.name }, { label: 'หน่วยงาน', get: r => r.a.department }, { label: 'สถานที่', get: r => r.a.location }, { label: 'ผลการตรวจสอบ', get: r => r.last?.changes?.result || (r.last ? '' : 'ยังไม่ตรวจ') }, { label: 'วันที่ตรวจ', get: r => r.last?.changed_at }, { label: 'ผู้ตรวจ', get: r => r.last?.changed_by_name }, ...(state.mode === 'year' ? [{ label: 'จำนวนครั้ง', get: r => r.list.length }] : []), { label: 'หมายเหตุ', get: r => r.last?.changes?.note }];
 const fyOf = t => (t.m >= 9 ? t.y + 1 : t.y); // ค.ศ. fiscal year
 const thDate = d => { const t = bkk(d); return `${t.d} ${SHORT[t.m]} ${t.y + 543}`; };
 const thDateTime = d => { const t = bkk(d); return `${t.d} ${SHORT[t.m]} ${t.y + 543} · เวลา ${t.hh}:${t.mm} น.`; };
@@ -99,7 +102,7 @@ function layoutA(rows, s, results, icon, esc, hist) {
   return `<div class="ir-kpis">${card('k-all', 'boxes', 'ครุภัณฑ์ทั้งหมด', s.total, 'รายการ')}${card('k-done', 'clipboard-check', 'ตรวจแล้ว', s.done, `${s.pct}% ของทั้งหมด`)}${card('k-todo', 'clock-alert', 'ยังไม่ได้ตรวจ', s.todo, 'รายการ')}${card('k-bad', 'triangle-alert', 'พบปัญหา', s.problems, 'ชำรุด / ซ่อม / รอจำหน่าย')}</div>
   <div class="ir-grid"><section class="panel ir-box ir-prog-box"><h3>${icon('gauge', 16)} ความคืบหน้าการตรวจ</h3><div class="ir-prog"><div class="ir-ring" style="--p:${s.pct}"><div><b>${s.pct}%</b><small>ตรวจแล้ว</small></div></div><div class="ir-prog-side"><p class="ir-progress-text"><b>${s.done}</b> จาก ${s.total} รายการ</p><div class="ir-stack">${s.list.map(([r, n]) => `<i class="${tone(results, r)}" style="flex:${n}" title="${esc(r)} ${n}"></i>`).join('')}${s.todo ? `<i class="is-none" style="flex:${s.todo}" title="ยังไม่ตรวจ ${s.todo}"></i>` : ''}</div><div class="ir-stack-legend">${s.list.map(([r, n]) => `<span><i class="${tone(results, r)}"></i>${esc(r)} ${n}</span>`).join('')}<span><i class="is-none"></i>ยังไม่ตรวจ ${s.todo}</span></div></div></div></section>
   <section class="panel ir-box"><h3>${icon('chart-bar', 16)} สรุปผลการตรวจสอบ</h3>${s.list.length ? s.list.map(([r, n]) => `<div class="ir-bar"><span><i class="ir-swatch ${tone(results, r)}"></i>${esc(r)}</span><div><i class="${tone(results, r)}" style="width:${n * 100 / max}%"></i></div><b>${n}</b></div>`).join('') : `<div class="ir-empty-state">${icon('clipboard-list', 34)}<b>ยังไม่มีการตรวจในช่วงนี้</b><span>เปิดข้อมูลครุภัณฑ์ แล้วกด "บันทึกการตรวจสอบ" เพื่อเริ่มตรวจ</span></div>`}</section></div>
-  <section class="panel ir-box"><div class="ir-tabs">${tabs.map(([k, l, n]) => `<button type="button" data-ir-filter="${k}" class="${state.filter === k ? 'active' : ''}">${l} <small>${n}</small></button>`).join('')}</div>${detailTable(filterRows(rows, results), results, esc, false, hist)}</section>`;
+  <section class="panel ir-box"><div class="ir-tabs">${tabs.map(([k, l, n]) => `<button type="button" data-ir-filter="${k}" class="${state.filter === k ? 'active' : ''}">${l} <small>${n}</small></button>`).join('')}</div>${detailTable(reportSort.rows(reportColumns(), filterRows(rows, results)), results, esc, false, hist)}</section>`;
 }
 
 function toCsv(rows) {
@@ -140,7 +143,7 @@ export async function renderInspectionReport({ content, supabase, assets: allAss
     scope.innerHTML = `<b>${esc(periodLabel())}</b> · ${esc(scopeLabel() || 'ครุภัณฑ์ทั้งหมด')}`;
     if (focused) filters.querySelector(`[data-ir-f="${focused}"]`)?.focus({ preventScroll: true });
   };
-  const paintBody = () => { body.innerHTML = layoutA(rows, s, results, icon, esc, openHistory ? icon('file-clock', 17) : ''); hasBody = true; };
+  const paintBody = () => { body.innerHTML = layoutA(rows, s, results, icon, esc, openHistory ? icon('file-clock', 17) : ''); reportSort.mount({ table: body.querySelector('.ir-table'), onChange: () => { paintBody(); renderIcons(); } }); hasBody = true; };
   const refresh = async () => {
     const my = ++token;
     paintFilters();
@@ -171,7 +174,7 @@ export async function renderInspectionReport({ content, supabase, assets: allAss
     else if (t.dataset.irMode && t.dataset.irMode !== state.mode) { state.mode = t.dataset.irMode; state.filter = 'all'; paintTop(); refresh(); }
     else if (t.dataset.irFilter) { state.filter = t.dataset.irFilter; paintBody(); renderIcons(); }
     else if (t.id === 'ir-print') window.print();
-    else if (t.id === 'ir-csv') { const url = URL.createObjectURL(new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' })); const link = Object.assign(document.createElement('a'), { href: url, download: `รายงานตรวจสอบครุภัณฑ์-${[periodLabel(), scopeLabel()].filter(Boolean).join('-').replace(/[\s·/]+/g, '-')}.csv` }); link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+    else if (t.id === 'ir-csv') { const url = URL.createObjectURL(new Blob([toCsv(reportSort.rows(reportColumns(), rows))], { type: 'text/csv;charset=utf-8' })); const link = Object.assign(document.createElement('a'), { href: url, download: `รายงานตรวจสอบครุภัณฑ์-${[periodLabel(), scopeLabel()].filter(Boolean).join('-').replace(/[\s·/]+/g, '-')}.csv` }); link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
   });
   paintTop();
   renderIcons();

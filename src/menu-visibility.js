@@ -1,6 +1,7 @@
 // Which menus general users see. Set per role by staff in ตั้งค่าระบบ › เมนูของผู้ใช้งาน.
 // This hides menus and pages only; what data a role can read or change is decided by RLS.
 // Keep the keys in sync with supabase/migrations/202612220006_menu_visibility.sql
+import { columnSort, sortTable } from './column-sort.js';
 import { roleInfo } from './roles.js';
 import './menu-visibility.css';
 
@@ -70,6 +71,7 @@ export function renderMenuVisibility({ root, supabase, icon, renderIcons, toast 
     <div class="mnv-previews"></div>
     <p class="settings-footnote">บันทึกทันทีเมื่อกดเปิดหรือปิด · ผู้ใช้จะเห็นผลเมื่อเข้าสู่ระบบหรือรีเฟรชหน้าเว็บ · ผู้ดูแลระบบสูงสุด เจ้าหน้าที่ไอที และเจ้าหน้าที่พัสดุ เห็นทุกเมนูเสมอ</p>`;
   drawPreview();
+  sortTable(columnSort(), root.querySelector('.mnv-table'), { text: cell => cell.querySelector('.mnv-menu strong, .mnv-switch span')?.textContent || cell.textContent });
   root.querySelector('.mnv-table').addEventListener('change', async event => {
     const box = event.target, visible = box.checked;
     const menu = MENUS.find(item => item.key === box.dataset.menu);
