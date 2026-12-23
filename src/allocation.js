@@ -250,7 +250,7 @@ export function renderAllocation(ctx) {
   // งานไอทีหรืองานพัสดุเลือกครุภัณฑ์จากทะเบียนของทุกหน่วยงาน แล้วจัดสรรให้หน่วยงานหรือผู้ใช้งานคนใดคนหนึ่ง
   function openGrant(first) {
     if (!canGrant) return;
-    const every = S.stock(); const pool = every.filter(a => a.usable); const owners = ctx.departments.filter(name => pool.some(a => a.department === name)); const skipped = every.length - pool.length;
+    const every = S.stock(); const pool = every.filter(a => a.usable); const owners = ctx.departments; const skipped = every.length - pool.length;
     if (!pool.length) { toast('ยังไม่มีครุภัณฑ์ที่จัดสรรได้ในทะเบียน', true); return; }
     let owner = first ? '' : owners.includes(state.owner) ? state.owner : ''; let type = ''; let kind = 'dept'; let q = ''; const chosen = new Set(first ? [first] : []);
     const choice = (value, ic, title, text) => `<label class="al-choice ok"><input type="radio" name="kind" value="${value}" ${kind === value ? 'checked' : ''}><i>${icon(ic, 19)}</i><span><strong>${title}</strong><small>${text}</small></span></label>`;
@@ -260,14 +260,16 @@ export function renderAllocation(ctx) {
     const $d = selector => d.modal.querySelector(selector); const to = $d('[name=to]'); const person = $d('[name=person]');
     const list = () => {
       const rows = pool.filter(a => (!owner || a.department === owner) && (!type || a.type === type) && match(a, q)).sort((a, b) => Number(chosen.has(b.id)) - Number(chosen.has(a.id)) || Number(b.ready) - Number(a.ready) || a.code.localeCompare(b.code));
-      $d('#gr-more').innerHTML = more(rows.length); $d('#gr-list').innerHTML = rows.slice(0, 100).map(a => `<li class="${chosen.has(a.id) ? 'on' : ''}"><input type="checkbox" id="gr-${h(a.id)}" value="${h(a.id)}" ${chosen.has(a.id) ? 'checked' : ''}>${thumb(a.id)}<label for="gr-${h(a.id)}">${assetText(a, `${a.type} · ${a.department || 'ยังไม่มีหน่วยงาน'}`)}</label>${readyPill(a)}${viewButton(a.id)}</li>`).join('') || '<li class="none">ไม่พบครุภัณฑ์ที่ค้นหา</li>'; bindOpen($d('#gr-list')); renderIcons();
+      $d('#gr-more').innerHTML = more(rows.length); $d('#gr-list').innerHTML = rows.slice(0, 100).map(a => `<li class="${chosen.has(a.id) ? 'on' : ''}"><input type="checkbox" id="gr-${h(a.id)}" value="${h(a.id)}" ${chosen.has(a.id) ? 'checked' : ''}>${thumb(a.id)}<label for="gr-${h(a.id)}">${assetText(a, `${a.type} · ${a.department || 'ยังไม่มีหน่วยงาน'}`)}</label>${readyPill(a)}${viewButton(a.id)}</li>`).join('') || `<li class="none">${owner && !pool.some(a => a.department === owner) ? `${h(owner)}ยังไม่มีครุภัณฑ์ที่จัดสรรได้ในทะเบียน` : 'ไม่พบครุภัณฑ์ที่ตรงกับตัวกรอง'}</li>`; bindOpen($d('#gr-list')); renderIcons();
     };
+    // จำนวนเครื่องที่เลือกได้ของแต่ละหน่วยงาน ตามประเภทที่กรองอยู่
+    const tally = () => { const found = pool.filter(a => !type || a.type === type); [...$d('#gr-owner').options].forEach(o => { o.dataset.count = o.value ? found.filter(a => a.department === o.value).length : found.length; }); };
     const count = () => { $d('#gr-n').textContent = `เลือกแล้ว ${chosen.size} เครื่อง`; };
     const people = () => { const names = ctx.peopleOf(to.value); person.innerHTML = `<option value="">เลือกผู้ใช้งาน</option>${options(names)}<option value="+">พิมพ์ชื่ออื่น</option>`; if (!names.length) person.value = '+'; person.dispatchEvent(new Event('change')); };
     const targets = () => { const keep = to.value; to.innerHTML = `<option value="">เลือกหน่วยงาน</option>${options(ctx.departments, keep)}`; to.dispatchEvent(new Event('change')); };
     const fields = () => { $d('#gr-who').hidden = kind !== 'person'; $d('#gr-new').hidden = kind !== 'person' || person.value !== '+'; };
-    to.addEventListener('change', people); person.addEventListener('change', fields); targets(); list(); count();
-    $d('#gr-owner').addEventListener('change', e => { owner = e.target.value; list(); }); $d('#gr-type').addEventListener('change', e => { type = e.target.value; list(); }); $d('#gr-q').addEventListener('input', e => { q = e.target.value.trim().toLocaleLowerCase(); list(); });
+    to.addEventListener('change', people); person.addEventListener('change', fields); targets(); tally(); list(); count();
+    $d('#gr-owner').addEventListener('change', e => { owner = e.target.value; list(); }); $d('#gr-type').addEventListener('change', e => { type = e.target.value; tally(); list(); }); $d('#gr-q').addEventListener('input', e => { q = e.target.value.trim().toLocaleLowerCase(); list(); });
     d.modal.querySelectorAll('[name=kind]').forEach(x => x.addEventListener('change', () => { kind = x.value; fields(); }));
     $d('#gr-list').addEventListener('change', e => { chosen[e.target.checked ? 'add' : 'delete'](e.target.value); e.target.closest('li').classList.toggle('on', e.target.checked); count(); });
     d.onSubmit(f => {
