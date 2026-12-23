@@ -41,7 +41,7 @@ export function status(loan) {
   if (asking(loan)) return { key: 'asked', label: 'ขอขยายวันคืน' };
   if (days === 0) return { key: 'soon', label: 'ครบกำหนดวันนี้' };
   if (days <= 3) return { key: 'soon', label: `เหลือ ${days} วัน` };
-  return { key: 'out', label: 'กำลังยืม' };
+  return { key: 'out', label: 'อยู่ระหว่างยืม-คืน' };
 }
 
 // จำนวนว่างต่ำสุดในช่วงวันที่เลือก
