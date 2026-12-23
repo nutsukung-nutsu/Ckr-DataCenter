@@ -141,7 +141,8 @@ export async function renderReport({ content, view, supabase, assets, categoryOf
   };
 
   // ---------- โครงหน้า ----------
-  content.innerHTML = `<div class="ir-page rp-page">${reportTabs(view, icon, visible)}<div class="page-heading ir-heading"><div><h1>${def.title}</h1><p>${def.sub}</p></div><div class="heading-actions">${canExport ? `<button type="button" class="button secondary" data-rp="csv">${icon('file-down', 16)} ส่งออก CSV</button>` : ''}<button type="button" class="button primary" data-rp="print">${icon('printer', 16)} พิมพ์ / PDF</button></div></div>
+  const guideButton = `<button type="button" class="button secondary rp-guide-btn" data-rp="guide">${icon('book-open', 16)} คู่มือค่าเสื่อมราคา</button>`;
+  content.innerHTML = `<div class="ir-page rp-page">${reportTabs(view, icon, visible)}<div class="page-heading ir-heading"><div><h1>${def.title}</h1><p>${def.sub}</p></div><div class="heading-actions">${def.guide ? guideButton : ''}${canExport ? `<button type="button" class="button secondary" data-rp="csv">${icon('file-down', 16)} ส่งออก CSV</button>` : ''}<button type="button" class="button primary" data-rp="print">${icon('printer', 16)} พิมพ์ / PDF</button></div></div>
     <div class="rp-banner" hidden></div><div class="rp-filters"></div><p class="ir-scope"></p><div class="ir-body ir-layout-a irc-2"><div class="ir-loading">กำลังโหลดข้อมูล…</div></div>${signatures(['ผู้จัดทำรายงาน', 'หัวหน้างานพัสดุ', 'ผู้อำนวยการ'])}</div>`;
   const page = content.querySelector('.rp-page'); const el = q => page.querySelector(q);
   const filters = el('.rp-filters'), body = el('.ir-body'), banner = el('.rp-banner');
@@ -200,7 +201,6 @@ export async function renderReport({ content, view, supabase, assets, categoryOf
     document.body.append(pop); renderIcons(); pop.querySelector('.af-close').focus();
   };
   const openGuide = () => popup({ ic: 'book-open', title: 'คู่มือค่าเสื่อมราคา', sub: 'หลักเกณฑ์ที่ระบบใช้คำนวณ และเอกสารอ้างอิง', html: guideHtml(icon) });
-  const guideButton = `<button type="button" class="button secondary rp-guide-btn" data-rp="guide">${icon('book-open', 16)} คู่มือค่าเสื่อมราคา</button>`;
   const openSchedule = r => popup({ ic: 'trending-down', title: 'ค่าเสื่อมรายปี', sub: `${esc(r.a.name || '—')} · ${esc(r.a.asset_code || '—')}`, foot: guideButton,
     html: `<dl class="rp-facts"><div><dt>ราคาทุน</dt><dd>${baht(r.cost)} บาท</dd></div><div><dt>วันที่ได้รับ</dt><dd>${thDate(r.got)}</dd></div><div><dt>อายุการใช้งาน</dt><dd>${r.life} ปี</dd></div><div><dt>ค่าเสื่อมต่อเดือน</dt><dd>${baht((r.cost - 1) / r.months)} บาท</dd></div></dl><div class="ir-table-wrap"><table class="ir-table"><thead><tr><th>ปีงบประมาณ</th><th>ค่าเสื่อมประจำปี</th><th>ค่าเสื่อมสะสม</th><th>มูลค่าสุทธิ</th></tr></thead><tbody>${schedule(r).map(y => `<tr class="${y.fy === s.fy ? 'rp-now' : ''}"><td class="ir-num">${y.fy}</td><td class="rp-r">${baht(y.year)}</td><td class="rp-r">${baht(y.total)}</td><td class="rp-r">${baht(y.net)}</td></tr>`).join('')}</tbody></table></div>` });
   const csv = () => {
