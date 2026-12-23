@@ -10,6 +10,10 @@ const EVENT_ICONS = { book: 'send', approve: 'circle-check', out: 'package-open'
 const clampLoan = days => Math.min(366, Math.max(1, days));
 
 const fail = (ctx, error) => ctx.toast(error.message, true);
+// เรียงตามเลขครุภัณฑ์จากน้อยไปมาก (/9 มาก่อน /10) ของที่ไม่มีเลข เช่น วัสดุ เรียงตามชื่อไว้ท้าย
+const numbered = new Intl.Collator('th', { numeric: true });
+const byCode = (a, b) => (!a.code - !b.code) || numbered.compare(a.code || '', b.code || '') || numbered.compare(a.name || '', b.name || '');
+
 export function renderBorrow(ctx) {
   prettySelects(ctx.content);
   S.remote.changed = async () => { ctx.assets = await ctx.reloadAssets(); };
@@ -171,7 +175,7 @@ export function renderBorrow(ctx) {
   }
   function loanCard(l) {
     const total = S.span(l.start, S.dueOf(l)); const status = S.status(l); const key = status.key;
-    const items = l.lines.map(x => ({ x, item: S.itemOf(x.item) })); const first = items[0];
+    const items = [...l.lines].sort(byCode).map(x => ({ x, item: S.itemOf(x.item) })); const first = items[0];
     const back = l.state === 'returned' ? l.lines.flatMap(x => x.returns.map(r => r.date)).sort().at(-1) : null;
     const [label, date] = back ? ['คืนแล้วเมื่อ', back] : ['กำหนดคืน', S.dueOf(l)];
     const gone = Math.min(100, Math.max(6, S.span(l.start, S.today()) / total * 100));
@@ -259,7 +263,7 @@ export function renderBorrow(ctx) {
   }
   function drawHome() {
     const tests = { all: () => true, free: x => x.st.free > 0, out: x => x.st.now.length > 0, late: x => x.st.late };
-    const base = db.items.filter(matchItem).map(i => ({ i, st: stats(i) })).filter(({ i, st }) => hit(`${i.name} ${i.code} ${i.department} ${st.now.map(l => `${l.borrower} ${l.no}`).join(' ')}`));
+    const base = db.items.filter(matchItem).sort(byCode).map(i => ({ i, st: stats(i) })).filter(({ i, st }) => hit(`${i.name} ${i.code} ${i.department} ${st.now.map(l => `${l.borrower} ${l.no}`).join(' ')}`));
     const rows = base.filter(tests[state.show]);
     body.innerHTML = `<div class="bw-chips">${[['all', 'ทั้งหมด'], ['free', 'ว่างวันนี้'], ['out', 'กำลังถูกยืม'], ['late', 'เกินกำหนด']].map(([k, t]) => `<button data-show="${k}" class="${k === state.show ? 'active' : ''}">${t} <small>${base.filter(tests[k]).length}</small></button>`).join('')}</div>
       ${rows.length ? `${cardGroups(rows)}${rows.length > state.more ? `<button class="button secondary bw-more" id="bw-more">แสดงเพิ่ม (เหลือ ${rows.length - state.more} รายการ)</button>` : ''}` : empty(db.items.length ? 'ไม่พบอุปกรณ์ที่ตรงกับตัวกรอง' : 'ยังไม่มีของที่ให้ยืม')}`;
@@ -387,7 +391,7 @@ export function renderBorrow(ctx) {
 
   // ---------- ประวัติ ----------
   function historyRows() {
-    return db.loans.flatMap(l => l.lines.map(x => ({ l, x, i: S.itemOf(x.item) }))).filter(({ l, x, i }) => matchItem(i) && hit(`${x.name} ${x.code} ${l.borrower} ${l.no} ${l.purpose}`)).sort((a, b) => b.l.start.localeCompare(a.l.start));
+    return db.loans.flatMap(l => l.lines.map(x => ({ l, x, i: S.itemOf(x.item) }))).filter(({ l, x, i }) => matchItem(i) && hit(`${x.name} ${x.code} ${l.borrower} ${l.no} ${l.purpose}`)).sort((a, b) => b.l.start.localeCompare(a.l.start) || byCode(a.x, b.x));
   }
   function approval(l) { return l.events.filter(e => e.type === 'approve' || (l.rejected && e.type === 'cancel')).at(-1); }
   function result({ l, x }) {
@@ -463,7 +467,7 @@ export function renderBorrow(ctx) {
       d.$('[type=submit]').textContent = mode === 'request' ? 'ส่งคำขอยืม' : 'บันทึกข้อมูลการยืม';
     }
     function paintItems() {
-      const chosen = db.items.filter(i => cart.has(i.id)); const box = d.$('#bf-items'); const top = box.querySelector('.bw-pick')?.scrollTop || 0;
+      const chosen = db.items.filter(i => cart.has(i.id)).sort(byCode); const box = d.$('#bf-items'); const top = box.querySelector('.bw-pick')?.scrollTop || 0;
       const from = [...new Set(chosen.map(i => i.department))];
       const tag = i => `<span class="${cart.get(i.id) > freeOf(i) ? 'over' : ''}">${h(i.name)}${i.kind === 'supply' ? ` × ${cart.get(i.id)}` : ''}<button type="button" data-x="${h(i.id)}" aria-label="นำ ${h(i.name)} ออก">${icon('x', 14)}</button></span>`;
       d.$('#bf-cart').innerHTML = chosen.length ? `<div class="bw-cart"><b>เลือกแล้ว ${chosen.length} รายการ${from.length > 1 ? ` จาก ${from.length} หน่วยงาน` : ''}</b>${from.length > 1 ? `${from.map(name => `<div class="bw-cart-dep"><small>${h(name)}</small>${chosen.filter(i => i.department === name).map(tag).join('')}</div>`).join('')}<p class="bw-split">${icon('split', 15)} ระบบจะส่งคำขอแยกเป็น ${from.length} ใบ ให้แต่ละหน่วยงานอนุมัติของตัวเอง</p>` : chosen.map(tag).join('')}</div>` : '';
@@ -474,7 +478,7 @@ export function renderBorrow(ctx) {
     function paintList(box, top) {
       const list = mine.filter(i => !owner || i.department === owner).filter(i => !q || `${i.name} ${i.code} ${i.department}`.toLocaleLowerCase().includes(q));
       const first = i => state.depts.includes(i.department) ? 0 : 1;
-      list.sort((a, b) => first(a) - first(b) || a.department.localeCompare(b.department, 'th') || (b.id === item) - (a.id === item));
+      list.sort((a, b) => first(a) - first(b) || a.department.localeCompare(b.department, 'th') || byCode(a, b));
       const grouped = new Set(list.map(i => i.department)).size > 1;
       box.innerHTML = `<div class="bw-pick">${list.map((i, at) => { const head = grouped && list[at - 1]?.department !== i.department ? `<div class="bw-opt-head">${h(i.department)}</div>` : ''; const free = freeOf(i); const n = cart.get(i.id); const over = n > free;
         return `${head}<div class="bw-opt ${n ? 'on' : ''} ${over ? 'over' : ''} ${!free && !n ? 'none' : ''}"><label><input type="checkbox" data-c="${i.id}" ${n ? 'checked' : ''} ${!free && !n ? 'disabled' : ''}>${thumb(i)}<span><strong>${h(i.name)}</strong><small>${h([i.code, i.department].filter(Boolean).join(' · '))}</small></span></label><span class="bw-free">${mode === 'returned' ? '' : free ? `ว่าง ${free} ${h(i.unit)}` : 'ไม่ว่างช่วงนี้'}</span>${n && i.kind === 'supply' ? `<span class="bw-qty"><button type="button" data-s="${i.id}" data-by="-1" aria-label="ลด">−</button><input type="number" min="1" max="${i.qty}" value="${n}" data-qty="${i.id}" aria-label="จำนวน ${h(i.name)}"><button type="button" data-s="${i.id}" data-by="1" aria-label="เพิ่ม">+</button></span>` : ''}</div>`; }).join('') || empty('ไม่พบของที่ค้นหา')}</div>`;
@@ -500,7 +504,7 @@ export function renderBorrow(ctx) {
       if (!dept) throw new Error(record ? 'เลือกหน่วยงานผู้ยืม' : 'บัญชีนี้ยังไม่ได้กำหนดหน่วยงาน ให้ผู้ดูแลระบบกำหนดก่อนจึงจะยืมได้');
       if (mode === 'returned' && (!returned || returned < start || returned > S.today())) throw new Error('วันที่คืนจริงต้องอยู่ระหว่างวันยืมถึงวันนี้');
       const person = who === ctx.userName ? { id: ctx.userId } : people.find(p => p.name === who);
-      const data = { borrower: who, borrower_id: person?.id || '', borrower_dept: dept, phone: '', purpose: '', start, due, lines: [...cart].map(([id, qty]) => ({ item: id, qty })) };
+      const data = { borrower: who, borrower_id: person?.id || '', borrower_dept: dept, phone: '', purpose: '', start, due, lines: [...cart].sort(([a], [b]) => byCode(S.itemOf(a), S.itemOf(b))).map(([id, qty]) => ({ item: id, qty })) };
       const made = own ? await S.actions.request(data, ctx.userName) : await S.actions.record({ ...data, state: mode, returned: mode === 'returned' ? returned : '' }, ctx.userName);
       const verb = mode === 'request' ? 'ส่งคำขอยืม' : 'บันทึกการยืม';
       d.close(); draw(); toast(made.length > 1 ? `${verb}แล้ว ${made.length} ใบ แยกตามหน่วยงานเจ้าของ` : `${verb} ${made[0]} แล้ว`);
@@ -532,7 +536,7 @@ export function renderBorrow(ctx) {
     const actions = (myOut(loan) ? borrowerButtons(loan) : '') + answerButtons(loan) + (loan.extend_due ? foot.replace(/<button[^>]*data-a="extend">[^<]*<\/button>/, '') : foot);
     const d = dialog({ title: `ใบยืม ${loan.no}`, sub: [loan.borrower, loan.borrower_dept].filter(Boolean).join(' · '), ic: 'clipboard-list', foot: actions, html:
       `<section class="af-section"><div class="bw-sum"><div>${pill(loan)}<p>${h([loan.purpose, loan.phone && `โทร. ${loan.phone}`].filter(Boolean).join(' · ') || `ของ${loan.owner || 'หน่วยงานเจ้าของ'}`)}</p></div><strong><em>รวมระยะเวลาการยืมทั้งสิ้น</em>${total}<small> วัน</small></strong></div>${steps(loan)}<div class="bw-loan-dates"><span>ยืม ${S.thDate(loan.start)}</span><span>กำหนดคืน ${S.thDate(S.dueOf(loan))}</span></div>${notices(loan, '', true)}</section>
-       <section class="af-section"><h3 class="bw-h3">รายการที่ยืม ${loan.lines.length} รายการ</h3><ul class="bw-lines">${loan.lines.map(x => `<li><span><strong>${h(x.name)}</strong><small>${h(x.code)}</small></span><span>${x.qty} ${h(x.unit)}</span><span class="bw-pill ${S.left(x) ? 's-out' : condition(x) === 'ปกติ' ? 's-returned' : 's-overdue'}">${S.left(x) ? (x.returns.length ? `ค้าง ${S.left(x)}` : loan.state === 'out' ? 'ยังไม่คืน' : loan.state === 'request' ? 'รออนุมัติ' : 'รอส่งมอบ') : `คืนแล้ว · ${condition(x)}`}</span></li>`).join('')}</ul></section>
+       <section class="af-section"><h3 class="bw-h3">รายการที่ยืม ${loan.lines.length} รายการ</h3><ul class="bw-lines">${[...loan.lines].sort(byCode).map(x => `<li><span><strong>${h(x.name)}</strong><small>${h(x.code)}</small></span><span>${x.qty} ${h(x.unit)}</span><span class="bw-pill ${S.left(x) ? 's-out' : condition(x) === 'ปกติ' ? 's-returned' : 's-overdue'}">${S.left(x) ? (x.returns.length ? `ค้าง ${S.left(x)}` : loan.state === 'out' ? 'ยังไม่คืน' : loan.state === 'request' ? 'รออนุมัติ' : 'รอส่งมอบ') : `คืนแล้ว · ${condition(x)}`}</span></li>`).join('')}</ul></section>
        <section class="af-section"><h3 class="bw-h3">ลำดับเหตุการณ์</h3><ol class="bw-events">${loan.events.map((e, n) => `<li class="e-${e.type}"><i>${icon(EVENT_ICONS[e.type], 15)}</i><div><strong>${n + 1}. ${h(eventText(e))}</strong><small>${e.dateOnly ? S.thStamp(e.at).split(' · ')[0] : S.thStamp(e.at)}</small>${e.by ? `<small class="bw-actor">${actorRole(e)}: <b>${h(e.by)}</b></small>` : ''}</div></li>`).join('')}</ol></section>` });
     bindNotices(d.modal, () => d.close());
     d.$$('[data-a]').forEach(b => b.addEventListener('click', () => {
@@ -549,7 +553,7 @@ export function renderBorrow(ctx) {
   }
 
   function openReturn(loan) {
-    const lines = loan.lines.map((x, index) => ({ x, index })).filter(({ x }) => S.left(x));
+    const lines = loan.lines.map((x, index) => ({ x, index })).filter(({ x }) => S.left(x)).sort((a, b) => byCode(a.x, b.x));
     const d = dialog({ title: 'รับคืน', sub: `${loan.no} · ${loan.borrower}`, ic: 'undo-2', submit: 'ยืนยันรับคืน', html: `<section class="af-section"><p class="bw-plain">เอาเครื่องหมายออกหรือลดจำนวน ถ้ายังคืนไม่ครบ</p><ul class="bw-back">${lines.map(({ x, index }) => `<li><label><input type="checkbox" checked data-i="${index}"><span><strong>${h(x.name)}</strong><small>${h(x.code || `ยังค้าง ${S.left(x)} ${x.unit}`)}</small></span></label><label class="field"><span class="field-label">จำนวนคืน</span><input type="number" min="1" max="${S.left(x)}" value="${S.left(x)}" data-n="${index}"></label><label class="field"><span class="field-label">สภาพ</span><select data-cond="${index}">${S.CONDITIONS.map(c => `<option>${c}</option>`).join('')}</select></label></li>`).join('')}</ul><label class="field"><span class="field-label">หมายเหตุ</span><textarea id="br-note" maxlength="500" placeholder="เช่น สายชำรุด 1 เส้น"></textarea></label></section>` });
     d.onSubmit(async () => {
       const rows = d.$$('[data-i]:checked').map(c => ({ index: +c.dataset.i, qty: +d.$(`[data-n="${c.dataset.i}"]`).value, cond: d.$(`[data-cond="${c.dataset.i}"]`).value }));
@@ -593,7 +597,7 @@ export function renderBorrow(ctx) {
         filter[name] = filter[name].filter(v => options.includes(v));
         el.innerHTML = `${options.map(o => `<option value="${h(o)}" data-count="${from.filter(a => value[name](a) === o).length}" ${filter[name].includes(o) ? 'selected' : ''}>${h(o)}</option>`).join('')}`;
       });
-      const all = open.filter(a => Object.entries(filter).every(([name, v]) => !v.length || v.includes(value[name](a))) && `${a.name} ${a.asset_code} ${a.department}`.toLocaleLowerCase().includes(key));
+      const all = open.filter(a => Object.entries(filter).every(([name, v]) => !v.length || v.includes(value[name](a))) && `${a.name} ${a.asset_code} ${a.department}`.toLocaleLowerCase().includes(key)).sort((a, b) => byCode({ code: a.asset_code, name: a.name }, { code: b.asset_code, name: b.name }));
       d.$('#bi-list').innerHTML = all.slice(0, 60).map(a => `<div class="bw-opt bw-asset ${picked.has(String(a.id)) ? 'on' : ''}"><input type="checkbox" id="bi-as-${h(a.id)}" data-as="${h(a.id)}" ${picked.has(String(a.id)) ? 'checked' : ''}><button type="button" class="bw-th" data-view="${h(a.id)}" data-pic="${h(a.id)}" aria-label="ดูข้อมูล ${h(a.name)}">${icon('monitor', 20)}</button><label for="bi-as-${h(a.id)}"><span><strong>${h(a.name)}</strong><small>${h([a.asset_code, a.department].filter(Boolean).join(' · '))}</small></span></label><span class="bw-free">${h(a.status || '')}</span><button type="button" class="bw-view" data-view="${h(a.id)}">${icon('eye', 15)}<span>ดูข้อมูล</span></button></div>`).join('') + (all.length > 60 ? `<p class="bw-plain">แสดง 60 จาก ${all.length} รายการ พิมพ์ค้นหาเพื่อดูรายการอื่น</p>` : '') || empty(open.length ? 'ไม่พบครุภัณฑ์ตามตัวกรอง' : 'ไม่มีครุภัณฑ์ที่เพิ่มได้');
       d.$$('[data-as]').forEach(c => c.addEventListener('change', () => { picked[c.checked ? 'add' : 'delete'](c.dataset.as); c.closest('.bw-opt').classList.toggle('on', c.checked); })); bindView(d.$('#bi-list'));
       d.$$('[data-pic]').forEach(async slot => { const asset = ctx.assets.find(a => String(a.id) === slot.dataset.pic); const url = asset && await ctx.getThumb(asset).catch(() => null); if (url && slot.isConnected) slot.innerHTML = `<img src="${h(url)}" alt="" loading="lazy">`; });
