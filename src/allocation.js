@@ -21,7 +21,7 @@ export function renderAllocation(ctx) {
     return;
   }
   if (S.remote.missing) {
-    content.innerHTML = '<div class="page-heading"><div><h1>ระบบจัดสรรครุภัณฑ์ งานเทคโนโลยีสารสนเทศ</h1></div></div><div class="al-plain">ยังใช้งานไม่ได้ ต้องรันไฟล์ SQL 202612230004_allocation.sql ใน Supabase ก่อน แล้วโหลดหน้านี้ใหม่</div>';
+    content.innerHTML = '<div class="page-heading"><div><h1>ระบบบริหารจัดการและจัดสรรครุภัณฑ์ วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช</h1></div></div><div class="al-plain">ยังใช้งานไม่ได้ ต้องรันไฟล์ SQL 202612230004_allocation.sql ใน Supabase ก่อน แล้วโหลดหน้านี้ใหม่</div>';
     return;
   }
   const real = Boolean(S.remote.client);
@@ -53,7 +53,7 @@ export function renderAllocation(ctx) {
   const noPlace = v => (ctx.buildings.length && !v('building') ? 'เลือกอาคาร' : ctx.floors.length && !v('floor') ? 'เลือกชั้น' : '');
   const placeText = x => [x.location, x.floor && (/^ชั้น/.test(x.floor) ? x.floor : `ชั้น ${x.floor}`), x.building].filter(Boolean).join(' · ');
 
-  content.innerHTML = `<div class="page-heading"><div><h1>ระบบจัดสรรครุภัณฑ์ งานเทคโนโลยีสารสนเทศ</h1><p>งานเทคโนโลยีสารสนเทศและงานพัสดุจัดสรรจากทะเบียนครุภัณฑ์ หน่วยงานอื่นส่งคำขอได้</p></div><div class="heading-actions">${canOffer ? `<button class="button secondary" id="al-offer">${icon('list-checks', 17)} กำหนดครุภัณฑ์</button>` : ''}<button class="button ${canGrant ? 'secondary' : 'primary'}" id="al-new">${icon('plus', 17)} ขออุปกรณ์</button>${canGrant ? `<button class="button primary" id="al-grant">${icon('arrow-right-left', 17)} จัดสรรครุภัณฑ์</button>` : ''}</div></div>
+  content.innerHTML = `<div class="page-heading"><div><h1>ระบบบริหารจัดการและจัดสรรครุภัณฑ์ วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช</h1><p>งานเทคโนโลยีสารสนเทศและงานพัสดุจัดสรรจากทะเบียนครุภัณฑ์ หน่วยงานอื่นส่งคำขอได้</p></div><div class="heading-actions">${canOffer ? `<button class="button secondary" id="al-offer">${icon('list-checks', 17)} กำหนดครุภัณฑ์</button>` : ''}<button class="button ${canGrant ? 'secondary' : 'primary'}" id="al-new">${icon('plus', 17)} ขออุปกรณ์</button>${canGrant ? `<button class="button primary" id="al-grant">${icon('arrow-right-left', 17)} จัดสรรครุภัณฑ์</button>` : ''}</div></div>
     ${real ? '' : `<div class="al-preview">${icon('flask-conical', 17)}<span><b>โหมดตัวอย่าง</b> คำขอและการจัดสรรเป็นข้อมูลสมมติ เก็บในเบราว์เซอร์นี้เท่านั้น</span>
       ${ctx.isStaff ? `<div class="al-seg" role="group" aria-label="มุมมอง"><button data-role="staff" aria-pressed="${staff}">มุมมองงานไอที / พัสดุ</button><button data-role="dept" aria-pressed="${!staff}">มุมมองหน่วยงานอื่น</button></div>` : ''}<button class="al-reset" id="al-reset">เริ่มข้อมูลใหม่</button></div>`}
     ${!real && ctx.isStaff && !staff ? `<label class="al-as">ดูในฐานะ<select id="al-as">${options(ctx.departments, own[0])}</select></label>` : ''}
