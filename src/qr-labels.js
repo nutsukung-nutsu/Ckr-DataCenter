@@ -9,6 +9,20 @@ const SIZES = [
   { id: 'wide', label: 'ใหญ่ 99.1 × 38.1 มม.', note: '14 ดวง/แผ่น A4', w: 99.1, h: 38.1, cols: 2 },
   { id: 'small', label: 'เล็ก 45.7 × 25.4 มม.', note: '40 ดวง/แผ่น A4', w: 45.7, h: 25.4, cols: 4 },
 ];
+// ข้อมูลที่เลือกพิมพ์ได้ ตามหัวข้อในแบบฟอร์มข้อมูลครุภัณฑ์ [key, หัวข้อ, ค่าจากครุภัณฑ์]
+const META_FIELDS = [
+  ['gfmis', 'เลข GFMIS', a => a.gfmis_code],
+  ['cat', 'หมวดหมู่ครุภัณฑ์', (a, h) => (a.category ? 'ครุภัณฑ์' + h.normalizeAssetCategory(a.category) : '')],
+  ['type', 'ประเภทอุปกรณ์', a => a.asset_type],
+  ['sn', 'หมายเลขเครื่อง (S/N)', a => a.serial_number],
+  ['fy', 'ปีงบประมาณ', a => a.fiscal_year],
+  ['recv', 'วันที่ได้รับ', (a, h) => h.thaiLongDate?.(a.received_date || a.purchase_date)],
+  ['dept', 'หน่วยงาน', a => a.department],
+  ['owner', 'ผู้รับผิดชอบ', a => a.assignee],
+  ['bld', 'อาคาร', a => a.building],
+  ['floor', 'ชั้น', a => a.floor],
+  ['loc', 'สถานที่', a => a.location],
+];
 const PER_PAGE = { std: 21, wide: 14, small: 40 };
 
 export function assetScanUrl(a) { return `${location.origin}/?asset=${encodeURIComponent(a.id)}`; }
@@ -19,14 +33,16 @@ async function qrSvg(text) {
   return qrCache.get(text);
 }
 
-export function renderQrLabels({ content, assets, icon, renderIcons, escapeHtml, normalizeAssetCategory }) {
+export function renderQrLabels({ content, assets, icon, renderIcons, escapeHtml, normalizeAssetCategory, thaiLongDate }) {
+  const helpers = { normalizeAssetCategory, thaiLongDate };
+  let savedShow = {}; try { savedShow = JSON.parse(localStorage.getItem('bcn-ckr-ql-show') || '{}') || {}; } catch { /* ignore */ }
   const state = {
     q: '', cat: 'ทั้งหมด', loc: 'ทั้งหมด',
     picked: new Set(assets.slice(0, 6).map(a => String(a.id))),
     size: localStorage.getItem('bcn-ckr-ql-size') || 'std',
     style: ['a', 'b', 'c'].includes(localStorage.getItem('bcn-ckr-ql-style')) ? localStorage.getItem('bcn-ckr-ql-style') : 'b',
     copies: 1, skip: 0, cut: true,
-    show: { loc: true, sn: false, fy: false },
+    show: { loc: true, heads: true, ...savedShow },
   };
   const esc = escapeHtml;
   const cats = ['ทั้งหมด', ...new Set(assets.map(a => normalizeAssetCategory(a.category)).filter(Boolean))];
@@ -57,10 +73,10 @@ export function renderQrLabels({ content, assets, icon, renderIcons, escapeHtml,
         <div class="ql-opt-grid">
           <div class="ql-field"><span>แบบสติ๊กเกอร์</span><div class="ql-variant-switch ql-styles">${STYLES.map(([v, n]) => `<button type="button" data-style="${v}" class="${v === state.style ? 'on' : ''}">${n}</button>`).join('')}</div><span class="ql-sub">ขนาดสติ๊กเกอร์</span><div class="ql-sizes">${SIZES.map(s => `<button type="button" data-size="${s.id}" class="${s.id === state.size ? 'on' : ''}"><b>${esc(s.label)}</b><small>${esc(s.note)}</small></button>`).join('')}</div></div>
           <div class="ql-field"><span>ข้อมูลบนสติ๊กเกอร์</span><div class="ql-toggles">
-            <label class="ql-check"><input type="checkbox" checked disabled /><span>เลขครุภัณฑ์ + ชื่อ</span></label>
-            <label class="ql-check"><input type="checkbox" data-show="loc" checked /><span>สถานที่</span></label>
-            <label class="ql-check"><input type="checkbox" data-show="sn" /><span>S/N</span></label>
-            <label class="ql-check"><input type="checkbox" data-show="fy" /><span>ปีงบประมาณ</span></label></div></div>
+            <label class="ql-check"><input type="checkbox" checked disabled /><span>เลขครุภัณฑ์ + ชื่อผลิตภัณฑ์</span></label>
+            ${META_FIELDS.map(([k, l]) => `<label class="ql-check"><input type="checkbox" data-show="${k}" ${state.show[k] ? 'checked' : ''} /><span>${l}</span></label>`).join('')}
+            <label class="ql-check ql-heads"><input type="checkbox" data-show="heads" ${state.show.heads ? 'checked' : ''} /><span>แสดงหัวข้อหน้าข้อมูล (เช่น “สถานที่:”)</span></label>
+            <small class="ql-hint">ถ้าเลือกหลายหัวข้อ ข้อความที่เกินพื้นที่ดวงจะถูกตัด แนะนำขนาดใหญ่ 99.1 × 38.1 มม.</small></div></div>
           <div class="ql-field ql-nums">
             <label><span>จำนวนดวงต่อรายการ</span><input type="number" id="ql-copies" min="1" max="20" value="1" /></label>
             <label><span>เริ่มพิมพ์ที่ดวงที่</span><input type="number" id="ql-skip" min="1" value="1" title="ใช้กระดาษที่เหลือจากครั้งก่อน" /></label>
@@ -88,7 +104,7 @@ export function renderQrLabels({ content, assets, icon, renderIcons, escapeHtml,
 
   const labelHtml = (a, qr) => {
     const s = state.show;
-    const meta = [s.loc && a.location ? `<span>${icon('map-pin', 9)}${esc(a.location)}</span>` : '', s.sn && a.serial_number ? `<span>S/N ${esc(a.serial_number)}</span>` : '', s.fy && a.fiscal_year ? `<span>ปีงบ ${esc(a.fiscal_year)}</span>` : ''].filter(Boolean).join('');
+    const meta = META_FIELDS.filter(([k]) => s[k]).map(([, l, get]) => [l, String(get(a, helpers) ?? '').trim()]).filter(([, v]) => v).map(([l, v]) => `<span>${s.heads ? `<i>${esc(l)}:</i> ` : ''}${esc(v)}</span>`).join('');
     const brand = `<div class="qs-brand"><img src="/ckr-logo.jpg" alt="" /><span>วพบ.จักรีรัช</span></div>`;
     if (state.style === 'b') return `<div class="qs qs-b"><div class="qs-band"><img src="/ckr-logo.jpg" alt="" /><span>ครุภัณฑ์ วพบ.จักรีรัช</span></div><div class="qs-body"><div class="qs-qr">${qr}</div><div class="qs-text"><b class="qs-code">${esc(a.asset_code || '—')}</b><em class="qs-name">${esc(a.name || '')}</em><div class="qs-meta">${meta}</div></div></div><div class="qs-foot">สแกนเพื่อดูข้อมูลครุภัณฑ์</div></div>`;
     if (state.style === 'c') return `<div class="qs qs-c"><div class="qs-text">${brand}<b class="qs-code">${esc(a.asset_code || '—')}</b><em class="qs-name">${esc(a.name || '')}</em><div class="qs-meta">${meta}</div></div><div class="qs-qrwrap"><div class="qs-qr">${qr}</div><small>SCAN ME</small></div></div>`;
@@ -127,7 +143,7 @@ export function renderQrLabels({ content, assets, icon, renderIcons, escapeHtml,
   content.querySelector('#ql-clear').addEventListener('click', () => { state.picked.clear(); refresh(); });
   content.querySelectorAll('[data-size]').forEach(b => b.addEventListener('click', () => { state.size = b.dataset.size; localStorage.setItem('bcn-ckr-ql-size', state.size); content.querySelectorAll('[data-size]').forEach(x => x.classList.toggle('on', x === b)); renderPreview(); }));
   content.querySelectorAll('[data-style]').forEach(b => b.addEventListener('click', () => { state.style = b.dataset.style; localStorage.setItem('bcn-ckr-ql-style', state.style); content.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', x === b)); renderPreview(); }));
-  content.querySelectorAll('[data-show]').forEach(c => c.addEventListener('change', () => { state.show[c.dataset.show] = c.checked; renderPreview(); }));
+  content.querySelectorAll('[data-show]').forEach(c => c.addEventListener('change', () => { state.show[c.dataset.show] = c.checked; localStorage.setItem('bcn-ckr-ql-show', JSON.stringify(state.show)); renderPreview(); }));
   content.querySelector('#ql-copies').addEventListener('input', e => { state.copies = Math.min(20, Math.max(1, Number(e.target.value) || 1)); renderPreview(); });
   content.querySelector('#ql-skip').addEventListener('input', e => { state.skip = Math.max(0, (Number(e.target.value) || 1) - 1); renderPreview(); });
   content.querySelector('#ql-cut').addEventListener('change', e => { state.cut = e.target.checked; renderPreview(); });
