@@ -1561,6 +1561,19 @@ function historyChanges(h) {
   if (h.action === 'insert') return [{ text: 'ลงข้อมูลครั้งแรก' }];
   if (h.action === 'delete') return [{ text: 'ลบรายการ' }];
   if (h.action === 'move') { const c = h.changes || {}; return [...Object.entries(c.fields || {}).map(([k, v]) => ({ label: HISTORY_FIELD_LABELS[k] || k, from: historyValue(k, v?.old), to: historyValue(k, v?.new) })), ...(c.moved_on ? [{ label: 'วันที่ย้าย', text: thaiLongDate(c.moved_on), ico: 'calendar-days' }] : []), ...(c.reason ? [{ label: 'เหตุผล', text: c.reason, ico: 'message-square-text' }] : [])]; }
+  if (['allocate', 'alloc_return', 'borrow', 'borrow_return'].includes(h.action)) {
+    const c = h.changes || {}; const out = h.action === 'allocate' || h.action === 'borrow';
+    const who = [c.person, c.to].filter(Boolean).join(' · ');
+    return [
+      ...(who ? [{ label: { allocate: 'จัดสรรให้', alloc_return: 'คืนเข้าหน่วยงาน', borrow: 'ผู้ยืม', borrow_return: 'ผู้คืน' }[h.action], text: who, ico: 'user-round' }] : []),
+      ...Object.entries(c.fields || {}).map(([k, v]) => ({ label: HISTORY_FIELD_LABELS[k] || k, from: historyValue(k, v?.old), to: historyValue(k, v?.new) })),
+      ...(c.no ? [{ label: 'เลขที่', text: c.no, ico: 'hash' }] : []),
+      ...(c.on ? [{ label: out ? (h.action === 'borrow' ? 'วันที่ยืม' : 'วันที่จัดสรร') : 'วันที่รับคืน', text: thaiLongDate(c.on), ico: 'calendar-days' }] : []),
+      ...(c.due ? [{ label: 'กำหนดคืน', text: thaiLongDate(c.due), ico: 'calendar-clock' }] : []),
+      ...(c.cond ? [{ label: 'สภาพ', text: c.cond, ico: 'clipboard-check' }] : []),
+      ...(c.note ? [{ label: h.action === 'borrow' ? 'วัตถุประสงค์' : 'หมายเหตุ', text: c.note, ico: 'message-square-text' }] : []),
+    ];
+  }
   if (h.action === 'inspect') { const c = h.changes || {}; const checks = Object.entries(c.checks || {}).filter(([, v]) => v).map(([k]) => INSPECT_CHECKS[k] || k); return [{ label: 'ผลตรวจ', text: c.result || '—' }, ...(checks.length ? [{ label: 'รายการที่ผ่าน', items: checks }] : []), ...(c.note ? [{ label: 'หมายเหตุ', text: c.note, ico: 'message-square-text' }] : [])]; }
   return Object.entries(h.changes || {}).filter(([k]) => !HISTORY_SKIP.has(k)).map(([k, c]) => k === 'image_paths' ? { label: 'รูปภาพ', text: 'อัปเดตรูปภาพ' } : { label: HISTORY_FIELD_LABELS[k] || k, from: historyValue(k, c.old), to: historyValue(k, c.new) });
 }
@@ -1570,7 +1583,7 @@ function historyChangeHtml(c) {
   if (!c.from) return `<span class="axh-chg">${c.label ? `<b>${escapeHtml(c.label)}</b> ` : ''}${escapeHtml(c.text)}</span>`;
   return `<span class="axh-chg"><b>${escapeHtml(c.label)}</b> <s>${escapeHtml(c.from)}</s> ${icon('arrow-right', 12)} <ins>${escapeHtml(c.to)}</ins></span>`;
 }
-const HISTORY_ACTIONS = { inspect: ['ตรวจสอบ', 'is-chk', 'clipboard-check'], move: ['ย้ายที่ตั้ง', 'is-mov', 'truck'], insert: ['เพิ่มข้อมูล', 'is-new', 'file-plus-2'], update: ['แก้ไข', 'is-upd', 'pencil'], delete: ['ลบ', 'is-del', 'trash-2'] };
+const HISTORY_ACTIONS = { inspect: ['ตรวจสอบ', 'is-chk', 'clipboard-check'], move: ['ย้ายที่ตั้ง', 'is-mov', 'truck'], insert: ['เพิ่มข้อมูล', 'is-new', 'file-plus-2'], update: ['แก้ไข', 'is-upd', 'pencil'], delete: ['ลบ', 'is-del', 'trash-2'], allocate: ['จัดสรร', 'is-mov', 'arrow-right-left'], alloc_return: ['รับคืนจัดสรร', 'is-new', 'undo-2'], borrow: ['ยืม', 'is-mov', 'arrow-left-right'], borrow_return: ['คืนของยืม', 'is-new', 'undo-2'] };
 const HISTORY_VARIANT = (() => { const v = new URLSearchParams(location.search).get('hx'); return ['a', 'b', 'c'].includes(v) ? v : 'a'; })();
 function historySummaryChips(list) {
   return list.map(c => `<span class="axh-chip">${escapeHtml(c.label ? (c.label === 'ผลตรวจ' ? `ผลตรวจ: ${c.text}` : c.label) : c.text)}</span>`).join('');
