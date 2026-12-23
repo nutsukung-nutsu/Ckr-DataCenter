@@ -29,7 +29,7 @@ export function stock() {
   const moved = new Map(remote.client ? [] : ledger.filter(e => ['grant', 'return'].includes(e.act)).map(e => [e.id, e]));
   return assets.map(a => {
     const id = String(a.id); const to = moved.get(id);
-    const row = { id, code: a.asset_code || '-', name: a.name || '-', category: a.category || '', type: typeOf(a), department: to?.to || a.department || '', location: to?.location || a.location || '', person: to ? to.person : a.assignee || '', status: to ? to.status || IN_USE : a.status, age: a.age };
+    const row = { id, code: a.asset_code || '-', name: a.name || '-', category: a.category || '', type: typeOf(a), department: to?.to || a.department || '', location: to?.location || a.location || '', building: to?.building || a.building || '', floor: to?.floor || a.floor || '', person: to ? to.person : a.assignee || '', status: to ? to.status || IN_USE : a.status, age: a.age };
     // พร้อมจัดสรร = หน่วยงานกำหนดให้จัดสรรได้ และสภาพยังใช้งานได้
     const usable = !UNUSABLE.includes(row.status); const offer = offers[id] || null;
     return { ...row, usable, offer, ready: usable && Boolean(offer) };
@@ -37,18 +37,18 @@ export function stock() {
 }
 
 const write = (act, a, by, more = {}) => ledger.push({ act, id: a.id, code: a.code, name: a.name, type: a.type, from: a.department, by, at: new Date().toISOString(), ...more });
-function hand(list, by, details) { list.forEach(a => { write('grant', a, by, { fromPerson: a.person, fromLocation: a.location, fromStatus: a.status, ...details }); delete offers[a.id]; }); }
+function hand(list, by, details) { list.forEach(a => { write('grant', a, by, { fromPerson: a.person, fromLocation: a.location, fromBuilding: a.building, fromFloor: a.floor, fromStatus: a.status, ...details }); delete offers[a.id]; }); }
 
 // งานไอทีหรืองานพัสดุจัดสรรโดยไม่ต้องมีคำขอ person ว่าง = ใช้ร่วมกันในหน่วยงาน
-export function grant(ids, by, { to, person, location, date, note }) {
+export function grant(ids, by, { to, person, location, building, floor, date, note }) {
   const list = stock().filter(a => ids.has(a.id)); if (list.length !== ids.size || list.some(a => !a.usable)) return null;
-  const no = numbered('จต', ledger.map(e => e.no)); hand(list, by, { no, to, person, location, date, note }); save(); return no;
+  const no = numbered('จต', ledger.map(e => e.no)); hand(list, by, { no, to, person, location, building, floor, date, note }); save(); return no;
 }
 // เหตุการณ์ถัดไปของเครื่องหลังการจัดสรรครั้งนั้น: รับคืน จัดสรรต่อ หรือยังไม่มี (เครื่องยังอยู่กับผู้รับ)
 export const after = e => ledger.slice(ledger.indexOf(e) + 1).find(x => x.id === e.id && ['grant', 'return'].includes(x.act)) || null;
-export function takeBack(e, by, { to, location, status, date, note }) {
+export function takeBack(e, by, { to, location, building, floor, status, date, note }) {
   const a = stock().find(x => x.id === e.id); if (!a || after(e)) return false;
-  write('return', a, by, { no: e.no, to, person: '', fromPerson: a.person, location, status, date, note }); save(); return true;
+  write('return', a, by, { no: e.no, to, person: '', fromPerson: a.person, location, building, floor, status, date, note }); save(); return true;
 }
 export const trail = id => ledger.filter(e => e.id === id).sort((a, b) => b.at.localeCompare(a.at));
 
@@ -93,9 +93,9 @@ export function decide(r, who, amounts, note) {
   save();
 }
 // จัดสรรตามคำขอ picks = เครื่องที่เลือกของแต่ละรายการ มีผลทันที ไม่มีการจองค้างไว้
-export function fulfil(r, who, picks, { receiver, location, date }) {
+export function fulfil(r, who, picks, { receiver, location, building, floor, date }) {
   const ids = new Set(picks.flat()); const list = stock().filter(a => ids.has(a.id)); if (list.length !== ids.size || list.some(a => !a.usable)) return false;
-  hand(list, who, { no: r.no, to: r.dept, person: receiver, location, date, note: r.reason });
+  hand(list, who, { no: r.no, to: r.dept, person: receiver, location, building, floor, date, note: r.reason });
   r.lines.forEach((l, i) => l.picks.push(...list.filter(a => picks[i].includes(a.id)).map(pickOf))); r.givenOn = date;
   log(r, 'hand', who, `จัดสรร ${ids.size} เครื่องให้ ${receiver} ที่ ${location}${waiting(r) ? ` ยังขาดอีก ${waiting(r)} เครื่อง` : ''}`); save(); return true;
 }
@@ -149,7 +149,7 @@ export function reset(departments, types) { localStorage.removeItem(KEY); seed(d
 
 // ---------- ฐานข้อมูล ----------
 const requestRow = r => ({ id: r.id, no: r.no, dept: r.dept, who: r.who, needBy: r.need_by, urgent: r.urgent, reason: r.reason, note: r.note, lines: r.lines, events: r.events, createdOn: r.created_on, approvedOn: r.approved_on || undefined, givenOn: r.given_on || undefined, closed: r.closed || undefined, stoppedAt: r.stopped_at ?? undefined });
-const ledgerRow = e => ({ rid: e.id, act: e.act, no: e.no || '', id: String(e.asset_id), code: e.code, name: e.name, type: e.type || NO_TYPE, from: e.from_dept, fromPerson: e.from_person, fromLocation: e.from_location, fromStatus: e.from_status, to: e.to_dept, person: e.person, location: e.location, status: e.status, date: e.moved_on || iso(new Date(e.at)), note: e.note, by: e.by_name || '-', at: e.at });
+const ledgerRow = e => ({ rid: e.id, act: e.act, no: e.no || '', id: String(e.asset_id), code: e.code, name: e.name, type: e.type || NO_TYPE, from: e.from_dept, fromPerson: e.from_person, fromLocation: e.from_location, fromStatus: e.from_status, fromBuilding: e.from_building || '', fromFloor: e.from_floor || '', building: e.building || '', floor: e.floor || '', to: e.to_dept, person: e.person, location: e.location, status: e.status, date: e.moved_on || iso(new Date(e.at)), note: e.note, by: e.by_name || '-', at: e.at });
 const all = async (client, table, order) => {
   const rows = [];
   for (let from = 0; ; from += 1000) {
@@ -175,20 +175,27 @@ const call = async (name, args) => {
   if (error) throw new Error(error.message);
   return data;
 };
+// ฐานข้อมูลที่ยังไม่ได้รัน 202612230005 ไม่รู้จักช่องอาคารและชั้น
+const placed = async (name, args) => {
+  try { return await call(name, args); } catch (error) {
+    throw /Could not find the function|schema cache/i.test(error.message) ? new Error('ยังบันทึกไม่ได้ ต้องรันไฟล์ SQL 202612230005_allocation_place.sql ใน Supabase ก่อน') : error;
+  }
+};
+const place = d => ({ p_building: d.building, p_floor: d.floor });
 const CHANGED = 'ข้อมูลเครื่องเปลี่ยนไป ปิดหน้าต่างแล้วลองใหม่';
 export const actions = {
   async create(data) { return remote.client ? call('allocation_create', { p_dept: data.dept, p_need_by: data.needBy, p_urgent: data.urgent, p_reason: data.reason, p_lines: data.lines }) : create(data).no; },
   async decide(r, who, amounts, note) { if (remote.client) await call('allocation_decide', { p_id: r.id, p_qty: amounts, p_note: note }); else decide(r, who, amounts, note); },
   async fulfil(r, who, picks, details) {
-    if (remote.client) await call('allocation_fulfil', { p_id: r.id, p_picks: picks, p_receiver: details.receiver, p_location: details.location, p_on: details.date });
+    if (remote.client) await placed('allocation_fulfil', { ...place(details), p_id: r.id, p_picks: picks, p_receiver: details.receiver, p_location: details.location, p_on: details.date });
     else if (!fulfil(r, who, picks, details)) throw new Error(CHANGED);
   },
   async grant(ids, who, d) {
-    if (remote.client) return call('allocation_grant', { p_ids: [...ids], p_to: d.to, p_person: d.person, p_location: d.location, p_on: d.date, p_note: d.note });
+    if (remote.client) return placed('allocation_grant', { ...place(d), p_ids: [...ids], p_to: d.to, p_person: d.person, p_location: d.location, p_on: d.date, p_note: d.note });
     const no = grant(ids, who, d); if (!no) throw new Error(CHANGED); return no;
   },
   async takeBack(e, who, d) {
-    if (remote.client) await call('allocation_return', { p_grant: e.rid, p_to: d.to, p_location: d.location, p_status: d.status, p_on: d.date, p_note: d.note });
+    if (remote.client) await placed('allocation_return', { ...place(d), p_grant: e.rid, p_to: d.to, p_location: d.location, p_status: d.status, p_on: d.date, p_note: d.note });
     else if (!takeBack(e, who, d)) throw new Error('เครื่องนี้รับคืนหรือจัดสรรต่อไปแล้ว ปิดหน้าต่างแล้วลองใหม่');
   },
   async stop(r, who, kind, reason) { if (remote.client) await call('allocation_stop', { p_id: r.id, p_kind: kind, p_reason: reason }); else stop(r, who, kind, reason); },
