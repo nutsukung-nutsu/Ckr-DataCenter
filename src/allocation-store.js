@@ -1,7 +1,6 @@
 // ข้อมูลจัดสรรครุภัณฑ์ เก็บในฐานข้อมูล Supabase (migration 202612230004) การบันทึกทุกอย่างผ่านฟังก์ชันในฐานข้อมูล
 // โหมดตัวอย่าง (ไม่ได้ต่อ Supabase) เก็บข้อมูลสมมติใน localStorage ของเบราว์เซอร์นี้
 const KEY = 'bcn-ckr-allocation-preview-4';
-const READY = ['พร้อมใช้งาน', 'เครื่องสำรอง'];
 const UNUSABLE = ['ซ่อมบำรุง', 'รอซ่อม', 'ส่งซ่อม', 'รอแทงจำหน่าย', 'รอจำหน่าย', 'แทงจำหน่ายแล้ว', 'แทงจำหน่าย', 'จำหน่ายแล้ว', 'อยู่ระหว่างยืม-คืน'];
 export const NO_TYPE = 'ไม่ระบุประเภท';
 export const IN_USE = 'กำลังใช้งาน';
@@ -30,10 +29,10 @@ export function stock() {
   const moved = new Map(remote.client ? [] : ledger.filter(e => ['grant', 'return'].includes(e.act)).map(e => [e.id, e]));
   return assets.map(a => {
     const id = String(a.id); const to = moved.get(id);
-    const row = { id, code: a.asset_code || '-', name: a.name || '-', type: typeOf(a), department: to?.to || a.department || '', location: to?.location || a.location || '', person: to ? to.person : a.assignee || '', status: to ? to.status || IN_USE : a.status, age: a.age };
-    // พร้อมจัดสรร = สถานะในทะเบียนพร้อมใช้งานหรือเครื่องสำรอง หรือหน่วยงานเจ้าของกำหนดไว้
-    const usable = !UNUSABLE.includes(row.status); const offer = offers[id] || null; const auto = READY.includes(row.status);
-    return { ...row, usable, offer, auto, ready: usable && (auto || Boolean(offer)) };
+    const row = { id, code: a.asset_code || '-', name: a.name || '-', category: a.category || '', type: typeOf(a), department: to?.to || a.department || '', location: to?.location || a.location || '', person: to ? to.person : a.assignee || '', status: to ? to.status || IN_USE : a.status, age: a.age };
+    // พร้อมจัดสรร = หน่วยงานกำหนดให้จัดสรรได้ และสภาพยังใช้งานได้
+    const usable = !UNUSABLE.includes(row.status); const offer = offers[id] || null;
+    return { ...row, usable, offer, ready: usable && Boolean(offer) };
   });
 }
 
@@ -115,6 +114,8 @@ const pickOf = a => ({ id: a.id, code: a.code, name: a.name, from: a.department 
 // คำขอสมมติ สร้างจากหน่วยงานและประเภทที่มีจริงในทะเบียน
 function seed(departments, types) {
   requests = []; offers = {}; ledger = [];
+  // ข้อมูลสมมติ: ให้เครื่องที่ว่างอยู่ถูกกำหนดไว้สำหรับจัดสรร
+  stock().filter(a => ['พร้อมใช้งาน', 'เครื่องสำรอง'].includes(a.status) && a.department).forEach(a => { offers[a.id] = { by: 'ผู้ดูแลหน่วยงาน (ตัวอย่าง)', on: addDays(-10) }; });
   const pool = stock(); const count = t => pool.filter(a => a.type === t && a.ready).length;
   const known = [...new Set([...types, ...pool.map(a => a.type)])].filter(t => t !== NO_TYPE).sort((a, b) => count(b) - count(a));
   if (!departments.length || !known.length) return;

@@ -1,4 +1,4 @@
-// หน้าจัดสรรอุปกรณ์: หน่วยงานขอ เจ้าหน้าที่พิจารณา แล้วจัดสรรจากทะเบียน
+// หน้าจัดสรรครุภัณฑ์: หน่วยงานขอ เจ้าหน้าที่พิจารณา แล้วจัดสรรจากทะเบียน
 import { prettySelects } from './pretty-select.js';
 import './allocation.css';
 import * as S from './allocation-store.js';
@@ -18,7 +18,7 @@ export function renderAllocation(ctx) {
     return;
   }
   if (S.remote.missing) {
-    content.innerHTML = '<div class="page-heading"><div><h1>ระบบจัดสรรอุปกรณ์</h1></div></div><div class="al-plain">ยังใช้งานไม่ได้ ต้องรันไฟล์ SQL 202612230004_allocation.sql ใน Supabase ก่อน แล้วโหลดหน้านี้ใหม่</div>';
+    content.innerHTML = '<div class="page-heading"><div><h1>ระบบจัดสรรครุภัณฑ์ งานเทคโนโลยีสารสนเทศ</h1></div></div><div class="al-plain">ยังใช้งานไม่ได้ ต้องรันไฟล์ SQL 202612230004_allocation.sql ใน Supabase ก่อน แล้วโหลดหน้านี้ใหม่</div>';
     return;
   }
   const real = Boolean(S.remote.client);
@@ -46,7 +46,7 @@ export function renderAllocation(ctx) {
   const thumb = id => { const a = byId.get(String(id)); return a ? `<button type="button" class="al-th" data-open="${h(id)}" data-th="${h(id)}" title="ดูภาพและข้อมูลครุภัณฑ์" aria-label="ดูภาพและข้อมูล ${h(a.name || a.asset_code)}">${icon(ctx.iconOf(a), 20)}</button>` : ''; };
   const viewButton = id => `<button type="button" class="al-view" data-open="${h(id)}" aria-label="ดูข้อมูล ${h(nameOf(id))}">${icon('eye', 15)}<span>ดูข้อมูล</span></button>`;
 
-  content.innerHTML = `<div class="page-heading"><div><h1>ระบบจัดสรรอุปกรณ์</h1><p>งานเทคโนโลยีสารสนเทศและงานพัสดุจัดสรรจากทะเบียนครุภัณฑ์ หน่วยงานอื่นส่งคำขอได้</p></div><div class="heading-actions">${canOffer ? `<button class="button secondary" id="al-offer">${icon('list-checks', 17)} กำหนดครุภัณฑ์</button>` : ''}<button class="button ${canGrant ? 'secondary' : 'primary'}" id="al-new">${icon('plus', 17)} ขออุปกรณ์</button>${canGrant ? `<button class="button primary" id="al-grant">${icon('arrow-right-left', 17)} จัดสรรครุภัณฑ์</button>` : ''}</div></div>
+  content.innerHTML = `<div class="page-heading"><div><h1>ระบบจัดสรรครุภัณฑ์ งานเทคโนโลยีสารสนเทศ</h1><p>งานเทคโนโลยีสารสนเทศและงานพัสดุจัดสรรจากทะเบียนครุภัณฑ์ หน่วยงานอื่นส่งคำขอได้</p></div><div class="heading-actions">${canOffer ? `<button class="button secondary" id="al-offer">${icon('list-checks', 17)} กำหนดครุภัณฑ์</button>` : ''}<button class="button ${canGrant ? 'secondary' : 'primary'}" id="al-new">${icon('plus', 17)} ขออุปกรณ์</button>${canGrant ? `<button class="button primary" id="al-grant">${icon('arrow-right-left', 17)} จัดสรรครุภัณฑ์</button>` : ''}</div></div>
     ${real ? '' : `<div class="al-preview">${icon('flask-conical', 17)}<span><b>โหมดตัวอย่าง</b> คำขอและการจัดสรรเป็นข้อมูลสมมติ เก็บในเบราว์เซอร์นี้เท่านั้น</span>
       ${ctx.isStaff ? `<div class="al-seg" role="group" aria-label="มุมมอง"><button data-role="staff" aria-pressed="${staff}">มุมมองงานไอที / พัสดุ</button><button data-role="dept" aria-pressed="${!staff}">มุมมองหน่วยงานอื่น</button></div>` : ''}<button class="al-reset" id="al-reset">เริ่มข้อมูลใหม่</button></div>`}
     ${!real && ctx.isStaff && !staff ? `<label class="al-as">ดูในฐานะ<select id="al-as">${options(ctx.departments, own[0])}</select></label>` : ''}
@@ -84,7 +84,7 @@ export function renderAllocation(ctx) {
     const rows = list.filter(r => test(S.status(r).key) && (!staff || !state.dept || r.dept === state.dept) && (!q || [r.no, r.dept, r.who, r.reason, ...r.lines.flatMap(l => [l.type, ...l.picks.map(p => p.code)])].join(' ').toLocaleLowerCase().includes(q)))
       .sort((a, b) => (state.show === 'closed' ? 0 : Number(b.urgent) - Number(a.urgent) || a.needBy.localeCompare(b.needBy)) || b.no.localeCompare(a.no));
     const box = body.querySelector('#al-list');
-    box.innerHTML = rows.map(card).join('') || `<div class="al-empty">${icon('inbox', 34)}<strong>ไม่มีคำขอในกลุ่มนี้</strong><span>ลองเลือกกลุ่มอื่น หรือกด “ขอจัดสรรอุปกรณ์”</span></div>`;
+    box.innerHTML = rows.map(card).join('') || `<div class="al-empty">${icon('inbox', 34)}<strong>ไม่มีคำขอในกลุ่มนี้</strong><span>ลองเลือกกลุ่มอื่น หรือกด “ขอจัดสรรครุภัณฑ์”</span></div>`;
     box.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => ({ detail: openDetail, decide: openDecide, fulfil: openFulfil, stop: openStop })[b.dataset.act](S.requests.find(r => r.no === b.dataset.no))));
     renderIcons();
   }
@@ -109,7 +109,7 @@ export function renderAllocation(ctx) {
 
   // ---------- ครุภัณฑ์ที่แต่ละหน่วยงานกำหนดให้จัดสรรได้ ----------
   function drawPool() {
-    const all = S.stock().filter(a => a.ready || a.offer); const owners = [...new Set(all.map(a => a.department).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th'));
+    const all = S.stock().filter(a => a.offer); const owners = [...new Set(all.map(a => a.department).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th'));
     if (!owners.includes(state.owner)) state.owner = '';
     body.innerHTML = `<div class="al-bar"><div class="al-chips"><button data-owner="" aria-pressed="${!state.owner}">ทุกหน่วยงาน <b>${all.length}</b></button>${owners.map(o => `<button data-owner="${h(o)}" aria-pressed="${state.owner === o}">${h(o)} <b>${all.filter(a => a.department === o).length}</b></button>`).join('')}</div>
       <div class="al-find"><input id="al-pq" type="search" placeholder="ค้นหาเลขครุภัณฑ์ ชื่อ ประเภท" aria-label="ค้นหาครุภัณฑ์" value="${h(state.poolQ)}"></div></div><div class="al-pad" id="al-pool"></div>`;
@@ -117,7 +117,7 @@ export function renderAllocation(ctx) {
     const rows = () => {
       const q = state.poolQ.trim().toLocaleLowerCase(); const box = body.querySelector('#al-pool');
       const list = all.filter(a => (!state.owner || a.department === state.owner) && (!q || `${a.code} ${a.name} ${a.type}`.toLocaleLowerCase().includes(q))).sort((a, b) => a.department.localeCompare(b.department, 'th') || a.code.localeCompare(b.code));
-      box.innerHTML = list.length ? `<div class="al-scroll"><table class="al-table"><thead><tr><th>ครุภัณฑ์</th><th>ประเภท</th><th>หน่วยงานเจ้าของ</th><th>สถานะในทะเบียน</th><th>พร้อมจัดสรรเพราะ</th><th>จัดการ</th></tr></thead><tbody>${list.map(a => `<tr><td data-l="ครุภัณฑ์"><div class="al-cell">${thumb(a.id)}<button class="al-name" data-open="${h(a.id)}"><strong>${h(a.name)}</strong><small>${h(a.code)}</small></button></div></td><td data-l="ประเภท">${h(a.type)}</td><td data-l="หน่วยงานเจ้าของ">${h(a.department || '-')}</td><td class="n" data-l="สถานะในทะเบียน">${h(a.status || '-')}</td><td class="n" data-l="พร้อมจัดสรรเพราะ">${a.ready ? `<span class="al-pill ${a.offer ? 's-ready' : 's-done'}">${a.offer ? 'หน่วยงานกำหนดไว้' : 'สถานะในทะเบียน'}</span>` : '<span class="al-pill s-rejected">ใช้ไม่ได้ตอนนี้</span>'}</td><td class="n"><div class="al-acts">${canGrant && a.ready ? `<button class="al-view go" data-grant="${h(a.id)}">${icon('arrow-right-left', 15)} จัดสรร</button>` : ''}${a.offer && offerDepts.includes(a.department) ? `<button class="al-link red" data-drop="${h(a.id)}">ยกเลิกกำหนด</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div>`
+      box.innerHTML = list.length ? `<div class="al-scroll"><table class="al-table"><thead><tr><th>ครุภัณฑ์</th><th>ประเภท</th><th>หน่วยงานเจ้าของ</th><th>สถานะในทะเบียน</th><th>กำหนดโดย</th><th>จัดการ</th></tr></thead><tbody>${list.map(a => `<tr><td data-l="ครุภัณฑ์"><div class="al-cell">${thumb(a.id)}<button class="al-name" data-open="${h(a.id)}"><strong>${h(a.name)}</strong><small>${h(a.code)}</small></button></div></td><td data-l="ประเภท">${h(a.type)}</td><td data-l="หน่วยงานเจ้าของ">${h(a.department || '-')}</td><td class="n" data-l="สถานะในทะเบียน">${h(a.status || '-')}</td><td data-l="กำหนดโดย"><div>${h(a.offer.by || '-')}<small class="al-sub">${S.thDate(a.offer.on)}${a.ready ? '' : ' · ตอนนี้จัดสรรไม่ได้'}</small></div></td><td class="n"><div class="al-acts">${canGrant && a.ready ? `<button class="al-view go" data-grant="${h(a.id)}">${icon('arrow-right-left', 15)} จัดสรร</button>` : ''}${a.offer && offerDepts.includes(a.department) ? `<button class="al-link red" data-drop="${h(a.id)}">ยกเลิกกำหนด</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div>`
         : `<div class="al-empty">${icon('package-open', 34)}<strong>${all.length ? 'ไม่พบครุภัณฑ์ที่ค้นหา' : 'ยังไม่มีครุภัณฑ์พร้อมจัดสรร'}</strong><span>${canOffer ? 'กด “กำหนดครุภัณฑ์” เพื่อเลือกจากทะเบียน' : 'ผู้ดูแลของหน่วยงานเป็นผู้กำหนด'}</span></div>`;
       bindOpen(box); renderIcons();
       box.querySelectorAll('[data-drop]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await S.actions.withdraw(b.dataset.drop, ctx.userName); } catch (error) { again(); toast(error.message, true); return; } again(); toast('ยกเลิกการกำหนดแล้ว ข้อมูลในทะเบียนยังอยู่เหมือนเดิม'); }));
@@ -183,7 +183,7 @@ export function renderAllocation(ctx) {
     const lack = data.filter(x => x.short);
     body.innerHTML = `<div class="al-pad">${lack.length ? `<p class="al-note warn">${icon('triangle-alert', 17)}<span>ถ้าให้ครบทุกคำขอ จะขาด ${lack.map(x => `<b>${h(x.type)} ${x.short} เครื่อง</b>`).join(', ')}</span></p>` : ''}
       <div class="al-scroll"><table class="al-table"><thead><tr><th>ประเภทอุปกรณ์</th><th>พร้อมจัดสรร</th><th>อนุมัติแล้วรอเครื่อง</th><th>รอพิจารณา</th><th>ผลเทียบ</th><th></th></tr></thead><tbody>${data.map(x => `<tr><td data-l="ประเภท"><strong>${h(x.type)}</strong></td><td class="n" data-l="พร้อมจัดสรร"><b class="big">${x.ready}</b></td><td class="n" data-l="อนุมัติแล้วรอเครื่อง">${x.waiting}</td><td class="n" data-l="รอพิจารณา">${x.asking}</td><td class="n" data-l="ผลเทียบ">${x.short ? `<span class="al-pill s-rejected">ขาด ${x.short}</span>` : '<span class="al-pill s-done">เพียงพอ</span>'}</td><td class="n">${x.ready ? `<button class="al-link" data-type="${h(x.type)}">ดูเครื่อง</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6">ยังไม่มีครุภัณฑ์พร้อมจัดสรรและคำขอ</td></tr>'}</tbody></table></div>
-      <p class="al-hint">นับจากทะเบียน: สถานะพร้อมใช้งานหรือเครื่องสำรอง และเครื่องที่หน่วยงานกำหนดให้จัดสรรได้</p></div>`;
+      <p class="al-hint">พร้อมจัดสรร นับเฉพาะเครื่องที่กำหนดครุภัณฑ์สำหรับจัดสรรไว้แล้วและยังใช้งานได้</p></div>`;
     body.querySelectorAll('[data-type]').forEach(b => b.addEventListener('click', () => {
       const d = dialog({ title: b.dataset.type, sub: 'เครื่องที่พร้อมจัดสรร', ic: 'package-check', html: `<section class="af-section"><ul class="al-assets">${all.filter(a => a.ready && a.type === b.dataset.type).map(a => `<li>${thumb(a.id)}${assetText(a)}${viewButton(a.id)}</li>`).join('')}</ul></section>` });
       bindOpen(d.modal);
@@ -243,27 +243,32 @@ export function renderAllocation(ctx) {
 
   // หน่วยงานเลือกจากทะเบียนว่าครุภัณฑ์ใดของตัวเองให้จัดสรรได้
   function openOffer() {
-    let dept = offerDepts.includes(state.owner) ? state.owner : offerDepts[0]; let type = ''; let q = ''; const chosen = new Map(); // หน่วยงาน -> id ที่ติ๊ก
-    const pool = S.stock(); const mine = () => pool.filter(a => a.department === dept);
-    const ticks = () => chosen.get(dept) || chosen.set(dept, new Set(mine().filter(a => a.offer).map(a => a.id))).get(dept);
-    const d = dialog({ title: 'กำหนดครุภัณฑ์สำหรับจัดสรร', sub: 'เลือกจากทะเบียนครุภัณฑ์ของหน่วยงาน', ic: 'list-checks', submit: 'บันทึก', html: `<section class="af-section"><div class="al-grid"><label>หน่วยงานเจ้าของ<select id="of-dept">${options(offerDepts, dept)}</select></label><label>ประเภทอุปกรณ์<select id="of-type"></select></label><label class="wide">ค้นหา<input type="search" id="of-q" placeholder="เลขครุภัณฑ์หรือชื่อ"></label></div></section><section class="af-section"><header class="al-pickhead"><label class="al-check"><input type="checkbox" id="of-all"> <span></span></label><span class="al-pill s-done" id="of-n"></span></header><ul class="al-assets pick tall" id="of-list"></ul><p class="al-hint" id="of-hint"></p></section>` });
-    const $d = selector => d.modal.querySelector(selector); let shown = [];
-    const count = () => { const on = shown.filter(a => ticks().has(a.id)).length; $d('#of-n').textContent = `กำหนดไว้ ${ticks().size} เครื่อง`; const box = $d('#of-all'); box.checked = shown.length > 0 && on === shown.length; box.indeterminate = on > 0 && on < shown.length; box.disabled = !shown.length; box.nextElementSibling.textContent = `เลือกทั้งหมดที่แสดง (${shown.length})`; };
+    const pool = S.stock().filter(a => a.department && offerDepts.includes(a.department)); const groupOf = a => ctx.categoryOf(a.category) || 'ไม่ระบุหมวดหมู่';
+    const first = new Set(pool.filter(a => a.offer).map(a => a.id)); const ticks = new Set(first);
+    const sorted = list => [...new Set(list)].sort((a, b) => a.localeCompare(b, 'th'));
+    const groups = sorted(pool.map(groupOf)).sort((a, b) => ((ctx.categories.indexOf(a) + 1) || 999) - ((ctx.categories.indexOf(b) + 1) || 999));
+    let group = ''; let type = ''; let q = ''; let shown = [];
+    const d = dialog({ title: 'กำหนดครุภัณฑ์สำหรับจัดสรร', sub: 'เลือกจากทะเบียนครุภัณฑ์ตามหมวดหมู่และประเภท', ic: 'list-checks', submit: 'บันทึก', html: `<section class="af-section"><div class="al-grid"><label>หมวดหมู่<select id="of-cat"><option value="">ทุกหมวดหมู่</option>${options(groups)}</select></label><label>ประเภทอุปกรณ์<select id="of-type"></select></label><label class="wide">ค้นหา<input type="search" id="of-q" placeholder="เลขครุภัณฑ์ ชื่อ หรือหน่วยงาน"></label></div></section><section class="af-section"><header class="al-pickhead"><label class="al-check"><input type="checkbox" id="of-all"> <span></span></label><span class="al-pill s-done" id="of-n"></span></header><ul class="al-assets pick tall" id="of-list"></ul><p class="al-hint" id="of-hint"></p></section>` });
+    const $d = selector => d.modal.querySelector(selector);
+    const count = () => { const on = shown.filter(a => ticks.has(a.id)).length; $d('#of-n').textContent = `กำหนดไว้ ${ticks.size} เครื่อง`; const box = $d('#of-all'); box.checked = shown.length > 0 && on === shown.length; box.indeterminate = on > 0 && on < shown.length; box.disabled = !shown.length; box.nextElementSibling.textContent = `เลือกทั้งหมดที่แสดง (${shown.length})`; };
     const draw = () => {
-      const can = mine().filter(a => a.usable || a.offer); const skipped = mine().length - can.length;
-      shown = can.filter(a => (!type || a.type === type) && (!q || `${a.code} ${a.name}`.toLocaleLowerCase().includes(q))).sort((a, b) => Number(Boolean(b.offer)) - Number(Boolean(a.offer)) || a.code.localeCompare(b.code));
-      $d('#of-list').innerHTML = shown.map(a => `<li class="${ticks().has(a.id) ? 'on' : ''}"><input type="checkbox" id="of-${h(a.id)}" value="${h(a.id)}" ${ticks().has(a.id) ? 'checked' : ''}>${thumb(a.id)}<label for="of-${h(a.id)}">${assetText(a, a.type)}</label>${a.auto ? readyPill(a) : ''}${viewButton(a.id)}</li>`).join('') || `<li class="none">${mine().length ? 'ไม่พบครุภัณฑ์ตามที่เลือก' : 'หน่วยงานนี้ยังไม่มีครุภัณฑ์ในทะเบียน'}</li>`;
+      const inGroup = pool.filter(a => (!group || groupOf(a) === group) && (!type || a.type === type)); const can = inGroup.filter(a => a.usable || a.offer); const skipped = inGroup.length - can.length;
+      shown = can.filter(a => match(a, q)).sort((a, b) => Number(Boolean(b.offer)) - Number(Boolean(a.offer)) || a.code.localeCompare(b.code));
+      $d('#of-list').innerHTML = shown.map(a => `<li class="${ticks.has(a.id) ? 'on' : ''}"><input type="checkbox" id="of-${h(a.id)}" value="${h(a.id)}" ${ticks.has(a.id) ? 'checked' : ''}>${thumb(a.id)}<label for="of-${h(a.id)}">${assetText(a, `${a.type} · ${a.department}`)}</label>${viewButton(a.id)}</li>`).join('') || `<li class="none">${pool.length ? 'ไม่พบครุภัณฑ์ตามที่เลือก' : 'ยังไม่มีครุภัณฑ์ในทะเบียน'}</li>`;
       $d('#of-hint').textContent = skipped ? `ไม่แสดง ${skipped} เครื่องที่ซ่อมอยู่ รอจำหน่าย หรืออยู่ระหว่างยืม` : ''; count(); bindOpen($d('#of-list')); renderIcons();
     };
-    const types = () => { type = ''; $d('#of-type').innerHTML = `<option value="">ทุกประเภท</option>${options([...new Set(mine().map(a => a.type))].sort((a, b) => a.localeCompare(b, 'th')))}`; };
+    const types = () => { type = ''; $d('#of-type').innerHTML = `<option value="">ทุกประเภท</option>${options(sorted(pool.filter(a => !group || groupOf(a) === group).map(a => a.type)))}`; };
     types(); draw();
-    $d('#of-dept').addEventListener('change', e => { dept = e.target.value; types(); draw(); }); $d('#of-type').addEventListener('change', e => { type = e.target.value; draw(); }); $d('#of-q').addEventListener('input', e => { q = e.target.value.trim().toLocaleLowerCase(); draw(); });
-    $d('#of-list').addEventListener('change', e => { ticks()[e.target.checked ? 'add' : 'delete'](e.target.value); e.target.closest('li').classList.toggle('on', e.target.checked); count(); });
-    $d('#of-all').addEventListener('change', e => { shown.forEach(a => ticks()[e.target.checked ? 'add' : 'delete'](a.id)); draw(); });
+    $d('#of-cat').addEventListener('change', e => { group = e.target.value; types(); draw(); }); $d('#of-type').addEventListener('change', e => { type = e.target.value; draw(); }); $d('#of-q').addEventListener('input', e => { q = e.target.value.trim().toLocaleLowerCase(); draw(); });
+    $d('#of-list').addEventListener('change', e => { ticks[e.target.checked ? 'add' : 'delete'](e.target.value); e.target.closest('li').classList.toggle('on', e.target.checked); count(); });
+    $d('#of-all').addEventListener('change', e => { shown.forEach(a => ticks[e.target.checked ? 'add' : 'delete'](a.id)); draw(); });
     d.onSubmit(async () => {
-      const sum = { added: 0, removed: 0 }; for (const [name, ids] of chosen) { const r = await S.actions.offer(name, ids, ctx.userName); sum.added += r.added; sum.removed += r.removed; }
-      if (!sum.added && !sum.removed) return 'ยังไม่มีการเปลี่ยนแปลง ติ๊กเพื่อเพิ่ม หรือเอาติ๊กออกเพื่อถอนรายการ';
-      Object.assign(state, { tab: 'pool', owner: chosen.size === 1 && chosen.get(dept).size ? dept : '', poolQ: '' }); finish(d, [sum.added && `เพิ่ม ${sum.added} เครื่อง`, sum.removed && `เอาออก ${sum.removed} เครื่อง`].filter(Boolean).join(' '));
+      // ฐานข้อมูลบันทึกทีละหน่วยงานเจ้าของ จึงส่งเฉพาะหน่วยงานที่มีการเปลี่ยนแปลง
+      const depts = new Set(pool.filter(a => ticks.has(a.id) !== first.has(a.id)).map(a => a.department));
+      if (!depts.size) return 'ยังไม่มีการเปลี่ยนแปลง ติ๊กเพื่อเพิ่ม หรือเอาติ๊กออกเพื่อถอนรายการ';
+      const sum = { added: 0, removed: 0 };
+      for (const name of depts) { const r = await S.actions.offer(name, new Set(pool.filter(a => a.department === name && ticks.has(a.id)).map(a => a.id)), ctx.userName); sum.added += r.added; sum.removed += r.removed; }
+      Object.assign(state, { tab: 'pool', owner: '', poolQ: '' }); finish(d, [sum.added && `เพิ่ม ${sum.added} เครื่อง`, sum.removed && `เอาออก ${sum.removed} เครื่อง`].filter(Boolean).join(' '));
     });
   }
 
@@ -274,17 +279,17 @@ export function renderAllocation(ctx) {
   // งานไอทีหรืองานพัสดุเลือกครุภัณฑ์จากทะเบียนของทุกหน่วยงาน แล้วจัดสรรให้หน่วยงานหรือผู้ใช้งานคนใดคนหนึ่ง
   function openGrant(first) {
     if (!canGrant) return;
-    const every = S.stock(); const pool = every.filter(a => a.usable); const owners = ctx.departments; const skipped = every.length - pool.length;
-    if (!pool.length) { toast('ยังไม่มีครุภัณฑ์ที่จัดสรรได้ในทะเบียน', true); return; }
+    const pool = S.stock().filter(a => a.ready); const owners = ctx.departments;
+    if (!pool.length) { toast('ยังไม่มีครุภัณฑ์ที่กำหนดไว้ กด “กำหนดครุภัณฑ์” ก่อน', true); return; }
     let owner = first ? '' : owners.includes(state.owner) ? state.owner : ''; let type = ''; let kind = 'dept'; let q = ''; const chosen = new Set(first ? [first] : []);
     const choice = (value, ic, title, text) => `<label class="al-choice ok"><input type="radio" name="kind" value="${value}" ${kind === value ? 'checked' : ''}><i>${icon(ic, 19)}</i><span><strong>${title}</strong><small>${text}</small></span></label>`;
-    const d = dialog({ title: 'จัดสรรครุภัณฑ์', sub: 'โดยงานเทคโนโลยีสารสนเทศและงานพัสดุ', ic: 'arrow-right-left', submit: 'ยืนยันจัดสรร', html: `<section class="af-section"><header class="al-pickhead"><h3 class="al-h3">ครุภัณฑ์ที่จะจัดสรร</h3><span class="al-pill s-done" id="gr-n"></span></header><div class="al-grid"><label>หน่วยงานเจ้าของ<select id="gr-owner"><option value="">ทุกหน่วยงานในทะเบียน</option>${options(owners, owner)}</select></label><label>ประเภทอุปกรณ์<select id="gr-type"><option value="">ทุกประเภท</option>${options([...new Set(pool.map(a => a.type))].sort((a, b) => a.localeCompare(b, 'th')))}</select></label><label class="wide">ค้นหา<input type="search" id="gr-q" placeholder="เลขครุภัณฑ์ ชื่อ ประเภท หรือหน่วยงาน"></label></div><ul class="al-assets pick" id="gr-list"></ul><div id="gr-more"></div>${skipped ? `<p class="al-hint">ไม่แสดง ${skipped} เครื่องที่ซ่อมอยู่ รอจำหน่าย หรืออยู่ระหว่างยืม</p>` : ''}</section>
+    const d = dialog({ title: 'จัดสรรครุภัณฑ์', sub: 'โดยงานเทคโนโลยีสารสนเทศและงานพัสดุ', ic: 'arrow-right-left', submit: 'ยืนยันจัดสรร', html: `<section class="af-section"><header class="al-pickhead"><h3 class="al-h3">ครุภัณฑ์ที่จะจัดสรร</h3><span class="al-pill s-done" id="gr-n"></span></header><div class="al-grid"><label>หน่วยงานเจ้าของ<select id="gr-owner"><option value="">ทุกหน่วยงาน</option>${options(owners, owner)}</select></label><label>ประเภทอุปกรณ์<select id="gr-type"><option value="">ทุกประเภท</option>${options([...new Set(pool.map(a => a.type))].sort((a, b) => a.localeCompare(b, 'th')))}</select></label><label class="wide">ค้นหา<input type="search" id="gr-q" placeholder="เลขครุภัณฑ์ ชื่อ ประเภท หรือหน่วยงาน"></label></div><ul class="al-assets pick" id="gr-list"></ul><div id="gr-more"></div><p class="al-hint">แสดงเฉพาะเครื่องที่กำหนดครุภัณฑ์สำหรับจัดสรรไว้แล้ว</p></section>
       <section class="af-section"><h3 class="al-h3">จัดสรรให้</h3><div class="al-choices">${choice('dept', 'building-2', 'หน่วยงาน', 'ใช้ร่วมกันในหน่วยงาน')}${choice('person', 'user-round', 'ผู้ใช้งาน', 'ระบุชื่อผู้รับผิดชอบเครื่อง')}</div>
       <div class="al-grid al-to"><label>หน่วยงานที่รับ<select name="to"></select></label><label id="gr-who">ผู้ใช้งาน<select name="person"></select></label><label id="gr-new" class="wide">ชื่อผู้ใช้งาน<input name="newPerson" maxlength="120" placeholder="ชื่อและนามสกุล"></label><label>สถานที่ตั้ง<input name="location" list="gr-loc" maxlength="160" placeholder="เลือกหรือพิมพ์สถานที่"><datalist id="gr-loc">${ctx.locations.map(x => `<option value="${h(x)}"></option>`).join('')}</datalist></label><label>วันที่จัดสรร<input type="date" name="date" value="${S.today()}" max="${S.today()}"></label><label class="wide">หมายเหตุ<input name="note" maxlength="500" placeholder="ไม่บังคับ"></label></div></section>` });
     const $d = selector => d.modal.querySelector(selector); const to = $d('[name=to]'); const person = $d('[name=person]');
     const list = () => {
       const rows = pool.filter(a => (!owner || a.department === owner) && (!type || a.type === type) && match(a, q)).sort((a, b) => Number(chosen.has(b.id)) - Number(chosen.has(a.id)) || Number(b.ready) - Number(a.ready) || a.code.localeCompare(b.code));
-      $d('#gr-more').innerHTML = more(rows.length); $d('#gr-list').innerHTML = rows.slice(0, 100).map(a => `<li class="${chosen.has(a.id) ? 'on' : ''}"><input type="checkbox" id="gr-${h(a.id)}" value="${h(a.id)}" ${chosen.has(a.id) ? 'checked' : ''}>${thumb(a.id)}<label for="gr-${h(a.id)}">${assetText(a, `${a.type} · ${a.department || 'ยังไม่มีหน่วยงาน'}`)}</label>${readyPill(a)}${viewButton(a.id)}</li>`).join('') || `<li class="none">${owner && !pool.some(a => a.department === owner) ? `${h(owner)}ยังไม่มีครุภัณฑ์ที่จัดสรรได้ในทะเบียน` : 'ไม่พบครุภัณฑ์ที่ตรงกับตัวกรอง'}</li>`; bindOpen($d('#gr-list')); renderIcons();
+      $d('#gr-more').innerHTML = more(rows.length); $d('#gr-list').innerHTML = rows.slice(0, 100).map(a => `<li class="${chosen.has(a.id) ? 'on' : ''}"><input type="checkbox" id="gr-${h(a.id)}" value="${h(a.id)}" ${chosen.has(a.id) ? 'checked' : ''}>${thumb(a.id)}<label for="gr-${h(a.id)}">${assetText(a, `${a.type} · ${a.department || 'ยังไม่มีหน่วยงาน'}`)}</label>${readyPill(a)}${viewButton(a.id)}</li>`).join('') || `<li class="none">${owner && !pool.some(a => a.department === owner) ? `${h(owner)}ยังไม่มีครุภัณฑ์ที่กำหนดให้จัดสรร` : 'ไม่พบครุภัณฑ์ที่ตรงกับตัวกรอง'}</li>`; bindOpen($d('#gr-list')); renderIcons();
     };
     // จำนวนเครื่องที่เลือกได้ของแต่ละหน่วยงาน ตามประเภทที่กรองอยู่
     const tally = () => { const found = pool.filter(a => !type || a.type === type); [...$d('#gr-owner').options].forEach(o => { o.dataset.count = o.value ? found.filter(a => a.department === o.value).length : found.length; }); };
@@ -310,7 +315,7 @@ export function renderAllocation(ctx) {
     const depts = staff ? ctx.departments : own; const pool = S.stock(); const types = [...new Set([...ctx.types, ...pool.map(a => a.type)])].filter(t => t !== S.NO_TYPE);
     if (!depts.length) { toast('บัญชีนี้ยังไม่ได้กำหนดหน่วยงาน ติดต่อผู้ดูแลระบบ', true); return; }
     const line = () => `<div class="al-line"><label class="t">ประเภทอุปกรณ์<select name="type"><option value="">เลือกประเภท</option>${options(types)}</select></label><div class="q"><span>จำนวน</span>${stepper('qty', 1, 1, 99, 'อุปกรณ์')}</div><label class="s">คุณสมบัติที่ต้องการ<input name="spec" maxlength="200" placeholder="ไม่บังคับ"></label><button type="button" class="al-del" aria-label="ลบรายการนี้">${icon('trash-2', 16)}</button><p class="al-have"></p></div>`;
-    const d = dialog({ title: 'ขอจัดสรรอุปกรณ์', sub: 'ขอได้หลายรายการในใบเดียว', ic: 'package-plus', submit: 'ส่งคำขอ', html: `<section class="af-section"><div class="al-grid"><label>หน่วยงานที่ขอ<select name="dept">${options(depts, staff ? '' : own[0])}</select></label><label>ต้องการใช้ภายใน<input type="date" name="needBy" min="${S.today()}" value="${S.addDays(7)}"></label></div></section>
+    const d = dialog({ title: 'ขอจัดสรรครุภัณฑ์', sub: 'ขอได้หลายรายการในใบเดียว', ic: 'package-plus', submit: 'ส่งคำขอ', html: `<section class="af-section"><div class="al-grid"><label>หน่วยงานที่ขอ<select name="dept">${options(depts, staff ? '' : own[0])}</select></label><label>ต้องการใช้ภายใน<input type="date" name="needBy" min="${S.today()}" value="${S.addDays(7)}"></label></div></section>
       <section class="af-section"><h3 class="al-h3">อุปกรณ์ที่ขอ</h3><div id="al-lines">${line()}</div><button type="button" class="button secondary" id="al-add">${icon('plus', 15)} เพิ่มรายการ</button></section>
       <section class="af-section"><label class="al-block">เหตุผลที่ขอ<textarea name="reason" rows="2" maxlength="500" placeholder="เช่น เครื่องเดิมชำรุด หรือมีเจ้าหน้าที่ใหม่"></textarea></label><label class="al-check"><input type="checkbox" name="urgent"> ด่วน กระทบงานประจำวัน</label></section>` });
     const lines = d.modal.querySelector('#al-lines'); bindSteppers(d.modal);
@@ -343,7 +348,7 @@ export function renderAllocation(ctx) {
 
   // จัดสรรตามคำขอ: เลือกเครื่องจากทะเบียนแล้วส่งมอบในขั้นเดียว
   function openFulfil(r) {
-    const chosen = r.lines.map(() => []); const need = l => l.approved - l.picks.length; const pool = S.stock().filter(a => a.usable && a.department !== r.dept); let q = '';
+    const chosen = r.lines.map(() => []); const need = l => l.approved - l.picks.length; const pool = S.stock().filter(a => a.ready && a.department !== r.dept); let q = '';
     const d = dialog({ title: `จัดสรรตามคำขอ ${r.no}`, sub: r.dept, ic: 'arrow-right-left', submit: 'ยืนยันจัดสรร', html: `<div class="al-pickbar"><input type="search" id="pk-q" placeholder="ค้นหาเลขครุภัณฑ์ ชื่อ หรือหน่วยงานในทะเบียน" aria-label="ค้นหาครุภัณฑ์"></div><div id="pk-lines"></div>
       <section class="af-section"><h3 class="al-h3">ผู้รับและสถานที่</h3><div class="al-grid"><label>ผู้รับมอบ<input name="receiver" maxlength="120" placeholder="ชื่อผู้รับผิดชอบเครื่อง"></label><label>วันที่จัดสรร<input type="date" name="date" value="${S.today()}" max="${S.today()}"></label><label class="wide">สถานที่ตั้ง<input name="location" list="al-loc" maxlength="160" placeholder="เลือกหรือพิมพ์สถานที่"><datalist id="al-loc">${ctx.locations.map(x => `<option value="${h(x)}"></option>`).join('')}</datalist></label></div></section>` });
     const box = d.modal.querySelector('#pk-lines');
@@ -353,7 +358,7 @@ export function renderAllocation(ctx) {
         // เครื่องที่ทะเบียนยังไม่ระบุประเภท แสดงต่อท้ายให้เจ้าหน้าที่ตัดสินใจเอง
         const other = new Set(chosen.flatMap((ids, k) => (k === i ? [] : ids))); const full = chosen[i].length >= need(l);
         const rows = pool.filter(a => [l.type, S.NO_TYPE].includes(a.type) && !other.has(a.id) && match(a, q)).sort((a, b) => Number(chosen[i].includes(b.id)) - Number(chosen[i].includes(a.id)) || Number(b.type === l.type) - Number(a.type === l.type) || Number(b.ready) - Number(a.ready) || (a.age ?? 99) - (b.age ?? 99));
-        return `<section class="af-section"><header class="al-pickhead"><div><h3 class="al-h3">${h(l.type)}</h3>${l.spec ? `<small>${h(l.spec)}</small>` : ''}</div><span class="al-pill ${full ? 's-done' : 's-approved'}">เลือกแล้ว ${chosen[i].length}/${need(l)}</span></header><ul class="al-assets pick">${rows.slice(0, 100).map(a => { const on = chosen[i].includes(a.id); return `<li class="${on ? 'on' : ''}"><input type="checkbox" id="pk-${i}-${h(a.id)}" data-line="${i}" value="${h(a.id)}" ${on ? 'checked' : full ? 'disabled' : ''}>${thumb(a.id)}<label for="pk-${i}-${h(a.id)}">${assetText(a)}</label>${a.type === l.type ? readyPill(a) : `<span class="al-pill s-cancelled">${S.NO_TYPE}</span>`}${viewButton(a.id)}</li>`; }).join('') || `<li class="none">${q ? 'ไม่พบครุภัณฑ์ที่ค้นหา' : 'ไม่มีครุภัณฑ์ประเภทนี้จากหน่วยงานอื่นในทะเบียน'}</li>`}</ul>${more(rows.length)}</section>`;
+        return `<section class="af-section"><header class="al-pickhead"><div><h3 class="al-h3">${h(l.type)}</h3>${l.spec ? `<small>${h(l.spec)}</small>` : ''}</div><span class="al-pill ${full ? 's-done' : 's-approved'}">เลือกแล้ว ${chosen[i].length}/${need(l)}</span></header><ul class="al-assets pick">${rows.slice(0, 100).map(a => { const on = chosen[i].includes(a.id); return `<li class="${on ? 'on' : ''}"><input type="checkbox" id="pk-${i}-${h(a.id)}" data-line="${i}" value="${h(a.id)}" ${on ? 'checked' : full ? 'disabled' : ''}>${thumb(a.id)}<label for="pk-${i}-${h(a.id)}">${assetText(a)}</label>${a.type === l.type ? readyPill(a) : `<span class="al-pill s-cancelled">${S.NO_TYPE}</span>`}${viewButton(a.id)}</li>`; }).join('') || `<li class="none">${q ? 'ไม่พบครุภัณฑ์ที่ค้นหา' : 'ยังไม่มีครุภัณฑ์ประเภทนี้ที่กำหนดไว้จากหน่วยงานอื่น'}</li>`}</ul>${more(rows.length)}</section>`;
       }).join('');
       bindOpen(box); renderIcons();
     };
