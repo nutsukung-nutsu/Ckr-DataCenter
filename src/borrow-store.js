@@ -66,6 +66,24 @@ export function requestLoans({ lines, ...data }, by) {
     log(loan, by, 'book', 'ส่งคำขอยืม'); db.loans.unshift(loan); return loan;
   });
 }
+// ผู้ดูแลระบบสูงสุดบันทึกแทนผู้อื่น หรือบันทึกย้อนหลัง (state: request | out | returned)
+export function recordLoans({ lines, state, returned, ...data }, by) {
+  if (state !== 'returned') for (const line of lines) {
+    const item = itemOf(line.item); const free = available(item, data.start, state === 'out' && data.due < today() ? today() : data.due);
+    if (line.qty > free) throw new Error(`${item.name} ว่างเพียง ${free} ${item.unit} ในช่วงวันที่เลือก`);
+  }
+  const at = day => `${day}T12:00:00+07:00`;
+  return [...new Set(lines.map(l => itemOf(l.item).department))].map(owner => {
+    const no = nextNo(data.start);
+    const loan = { ...data, owner, no, id: `loan-${no}`, state, events: [], lines: lines.map(l => [itemOf(l.item), l.qty]).filter(([i]) => i.department === owner).map(([i, qty]) => ({ item: i.id, name: i.name, code: i.code, unit: i.unit, qty, returns: state === 'returned' ? [{ date: returned, qty, cond: 'ปกติ' }] : [] })) };
+    const past = (day, who, type, text) => loan.events.push({ at: at(day), dateOnly: true, by: who, type, text });
+    past(data.start, data.borrower, 'book', state === 'request' ? 'ส่งคำขอยืม' : 'ยืมของ');
+    if (state !== 'request') past(data.start, '', 'out', 'ส่งมอบของให้ผู้ยืม');
+    if (state === 'returned') past(returned, '', 'return', 'รับคืนครบ');
+    log(loan, by, 'record', state === 'request' ? 'บันทึกคำขอแทนผู้ยืม' : 'บันทึกข้อมูลย้อนหลัง');
+    db.loans.unshift(loan); return loan;
+  });
+}
 export function approve(loan, by) {
   if (loan.due < today()) throw new Error('เลยวันคืนที่ขอไว้แล้ว ให้ผู้ยืมส่งคำขอใหม่');
   const later = loan.start > today(); loan.state = later ? 'booked' : 'out';
@@ -172,6 +190,16 @@ export const actions = {
   async request(data, by) {
     if (remote.client) return call('borrow_request', { p_lines: data.lines, p_start: data.start, p_due: data.due, p_borrower_dept: data.borrower_dept, p_purpose: data.purpose, p_phone: data.phone });
     const made = requestLoans(data, by).map(l => l.no); save(); return made;
+  },
+  async record(data, by) {
+    if (remote.client) {
+      try {
+        return await call('borrow_record', { p_lines: data.lines, p_start: data.start, p_due: data.due, p_borrower_id: data.borrower_id || null, p_borrower: data.borrower, p_borrower_dept: data.borrower_dept, p_state: data.state, p_returned: data.returned || null });
+      } catch (error) {
+        throw /borrow_record/.test(error.message) ? new Error('ยังใช้ไม่ได้ ต้องรันไฟล์ SQL 202612230003 ใน Supabase ก่อน') : error;
+      }
+    }
+    const made = recordLoans(data, by).map(l => l.no); save(); return made;
   },
   async approve(loan, by) { if (remote.client) return act(loan, 'approve'); approve(loan, by); save(); return loan.state; },
   async reject(loan, reason, by) { if (remote.client) return act(loan, 'reject', { reason }); reject(loan, reason, by); save(); },

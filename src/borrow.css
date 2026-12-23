@@ -312,3 +312,5 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-split{display:flex;align-items:center;gap:6px;width:100%;margin:6px 0 0;color:#b45309;font-size:13px}
 .bw-filters label[hidden]{display:none}
 .bw-back-bar{padding-left:0;padding-right:0}
+/* บันทึกย้อนหลัง */
+.bw-record{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;margin:10px 0;padding:12px 14px;border:1px solid #f0d9a8;border-radius:11px;background:#fff9ec}.bw-record[hidden]{display:none}
