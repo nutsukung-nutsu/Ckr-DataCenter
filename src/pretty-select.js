@@ -11,7 +11,8 @@ function open(select, button) {
   const options = [...select.options]; const many = select.multiple;
   if (many) pop.classList.add('ps-many');
   const none = () => !select.selectedOptions.length;
-  pop.innerHTML = `${options.length > 8 ? '<input type="search" class="ps-find" placeholder="พิมพ์เพื่อค้นหา" aria-label="ค้นหาในรายการ">' : ''}<div class="ps-list" role="listbox" ${many ? 'aria-multiselectable="true"' : ''}>${many ? `<button type="button" role="option" data-all aria-selected="${none()}"><i>${CHECK}</i><span>ทั้งหมด</span></button>` : ''}${options.map((o, i) => `<button type="button" role="option" data-i="${i}" aria-selected="${many ? o.selected : i === select.selectedIndex}" class="${o.dataset.count === '0' ? 'ps-zero' : ''}"><i>${CHECK}</i><span>${escapeHtml(o.textContent)}</span>${o.dataset.count !== undefined ? `<b>${escapeHtml(o.dataset.count)}</b>` : ''}</button>`).join('')}</div><p class="ps-none" hidden>ไม่พบรายการ</p>${many ? '<button type="button" class="ps-done">เสร็จ</button>' : ''}`;
+  const addLabel = select.dataset.add; // พิมพ์ค่าที่ไม่มีในรายการแล้วใช้ได้
+  pop.innerHTML = `${options.length > 8 || select.dataset.find !== undefined ? `<input type="search" class="ps-find" placeholder="${escapeHtml(select.dataset.find || 'พิมพ์เพื่อค้นหา')}" aria-label="ค้นหาในรายการ">` : ''}<div class="ps-list" role="listbox" ${many ? 'aria-multiselectable="true"' : ''}>${many ? `<button type="button" role="option" data-all aria-selected="${none()}"><i>${CHECK}</i><span>ทั้งหมด</span></button>` : ''}${options.map((o, i) => `<button type="button" role="option" data-i="${i}" aria-selected="${many ? o.selected : i === select.selectedIndex}" class="${o.dataset.count === '0' ? 'ps-zero' : ''}"><i>${CHECK}</i><span>${escapeHtml(o.textContent)}${o.dataset.sub ? `<small>${escapeHtml(o.dataset.sub)}</small>` : ''}</span>${o.dataset.count !== undefined ? `<b>${escapeHtml(o.dataset.count)}</b>` : ''}</button>`).join('')}</div><p class="ps-none" hidden>ไม่พบรายการ</p>${addLabel ? '<button type="button" class="ps-add" hidden></button>' : ''}${many ? '<button type="button" class="ps-done">เสร็จ</button>' : ''}`;
   document.body.append(pop); button.setAttribute('aria-expanded', 'true');
 
   const place = () => {
@@ -68,7 +69,22 @@ function open(select, button) {
   pop.querySelector('.ps-find')?.addEventListener('input', e => {
     const key = e.target.value.trim().toLocaleLowerCase();
     pop.querySelectorAll('[data-i]').forEach(row => { row.hidden = !row.querySelector('span').textContent.toLocaleLowerCase().includes(key); });
-    pop.querySelector('.ps-none').hidden = shown().length > 0; place();
+    pop.querySelector('.ps-none').hidden = shown().length > 0;
+    if (add) {
+      const typed = e.target.value.trim();
+      add.hidden = !typed || [...select.options].some(o => o.textContent.toLocaleLowerCase() === key);
+      add.textContent = `${addLabel} “${typed}”`;
+    }
+    place();
+  });
+  const add = pop.querySelector('.ps-add');
+  add?.addEventListener('click', () => {
+    const typed = pop.querySelector('.ps-find').value.trim();
+    select.add(new Option(typed, typed)); select.value = typed; close(true); emit();
+  });
+  pop.querySelector('.ps-find')?.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault(); (shown()[0] || (add && !add.hidden ? add : null))?.click();
   });
   const current = pop.querySelector('[aria-selected=true]');
   if (current) { const list = pop.querySelector('.ps-list'); list.scrollTop = current.offsetTop - list.clientHeight / 2; current.focus({ preventScroll: true }); }
