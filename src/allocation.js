@@ -242,6 +242,7 @@ export function renderAllocation(ctx) {
 
   // ---------- แต่ละหน่วยงานมีอะไรอยู่ ----------
   function drawDepts() {
+    const dv = new URLSearchParams(location.search).get('dv') === 'b' ? 'b' : 'a';
     const all = S.stock().filter(a => a.department);
     const data = ctx.departments.map(name => {
       const mine = all.filter(a => a.department === name); const types = new Map(); mine.forEach(a => types.set(a.type, (types.get(a.type) || 0) + 1));
@@ -249,10 +250,42 @@ export function renderAllocation(ctx) {
       return { name, total: mine.length, types: [...types].sort((a, b) => b[1] - a[1]), old: mine.filter(a => a.age > 5).length, got: grants.filter(e => e.to === name && e.from !== name).length, gave: grants.filter(e => e.from === name && e.to !== name).length, open: reqs.filter(r => !r.closed && S.status(r).key !== 'done').length };
     }).sort((a, b) => b.open - a.open || b.total - a.total);
     const list = sorts.depts.rows([{ label: 'หน่วยงาน', get: x => x.name }, { label: 'มีอยู่', get: x => x.total }, { label: 'ประเภทที่มี', get: x => x.types[0]?.[0] }, { label: 'อายุเกิน 5 ปี', get: x => x.old }, { label: 'ได้รับจัดสรร', get: x => x.got }, { label: 'จัดสรรให้ที่อื่น', get: x => x.gave }, { label: 'คำขอค้าง', get: x => x.open }], data);
-    body.innerHTML = `<div class="al-pad"><div class="al-scroll"><table class="al-table"><thead><tr><th>หน่วยงาน</th><th>มีอยู่</th><th>ประเภทที่มี</th><th>อายุเกิน 5 ปี</th><th>ได้รับจัดสรร</th><th>จัดสรรให้ที่อื่น</th><th>คำขอค้าง</th></tr></thead><tbody>${list.map(x => `<tr><td data-l="หน่วยงาน"><strong>${h(x.name)}</strong></td><td class="n" data-l="มีอยู่"><b class="big">${x.total}</b></td><td data-l="ประเภทที่มี"><div class="al-types">${x.types.slice(0, 3).map(([t, n]) => `<span>${h(t)} <b>${n}</b></span>`).join('')}${x.types.length > 3 ? `<span>อีก ${x.types.length - 3} ประเภท</span>` : ''}${x.types.length ? '' : '-'}</div></td><td class="n" data-l="อายุเกิน 5 ปี">${x.old}</td><td class="n" data-l="ได้รับจัดสรร">${x.got}</td><td class="n" data-l="จัดสรรให้ที่อื่น">${x.gave}</td><td class="n" data-l="คำขอค้าง">${x.open ? `<button class="al-link" data-dept="${h(x.name)}">${x.open} คำขอ</button>` : '0'}</td></tr>`).join('')}</tbody></table></div>
+    body.innerHTML = `<div class="al-pad"><div class="al-scroll"><table class="al-table"><thead><tr><th>หน่วยงาน</th><th>มีอยู่</th><th>ประเภทที่มี</th><th>อายุเกิน 5 ปี</th><th>ได้รับจัดสรร</th><th>จัดสรรให้ที่อื่น</th><th>คำขอค้าง</th><th>รายละเอียด</th></tr></thead><tbody>${list.map(x => `<tr class="${dv === 'a' && state.deptOpen === x.name ? 'al-open' : ''}"><td data-l="หน่วยงาน"><strong>${h(x.name)}</strong></td><td class="n" data-l="มีอยู่"><b class="big">${x.total}</b></td><td data-l="ประเภทที่มี"><div class="al-types">${x.types.slice(0, 3).map(([t, n]) => `<span>${h(t)} <b>${n}</b></span>`).join('')}${x.types.length > 3 ? `<span>อีก ${x.types.length - 3} ประเภท</span>` : ''}${x.types.length ? '' : '-'}</div></td><td class="n" data-l="อายุเกิน 5 ปี">${x.old}</td><td class="n" data-l="ได้รับจัดสรร">${x.got}</td><td class="n" data-l="จัดสรรให้ที่อื่น">${x.gave}</td><td class="n" data-l="คำขอค้าง">${x.open ? `<button class="al-link" data-dept="${h(x.name)}">${x.open} คำขอ</button>` : '0'}</td><td class="n al-nb"><button class="al-more-btn" data-more="${h(x.name)}" aria-expanded="${dv === 'a' && state.deptOpen === x.name}">${dv === 'a' && state.deptOpen === x.name ? 'ซ่อนรายละเอียด' : dv === 'a' ? 'แสดงรายละเอียด' : 'ดูรายละเอียด'} ${icon(dv === 'b' ? 'chevron-right' : state.deptOpen === x.name ? 'chevron-up' : 'chevron-down', 15)}</button></td></tr>${dv === 'a' && state.deptOpen === x.name ? `<tr class="al-xrow"><td colspan="8">${deptInline(x)}</td></tr>` : ''}`).join('')}</tbody></table></div>
       <p class="al-hint">ใช้ดูว่าหน่วยงานใดมีน้อยหรือเครื่องเก่ามาก ก่อนพิจารณาคำขอ</p></div>`;
     sorts.depts.mount({ table: body.querySelector('table'), onChange: () => { drawDepts(); renderIcons(); } });
+    body.querySelectorAll('[data-more]').forEach(b => b.addEventListener('click', () => {
+      const x = data.find(d => d.name === b.dataset.more);
+      if (dv === 'b') return openDept(x);
+      state.deptOpen = state.deptOpen === x.name ? '' : x.name; state.deptView = 'own'; drawDepts(); renderIcons();
+    }));
+    body.querySelectorAll('[data-dview]').forEach(b => b.addEventListener('click', () => { state.deptView = b.dataset.dview; drawDepts(); renderIcons(); }));
+    bindOpen(body);
     body.querySelectorAll('[data-dept]').forEach(b => b.addEventListener('click', () => { Object.assign(state, { tab: 'requests', show: 'open', dept: b.dataset.dept, q: '' }); again(); }));
+  }
+
+  // ---------- รายละเอียดรายหน่วยงาน (แบบทดลอง a = ขยายใต้แถว, b = หน้าต่าง) ----------
+  const deptData = name => {
+    const assets = S.stock().filter(a => a.department === name).sort((a, b) => a.type.localeCompare(b.type, 'th') || a.code.localeCompare(b.code, 'th', { numeric: true }));
+    const grants = S.ledger.filter(e => e.act === 'grant');
+    return { assets, got: grants.filter(e => e.to === name && e.from !== name), gave: grants.filter(e => e.from === name && e.to !== name) };
+  };
+  const tone = status => (status === 'พร้อมใช้งาน' ? 's-done' : /ซ่อม|จำหน่าย/.test(status) ? 's-rejected' : 's-approved');
+  const assetRows = list => (list.length ? `<div class="al-dgrid">${list.map(a => `<article class="al-dcard">${thumb(a.id)}<div><strong>${h(a.name)}</strong><small>${h(a.code)}</small><small>${icon('user-round', 13)} ${h(a.person || 'ใช้ร่วมกันในหน่วยงาน')}</small><small>${icon('map-pin', 13)} ${h(placeText(a) || 'ยังไม่ระบุสถานที่')}</small></div><span class="al-pill ${tone(a.status)}">${h(a.status || '-')}</span></article>`).join('')}</div>` : '<p class="al-dnone">ยังไม่มีครุภัณฑ์</p>');
+  const moveRows = (list, side) => (list.length ? `<ul class="al-moves">${list.map(e => { const next = S.after(e); return `<li>${thumb(e.id)}<div><strong>${h(e.name)}</strong><small>${h(e.code)} · ${h(e.no)} · ${S.thDate(e.date)}</small></div><span>${side === 'got' ? `จาก ${h(e.from || '-')}` : `ให้ ${h(e.to)}`}${e.person ? `<small>${h(e.person)}</small>` : ''}</span><em class="al-pill ${next?.act === 'return' ? 's-cancelled' : 's-done'}">${next?.act === 'return' ? 'รับคืนแล้ว' : next ? 'จัดสรรต่อแล้ว' : 'ใช้งานอยู่'}</em></li>`; }).join('')}</ul>` : '<p class="al-dnone">ยังไม่มีรายการ</p>');
+  function deptInline(x) {
+    const d = deptData(x.name); const view = state.deptView || 'own';
+    const tabs = [['own', 'ครุภัณฑ์ที่มี', d.assets.length], ['got', 'ได้รับจัดสรร', d.got.length], ['gave', 'จัดสรรให้ที่อื่น', d.gave.length]];
+    return `<div class="al-dbox"><div class="al-chips">${tabs.map(([key, label, n]) => `<button type="button" data-dview="${key}" aria-pressed="${view === key}">${label} <b>${n}</b></button>`).join('')}</div>${view === 'own' ? assetRows(d.assets) : moveRows(d[view], view)}</div>`;
+  }
+  function openDept(x) {
+    const d = deptData(x.name); const max = Math.max(1, ...x.types.map(([, n]) => n));
+    const stats = [['มีอยู่', d.assets.length, 'package'], ['อายุเกิน 5 ปี', x.old, 'clock-3'], ['ได้รับจัดสรร', d.got.length, 'package-check'], ['จัดสรรให้ที่อื่น', d.gave.length, 'arrow-right-left']];
+    const box = dialog({ title: x.name, sub: 'ครุภัณฑ์และการจัดสรรของหน่วยงาน', ic: 'building-2', html: `<div class="al-dstats">${stats.map(([label, n, ic]) => `<div>${icon(ic, 19)}<span>${label}<b>${n}</b></span></div>`).join('')}</div>
+      <section class="af-section"><h3 class="al-h3">แยกตามประเภท</h3>${x.types.length ? `<ul class="al-bars">${x.types.map(([t, n]) => `<li><span>${h(t)}</span><i><u style="width:${n / max * 100}%"></u></i><b>${n}</b></li>`).join('')}</ul>` : '<p class="al-dnone">ยังไม่มีครุภัณฑ์</p>'}</section>
+      <section class="af-section"><h3 class="al-h3">ครุภัณฑ์ที่มี</h3>${assetRows(d.assets)}</section>
+      <section class="af-section"><h3 class="al-h3">ได้รับจัดสรร</h3>${moveRows(d.got, 'got')}</section>
+      <section class="af-section"><h3 class="al-h3">จัดสรรให้ที่อื่น</h3>${moveRows(d.gave, 'gave')}</section>` });
+    bindOpen(box.modal);
   }
 
   // ---------- หน้าต่าง ----------
