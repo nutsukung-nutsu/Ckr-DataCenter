@@ -64,3 +64,8 @@
   .al-scroll{border:0}.al-table,.al-table tbody,.al-table tr{display:block;width:100%;min-width:0}.al-table thead{display:none}.al-table tr{margin-bottom:10px;padding:10px 14px;border:1px solid #dcebec;border-radius:12px}.al-table td,.al-table td.n{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:4px 0;border:0;text-align:right}.al-table td[data-l]:before{content:attr(data-l);flex:none;color:#5d7b82;font-size:13.5px}.al-table td:empty{display:none}.al-types{justify-content:flex-end}
   .al-dialog .al-grid{grid-template-columns:minmax(0,1fr)}.al-line{grid-template-columns:1fr auto}.al-line .t,.al-line .s,.al-line .al-have{grid-column:1/-1}.al-line .q{grid-row:2}.al-line .s{grid-row:3}.al-line .al-del{grid-row:2;grid-column:2}.al-sum{grid-template-columns:1fr}.al-change li{grid-template-columns:1fr auto}.al-change p{grid-column:1/-1;grid-row:2}.al-dialog .af-foot{flex-wrap:wrap}.al-dialog .af-foot>.button{flex:1;margin:0}
 }
+
+/* กำหนดครุภัณฑ์สำหรับจัดสรร */
+.al-assets.pick.tall{max-height:min(420px,46vh)}.al-hint:empty{display:none}.al-link.red{color:#b52f25}
+.al-name{display:block;padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer}.al-name strong,.al-name small{display:block}.al-name strong{color:#123f47}.al-name:hover strong{color:#0b6c79;text-decoration:underline;text-underline-offset:3px}.al-name small{color:#5d7b82;font-size:13px}
+@media(max-width:640px){.al-name{text-align:right}.al-table td:not([data-l]):not([colspan]){justify-content:flex-end}.heading-actions #al-offer,.heading-actions #al-new{flex:1}}
