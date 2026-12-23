@@ -3,7 +3,7 @@
 const KEY = 'bcn-ckr-allocation-preview-4';
 const UNUSABLE = ['ซ่อมบำรุง', 'รอซ่อม', 'ส่งซ่อม', 'รอแทงจำหน่าย', 'รอจำหน่าย', 'แทงจำหน่ายแล้ว', 'แทงจำหน่าย', 'จำหน่ายแล้ว', 'อยู่ระหว่างยืม-คืน'];
 export const NO_TYPE = 'ไม่ระบุประเภท';
-export const IN_USE = 'กำลังใช้งาน';
+export const IN_USE = 'จัดสรรแล้ว';
 
 export let requests = [];
 // สมุดประวัติ เพิ่มได้อย่างเดียว act = grant (จัดสรรแล้ว) return (รับคืนแล้ว) offer (กำหนดให้จัดสรรได้) withdraw (ถอนออก)
@@ -48,7 +48,7 @@ export function grant(ids, by, { to, person, location, building, floor, date, no
 export const after = e => ledger.slice(ledger.indexOf(e) + 1).find(x => x.id === e.id && ['grant', 'return'].includes(x.act)) || null;
 export function takeBack(e, by, { to, location, building, floor, status, date, note }) {
   const a = stock().find(x => x.id === e.id); if (!a || after(e)) return false;
-  write('return', a, by, { no: e.no, to, person: '', fromPerson: a.person, location, building, floor, status, date, note }); save(); return true;
+  write('return', a, by, { no: e.no, to, person: '', fromPerson: a.person, location, building, floor, status, date, note }); if (status === 'พร้อมใช้งาน') offers[a.id] = { by, on: today() }; save(); return true;
 }
 export const trail = id => ledger.filter(e => e.id === id).sort((a, b) => b.at.localeCompare(a.at));
 

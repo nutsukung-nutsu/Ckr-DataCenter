@@ -710,7 +710,7 @@ function renderApp() {
   renderIcons();
 }
 
-function statusClass(status) { return ['ใช้งานปกติ', 'กำลังใช้งาน', 'พร้อมใช้งาน', 'เครื่องสำรอง'].includes(status) ? 'good' : ['รอซ่อม', 'ส่งซ่อม', 'ซ่อมบำรุง', 'รอแทงจำหน่าย', 'รอจำหน่าย'].includes(status) ? 'warning' : ['ใกล้ครบอายุ', 'อยู่ระหว่างยืม-คืน'].includes(status) ? 'purple' : 'muted'; }
+function statusClass(status) { return ['ใช้งานปกติ', 'กำลังใช้งาน', 'จัดสรรแล้ว', 'พร้อมใช้งาน', 'เครื่องสำรอง'].includes(status) ? 'good' : ['รอซ่อม', 'ส่งซ่อม', 'ซ่อมบำรุง', 'รอแทงจำหน่าย', 'รอจำหน่าย'].includes(status) ? 'warning' : ['ใกล้ครบอายุ', 'อยู่ระหว่างยืม-คืน'].includes(status) ? 'purple' : 'muted'; }
 // ของที่ถูกยืมอยู่แสดงเป็น "อยู่ระหว่างยืม-คืน" จนกว่าจะรับคืน ค่าสถานะในทะเบียนไม่ถูกแก้
 const LENT_STATUS = 'อยู่ระหว่างยืม-คืน';
 const shownStatus = (asset, lent = lentAssets()) => (lent.has(String(asset.id)) ? LENT_STATUS : asset.status);
@@ -749,7 +749,7 @@ function inDashboardDept(asset) { return dashboardDept === 'ทั้งหม�
 // Status chart rows (user's list, 2026-12-17): row name -> raw asset.status values counted in it.
 const USAGE_MATCHES = { 'พร้อมใช้งาน': ['พร้อมใช้งาน'], 'ใช้งานได้': ['ใช้งานได้', 'ใช้งานปกติ'], 'กำลังใช้งาน': ['กำลังใช้งาน'], 'เครื่องสำรอง': ['เครื่องสำรอง'], 'อยู่ระหว่างยืม-คืน': ['อยู่ระหว่างยืม-คืน', 'อยู่ระหว่างยืม', 'ยืม-คืน', 'ถูกยืม'], 'ซ่อมบำรุง': ['ซ่อมบำรุง', 'รอซ่อม', 'ส่งซ่อม'], 'รอแทงจำหน่าย': ['รอแทงจำหน่าย', 'รอจำหน่าย'], 'แทงจำหน่ายแล้ว': ['แทงจำหน่ายแล้ว', 'แทงจำหน่าย', 'จำหน่ายแล้ว'] };
 const USAGE_ICONS = { 'พร้อมใช้งาน': 'badge-check', 'ใช้งานได้': 'circle-check', 'กำลังใช้งาน': 'monitor-check', 'เครื่องสำรอง': 'package-check', 'อยู่ระหว่างยืม-คืน': 'arrow-left-right', 'ซ่อมบำรุง': 'wrench', 'รอแทงจำหน่าย': 'clock-3', 'แทงจำหน่ายแล้ว': 'archive' };
-const usageGroup = asset => { const st = String(shownStatus(asset) || '').trim(); return Object.keys(USAGE_MATCHES).find(k => USAGE_MATCHES[k].includes(st)) || ''; };
+const usageGroup = asset => { const st = String(shownStatus(asset) || '').trim(); return st === 'จัดสรรแล้ว' ? st : Object.keys(USAGE_MATCHES).find(k => USAGE_MATCHES[k].includes(st)) || ''; };
 const KNOWN_CARD_CATS = new Set(CATEGORY_CARDS.slice(0, -1).map(c => c[0]));
 const catKey = value => normalizeAssetCategory(value).replace(/\.+$/, '').trim();
 function assetBuilding(asset) { return asset.building?.trim() || (asset.location ? buildingName(asset.location) : '') || 'ไม่ระบุอาคาร'; }
@@ -1663,7 +1663,7 @@ async function loadAssetHistory(a, box, modal) {
   box.querySelector('.axh-open').onclick = open;
   modal?.querySelectorAll('.axa-card').forEach(card => { card.classList.add('is-clickable'); card.title = 'คลิกเพื่อดูประวัติทั้งหมด'; card.onclick = open; });
 }
-const INSPECT_RESULTS = [['พร้อมใช้งาน', 'is-ok'], ['กำลังใช้งาน', 'is-ok'], ['เครื่องสำรอง', 'is-ok'], ['ชำรุด', 'is-bad'], ['ซ่อมบำรุง', 'is-warn'], ['รอแทงจำหน่าย', 'is-warn'], ['แทงจำหน่ายแล้ว', 'is-other']];
+const INSPECT_RESULTS = [['พร้อมใช้งาน', 'is-ok'], ['กำลังใช้งาน', 'is-ok'], ['จัดสรรแล้ว', 'is-ok'], ['เครื่องสำรอง', 'is-ok'], ['ชำรุด', 'is-bad'], ['ซ่อมบำรุง', 'is-warn'], ['รอแทงจำหน่าย', 'is-warn'], ['แทงจำหน่ายแล้ว', 'is-other']];
 const INSPECT_OTHER = '__other__';
 const INSPECT_CHECKS = { exterior: 'สภาพภายนอกปกติ', working: 'เปิดใช้งานได้', location: 'อยู่ตำแหน่งตามทะเบียน', label: 'ป้ายเลขครุภัณฑ์ครบ' };
 const demoInspections = {};
