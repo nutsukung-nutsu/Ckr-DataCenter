@@ -58,6 +58,15 @@ export function renderAllocation(ctx) {
   const noPlace = v => (ctx.buildings.length && !v('building') ? 'เลือกอาคาร' : ctx.floors.length && !v('floor') ? 'เลือกชั้น' : '');
   const placeText = x => [x.location, x.floor && (/^ชั้น/.test(x.floor) ? x.floor : `ชั้น ${x.floor}`), x.building].filter(Boolean).join(' · ');
 
+  // ---------- รายละเอียดรายหน่วยงาน ----------
+  const deptData = name => {
+    const assets = S.stock().filter(a => a.department === name).sort((a, b) => a.type.localeCompare(b.type, 'th') || a.code.localeCompare(b.code, 'th', { numeric: true }));
+    const grants = S.ledger.filter(e => e.act === 'grant');
+    return { assets, got: grants.filter(e => e.to === name && !S.after(e)) };
+  };
+  const tone = status => (status === 'พร้อมใช้งาน' ? 's-done' : /ซ่อม|จำหน่าย/.test(status) ? 's-rejected' : 's-approved');
+  const assetRows = list => (list.length ? `<div class="al-dgrid">${list.map(a => `<article class="al-dcard">${thumb(a.id)}<div><strong>${h(a.name)}</strong><small>${h(a.code)}</small><small>${icon('user-round', 13)} ${h(a.person || 'ใช้ร่วมกันในหน่วยงาน')}</small><small>${icon('map-pin', 13)} ${h(placeText(a) || 'ยังไม่ระบุสถานที่')}</small></div><span class="al-pill ${tone(a.status)}">${h(a.status || '-')}</span></article>`).join('')}</div>` : '<p class="al-dnone">ยังไม่มีครุภัณฑ์</p>');
+  const moveRows = list => (list.length ? `<ul class="al-moves">${list.map(e => { const next = S.after(e); return `<li>${thumb(e.id)}<div><strong>${h(e.name)}</strong><small>${h(e.code)} · ${h(e.no)} · ${S.thDate(e.date)}</small></div><span>${e.from === e.to ? 'ภายในหน่วยงาน' : `จาก ${h(e.from || '-')}`}${e.person ? `<small>${h(e.person)}</small>` : ''}</span><em class="al-pill ${next?.act === 'return' ? 's-cancelled' : 's-done'}">${next?.act === 'return' ? 'รับคืนแล้ว' : next ? 'จัดสรรต่อแล้ว' : 'ใช้งานอยู่'}</em></li>`; }).join('')}</ul>` : '<p class="al-dnone">ยังไม่มีรายการ</p>');
   content.innerHTML = `<div class="page-heading"><div><h1>ระบบบริหารจัดการและจัดสรรครุภัณฑ์ วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช</h1><p>งานเทคโนโลยีสารสนเทศและงานพัสดุจัดสรรจากทะเบียนครุภัณฑ์ ${canRequest ? 'หน่วยงานอื่นส่งคำขอได้' : 'ผู้ใช้งานทั่วไปดูรายการได้อย่างเดียว'}</p></div><div class="heading-actions">${canOffer ? `<button class="button secondary" id="al-offer">${icon('list-checks', 17)} กำหนดครุภัณฑ์</button>` : ''}${canRequest ? `<button class="button ${canGrant ? 'secondary' : 'primary'}" id="al-new">${icon('plus', 17)} ขออุปกรณ์</button>` : ''}${canGrant ? `<button class="button primary" id="al-grant">${icon('arrow-right-left', 17)} จัดสรรครุภัณฑ์</button>` : ''}</div></div>
     ${real ? '' : `<div class="al-preview">${icon('flask-conical', 17)}<span><b>โหมดตัวอย่าง</b> คำขอและการจัดสรรเป็นข้อมูลสมมติ เก็บในเบราว์เซอร์นี้เท่านั้น</span>
       ${ctx.isStaff ? `<div class="al-seg" role="group" aria-label="มุมมอง"><button data-role="staff" aria-pressed="${staff}">มุมมองงานไอที / พัสดุ</button><button data-role="dept" aria-pressed="${!staff}">มุมมองหน่วยงานอื่น</button></div>` : ''}<button class="al-reset" id="al-reset">เริ่มข้อมูลใหม่</button></div>`}
@@ -249,29 +258,44 @@ export function renderAllocation(ctx) {
       return { name, total: mine.length, types: [...types].sort((a, b) => b[1] - a[1]), old: mine.filter(a => a.age > 5).length, got: grants.filter(e => e.to === name && !S.after(e)).length, open: reqs.filter(r => !r.closed && S.status(r).key !== 'done').length };
     }).sort((a, b) => b.open - a.open || b.total - a.total);
     const list = sorts.depts.rows([{ label: 'หน่วยงาน', get: x => x.name }, { label: 'มีอยู่', get: x => x.total }, { label: 'ประเภทที่มี', get: x => x.types[0]?.[0] }, { label: 'อายุเกิน 5 ปี', get: x => x.old }, { label: 'ได้รับจัดสรร', get: x => x.got }, { label: 'คำขอค้าง', get: x => x.open }], data);
-    body.innerHTML = `<div class="al-pad"><div class="al-scroll"><table class="al-table"><thead><tr><th>หน่วยงาน</th><th>มีอยู่</th><th>ประเภทที่มี</th><th>อายุเกิน 5 ปี</th><th>ได้รับจัดสรร</th><th>คำขอค้าง</th><th>รายละเอียด</th></tr></thead><tbody>${list.map(x => `<tr><td data-l="หน่วยงาน"><strong>${h(x.name)}</strong></td><td class="n" data-l="มีอยู่"><b class="big">${x.total}</b></td><td data-l="ประเภทที่มี"><div class="al-types">${x.types.slice(0, 3).map(([t, n]) => `<span>${h(t)} <b>${n}</b></span>`).join('')}${x.types.length > 3 ? `<span>อีก ${x.types.length - 3} ประเภท</span>` : ''}${x.types.length ? '' : '-'}</div></td><td class="n" data-l="อายุเกิน 5 ปี">${x.old}</td><td class="n" data-l="ได้รับจัดสรร">${x.got}</td><td class="n" data-l="คำขอค้าง">${x.open ? `<button class="al-link" data-dept="${h(x.name)}">${x.open} คำขอ</button>` : '0'}</td><td class="n al-nb"><button class="al-more-btn" data-more="${h(x.name)}">ดูรายละเอียด ${icon('chevron-right', 15)}</button></td></tr>`).join('')}</tbody></table></div>
-      <p class="al-hint">ใช้ดูว่าหน่วยงานใดมีน้อยหรือเครื่องเก่ามาก ก่อนพิจารณาคำขอ</p></div>`;
-    sorts.depts.mount({ table: body.querySelector('table'), onChange: () => { drawDepts(); renderIcons(); } });
+    const tb = ['a', 'b', 'c'].find(k => k === new URLSearchParams(location.search).get('tb')) || 'a';
+    const HUES = ['#12857c', '#3f7fd1', '#d98a24', '#8a5cc2', '#d1567a', '#7a9a2e', '#8b9aa0'];
+    const ranked = [...all.reduce((m, a) => m.set(a.type, (m.get(a.type) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    const hue = type => HUES[Math.min(ranked.indexOf(type), HUES.length - 1)];
+    const stack = (x, width = 100) => `<div class="al-stack" style="width:${width}%">${x.types.map(([t, n]) => `<i style="flex:${n};background:${hue(t)}" title="${h(t)} ${n}"></i>`).join('')}</div>`;
+    const legend = (x, n = 3) => `<ul class="al-legend">${x.types.slice(0, n).map(([t, q]) => `<li><i style="background:${hue(t)}"></i>${h(t)} <b>${q}</b></li>`).join('')}${x.types.length > n ? `<li>อีก ${x.types.length - n} ประเภท</li>` : ''}</ul>`;
+    const empty = data.filter(x => !x.total && !x.open && !x.got); const shown = state.deptZero ? data : data.filter(x => !empty.includes(x));
+    const more = x => `<button class="al-more-btn" data-more="${h(x.name)}">ดูรายละเอียด ${icon('chevron-right', 15)}</button>`;
+    const asks = x => (x.open ? `<button class="al-link" data-dept="${h(x.name)}">${x.open} คำขอ</button>` : '0');
+    const zero = empty.length ? `<button type="button" class="al-zero" data-zero>${icon(state.deptZero ? 'chevron-up' : 'chevron-down', 15)} ${state.deptZero ? 'ซ่อน' : 'แสดง'}หน่วยงานที่ยังไม่มีครุภัณฑ์ (${empty.length})</button>` : '';
+    if (tb === 'a') {
+      body.innerHTML = `<div class="al-pad"><div class="al-cards">${shown.map(x => `<article class="al-ucard"><header><h4>${h(x.name)}</h4><p><b>${x.total}</b> รายการ</p></header>${x.total ? `${stack(x)}${legend(x)}` : '<p class="al-dnone">ยังไม่มีครุภัณฑ์</p>'}<dl><div><dt>อายุเกิน 5 ปี</dt><dd class="${x.old ? 'warn' : ''}">${x.old}</dd></div><div><dt>ได้รับจัดสรร</dt><dd>${x.got}</dd></div><div><dt>คำขอค้าง</dt><dd>${asks(x)}</dd></div></dl>${more(x)}</article>`).join('')}</div>${zero}</div>`;
+    } else if (tb === 'b') {
+      const max = Math.max(1, ...data.map(x => x.total));
+      const list = sorts.depts.rows([{ label: 'หน่วยงาน', get: x => x.name }, { label: 'ครุภัณฑ์ที่มี', get: x => x.total }, { label: 'อายุเกิน 5 ปี', get: x => x.old }, { label: 'ได้รับจัดสรร', get: x => x.got }, { label: 'คำขอค้าง', get: x => x.open }], shown);
+      body.innerHTML = `<div class="al-pad"><ul class="al-legend al-toplegend">${ranked.slice(0, 6).map(t => `<li><i style="background:${hue(t)}"></i>${h(t)}</li>`).join('')}${ranked.length > 6 ? `<li><i style="background:${HUES[6]}"></i>อื่น ๆ</li>` : ''}</ul><div class="al-scroll"><table class="al-table al-barstable"><thead><tr><th>หน่วยงาน</th><th>ครุภัณฑ์ที่มี</th><th>อายุเกิน 5 ปี</th><th>ได้รับจัดสรร</th><th>คำขอค้าง</th><th>รายละเอียด</th></tr></thead><tbody>${list.map(x => `<tr><td data-l="หน่วยงาน"><strong>${h(x.name)}</strong></td><td data-l="ครุภัณฑ์ที่มี" class="al-barcell"><div class="al-barline"><div>${x.total ? stack(x, Math.max(6, x.total / max * 100)) : ''}</div><b>${x.total}</b></div></td><td class="n" data-l="อายุเกิน 5 ปี">${x.old ? `<span class="al-pill s-request">${x.old}</span>` : '0'}</td><td class="n" data-l="ได้รับจัดสรร">${x.got}</td><td class="n" data-l="คำขอค้าง">${asks(x)}</td><td class="n al-nb">${more(x)}</td></tr>`).join('')}</tbody></table></div>${zero}</div>`;
+      sorts.depts.mount({ table: body.querySelector('table'), onChange: () => { drawDepts(); renderIcons(); } });
+    } else {
+      const pick = shown.find(x => x.name === state.deptOpen) || shown[0];
+      body.innerHTML = `<div class="al-pad"><div class="al-two"><nav class="al-dlist">${shown.map(x => `<button type="button" data-pickdept="${h(x.name)}" aria-pressed="${x === pick}"><span>${h(x.name)}</span><b>${x.total}</b></button>`).join('')}${zero}</nav><div class="al-dpane">${pick ? `<h4>${h(pick.name)}${pick.open ? ` ${asks(pick)}` : ''}</h4>${deptHtml(pick)}` : ''}</div></div></div>`;
+      body.querySelectorAll('[data-pickdept]').forEach(b => b.addEventListener('click', () => { state.deptOpen = b.dataset.pickdept; drawDepts(); renderIcons(); }));
+      bindOpen(body);
+    }
+    body.querySelector('[data-zero]')?.addEventListener('click', () => { state.deptZero = !state.deptZero; drawDepts(); renderIcons(); });
     body.querySelectorAll('[data-more]').forEach(b => b.addEventListener('click', () => openDept(data.find(d => d.name === b.dataset.more))));
     body.querySelectorAll('[data-dept]').forEach(b => b.addEventListener('click', () => { Object.assign(state, { tab: 'requests', show: 'open', dept: b.dataset.dept, q: '' }); again(); }));
   }
 
-  // ---------- รายละเอียดรายหน่วยงาน ----------
-  const deptData = name => {
-    const assets = S.stock().filter(a => a.department === name).sort((a, b) => a.type.localeCompare(b.type, 'th') || a.code.localeCompare(b.code, 'th', { numeric: true }));
-    const grants = S.ledger.filter(e => e.act === 'grant');
-    return { assets, got: grants.filter(e => e.to === name && !S.after(e)) };
-  };
-  const tone = status => (status === 'พร้อมใช้งาน' ? 's-done' : /ซ่อม|จำหน่าย/.test(status) ? 's-rejected' : 's-approved');
-  const assetRows = list => (list.length ? `<div class="al-dgrid">${list.map(a => `<article class="al-dcard">${thumb(a.id)}<div><strong>${h(a.name)}</strong><small>${h(a.code)}</small><small>${icon('user-round', 13)} ${h(a.person || 'ใช้ร่วมกันในหน่วยงาน')}</small><small>${icon('map-pin', 13)} ${h(placeText(a) || 'ยังไม่ระบุสถานที่')}</small></div><span class="al-pill ${tone(a.status)}">${h(a.status || '-')}</span></article>`).join('')}</div>` : '<p class="al-dnone">ยังไม่มีครุภัณฑ์</p>');
-  const moveRows = list => (list.length ? `<ul class="al-moves">${list.map(e => { const next = S.after(e); return `<li>${thumb(e.id)}<div><strong>${h(e.name)}</strong><small>${h(e.code)} · ${h(e.no)} · ${S.thDate(e.date)}</small></div><span>${e.from === e.to ? 'ภายในหน่วยงาน' : `จาก ${h(e.from || '-')}`}${e.person ? `<small>${h(e.person)}</small>` : ''}</span><em class="al-pill ${next?.act === 'return' ? 's-cancelled' : 's-done'}">${next?.act === 'return' ? 'รับคืนแล้ว' : next ? 'จัดสรรต่อแล้ว' : 'ใช้งานอยู่'}</em></li>`; }).join('')}</ul>` : '<p class="al-dnone">ยังไม่มีรายการ</p>');
-  function openDept(x) {
+  function deptHtml(x) {
     const d = deptData(x.name); const max = Math.max(1, ...x.types.map(([, n]) => n));
     const stats = [['มีอยู่', d.assets.length, 'package'], ['อายุเกิน 5 ปี', x.old, 'clock-3'], ['ได้รับจัดสรร', d.got.length, 'package-check']];
-    const box = dialog({ title: x.name, sub: 'ครุภัณฑ์และการจัดสรรของหน่วยงาน', ic: 'building-2', html: `<div class="al-dstats">${stats.map(([label, n, ic]) => `<div>${icon(ic, 19)}<span>${label}<b>${n} <small>รายการ</small></b></span></div>`).join('')}</div>
+    return `<div class="al-dstats">${stats.map(([label, n, ic]) => `<div>${icon(ic, 19)}<span>${label}<b>${n} <small>รายการ</small></b></span></div>`).join('')}</div>
       <section class="af-section"><h3 class="al-h3">แยกตามประเภท</h3>${x.types.length ? `<ul class="al-bars">${x.types.map(([t, n]) => `<li><span>${h(t)}</span><i><u style="width:${n / max * 100}%"></u></i><b>${n} รายการ</b></li>`).join('')}</ul>` : '<p class="al-dnone">ยังไม่มีครุภัณฑ์</p>'}</section>
       <section class="af-section"><h3 class="al-h3">ครุภัณฑ์ที่มี</h3>${assetRows(d.assets)}</section>
-      <section class="af-section"><h3 class="al-h3">ได้รับจัดสรร</h3>${moveRows(d.got)}</section>` });
+      <section class="af-section"><h3 class="al-h3">ได้รับจัดสรร</h3>${moveRows(d.got)}</section>`;
+  }
+  function openDept(x) {
+    const box = dialog({ title: x.name, sub: 'ครุภัณฑ์และการจัดสรรของหน่วยงาน', ic: 'building-2', html: deptHtml(x) });
     bindOpen(box.modal);
   }
 
