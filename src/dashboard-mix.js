@@ -1,22 +1,21 @@
-// ตัวอย่างการ์ด "จำแนกตามหมวดหมู่" และ "จำแนกตามสถานะการใช้งาน" 3 แบบ (?dx=a|b|c) รอผู้ใช้เลือก
+// ตัวอย่างการ์ด "จำแนกตามหมวดหมู่" 3 แบบ (?dx=a|b|c) รอผู้ใช้เลือก และการ์ดสถานะแบบแท่งแนวนอน
 import './dashboard-mix.css';
 
 const KEY = 'bcn-ckr-dx';
-const VARIANTS = { a: 'วงแหวน + แถบสัดส่วน', b: 'แท่งเรียงลำดับ + กลุ่มสถานะ', c: 'แผนผังพื้นที่ + ตารางช่อง' };
+const VARIANTS = { a: 'วงแหวน', b: 'แท่ง', c: 'ผังพื้นที่' };
 const asked = new URLSearchParams(location.search).get('dx');
 if (VARIANTS[asked]) localStorage.setItem(KEY, asked);
 export const dxVariant = () => (VARIANTS[localStorage.getItem(KEY)] ? localStorage.getItem(KEY) : 'a');
 export const setDxVariant = v => localStorage.setItem(KEY, v);
-export const dxSwitcher = () => `<div class="dx-switch" role="group" aria-label="เลือกแบบตัวอย่าง"><b>แบบตัวอย่าง</b>${Object.entries(VARIANTS).map(([k, name]) => `<button type="button" data-dx="${k}" aria-pressed="${k === dxVariant()}">${k.toUpperCase()} · ${name}</button>`).join('')}</div>`;
+export const dxSwitcher = () => `<div class="dx-switch" role="group" aria-label="เลือกแบบตัวอย่าง"><b>การ์ดหมวดหมู่</b>${Object.entries(VARIANTS).map(([k, name]) => `<button type="button" data-dx="${k}" aria-pressed="${k === dxVariant()}">${name}</button>`).join('')}</div>`;
 
 // สีประจำสถานะ: ผูกกับชื่อสถานะ ไม่เปลี่ยนตามอันดับ
 const STATUS = {
-  'พร้อมใช้งาน': ['#16a06a', 'free'], 'ใช้งานได้': ['#c79a12', 'free'], 'เครื่องสำรอง': ['#d0567f', 'free'],
-  'กำลังใช้งาน': ['#2b8fd6', 'used'], 'อยู่ระหว่างยืม-คืน': ['#f0a23b', 'used'], 'จัดสรรแล้ว': ['#0089a0', 'used'],
-  'ซ่อมบำรุง': ['#d8433f', 'care'], 'รอแทงจำหน่าย': ['#6a4ce2', 'care'], 'แทงจำหน่ายแล้ว': ['#7b8b91', 'care'],
-  'สถานะอื่น ๆ': ['#a9b8bd', 'care'],
+  'พร้อมใช้งาน': '#16a06a', 'ใช้งานได้': '#c79a12', 'เครื่องสำรอง': '#d0567f',
+  'กำลังใช้งาน': '#2b8fd6', 'อยู่ระหว่างยืม-คืน': '#f0a23b', 'จัดสรรแล้ว': '#0089a0',
+  'ซ่อมบำรุง': '#d8433f', 'รอแทงจำหน่าย': '#6a4ce2', 'แทงจำหน่ายแล้ว': '#7b8b91',
+  'สถานะอื่น ๆ': '#a9b8bd',
 };
-const GROUPS = [['free', 'พร้อมหยิบใช้', 'badge-check', '#16a06a'], ['used', 'มีผู้ใช้อยู่', 'users', '#2b8fd6'], ['care', 'ซ่อมและจำหน่าย', 'wrench', '#d8433f']];
 const TYPE_COLORS = ['#2b8fd6', '#e8743b', '#17a398', '#d9a01e', '#7c6ee6', '#d0567f'];
 const REST = '#94a7ad';
 
@@ -100,32 +99,23 @@ function statusRows(ctx) {
   const left = ctx.statusTotal - rows.reduce((s, r) => s + r.count, 0);
   if (left > 0) rows.push({ name: 'สถานะอื่น ๆ', icon: 'circle-dot', count: left, noPick: true });
   const order = Object.keys(STATUS);
-  return rows.map(r => ({ ...r, color: STATUS[r.name][0], group: STATUS[r.name][1], pick: r.noPick ? '' : 'status', key: r.name })).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+  return rows.map(r => ({ ...r, color: STATUS[r.name], pick: r.noPick ? '' : 'status', key: r.name })).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
 }
 function allocStrip(rows, esc, icon) {
   if (!rows?.length) return '';
   return `<section class="dx-alloc"><h4>การจัดสรรครุภัณฑ์</h4><div>${rows.map(r => `<div class="dx-step${zero(r.count)}" style="--c:${r.color}" ${r.go ? `data-go="${r.go}" title="เปิดคำขอในหน้าการจัดสรรครุภัณฑ์"` : 'data-pick="status"'} data-key="${esc(r.name)}"><span>${icon(r.icon, 15)}${esc(r.name)}</span><strong>${num(r.count)} <small>${r.unit}</small></strong></div>`).join('')}</div></section>`;
 }
-function statusA(rows, total, esc, icon) {
-  const on = rows.filter(r => r.count);
-  return `<div class="dx-stack">${on.map(r => { const p = r.count / total * 100; return `<div${pickAttrs(r, esc)}${hint(r, total, esc)} style="flex:${r.count} 1 0;background:${r.color}${['#c79a12', '#f0a23b', '#a9b8bd'].includes(r.color) ? ';color:#16282c' : ''}">${p >= 9 ? share(r.count, total) : ''}</div>`; }).join('') || '<div style="flex:1;background:#e4eef0"></div>'}</div>
-  <div class="dx-tiles">${rows.map(r => `<div class="dx-tile${zero(r.count)}" style="--c:${r.color}"${pickAttrs(r, esc)}${hint(r, total, esc)}><i>${icon(r.icon, 16)}</i><span>${esc(r.name)}</span><strong>${num(r.count)}</strong></div>`).join('')}</div>`;
-}
-function statusB(rows, total, esc, icon) {
-  return `<div class="dx-groups">${GROUPS.map(([id, name, ic, color]) => { const list = rows.filter(r => r.group === id); const n = list.reduce((s, r) => s + r.count, 0); return `<section style="--c:${color}"><header><span>${icon(ic, 16)}${name}</span><strong data-key="g-${id}">${num(n)}<small>${share(n, total)}</small></strong></header>${list.map(r => `<div class="dx-gr${zero(r.count)}"${pickAttrs(r, esc)}${hint(r, total, esc)}><div><span>${esc(r.name)}</span><b>${num(r.count)}</b></div><em><i style="width:${total ? r.count / total * 100 : 0}%"></i></em></div>`).join('')}</section>`; }).join('')}</div>`;
-}
-function statusC(rows, total, esc, icon) {
-  const per = Math.max(1, Math.ceil(total / 100)); // ช่องละ 1 รายการ จนกว่าจะเกิน 100
-  const cells = rows.flatMap(r => Array.from({ length: r.count ? Math.max(1, Math.round(r.count / per)) : 0 }, () => r));
-  const cols = cells.length <= 30 ? Math.max(6, Math.ceil(cells.length / 2)) : cells.length <= 60 ? 15 : 20;
-  return `<div class="dx-waffle" style="--n:${cols}" role="img" aria-label="ครุภัณฑ์แยกตามสถานะ">${cells.map(r => `<i${pickAttrs(r, esc)}${hint(r, total, esc)} style="background:${r.color}"></i>`).join('')}</div><p class="dx-note dx-per">1 ช่อง = ${per === 1 ? '' : 'ประมาณ '}${th(per)} รายการ</p>
-  <div class="dx-legend">${rows.map(r => `<div class="${zero(r.count).trim()}" style="--c:${r.color}"${pickAttrs(r, esc)}${hint(r, total, esc)}>${icon(r.icon, 15)}<span>${esc(r.name)}</span><strong>${num(r.count)}</strong></div>`).join('')}</div>`;
+// แท่งแนวนอนเรียงมากไปน้อย (ผู้ใช้เลือก) ความยาวเทียบกับสถานะที่มากที่สุด
+function statusBars(rows, total, esc, icon) {
+  const max = Math.max(1, ...rows.map(r => r.count));
+  const sorted = [...rows].sort((a, b) => b.count - a.count);
+  return `<div class="dx-hb">${sorted.map(r => `<div class="dx-hr${zero(r.count)}" style="--c:${r.color}"${pickAttrs(r, esc)}${hint(r, total, esc)}><i>${icon(r.icon, 15)}</i><span>${esc(r.name)}</span><em><b style="width:${r.count / max * 100}%"></b></em><strong>${num(r.count)}</strong><small>${share(r.count, total)}</small></div>`).join('')}</div>`;
 }
 
 export function mixCards(ctx, categories, panel) {
   const { total, esc, icon } = ctx; const v = dxVariant();
   const p = categoryParts(ctx, categories); const rows = statusRows(ctx);
   const cat = !total ? '<div class="dv-empty">ไม่มีครุภัณฑ์ตามตัวกรองที่เลือก</div>' : { a: catA, b: catB, c: catC }[v](p, total, esc, icon);
-  const st = { a: statusA, b: statusB, c: statusC }[v](rows, ctx.statusTotal, esc, icon);
+  const st = statusBars(rows, ctx.statusTotal, esc, icon);
   return panel('จำแนกตามหมวดหมู่', cat, `dx dx-${v}`) + panel('จำแนกตามสถานะการใช้งาน', st + allocStrip(ctx.allocation, esc, icon), `dx dx-${v}`);
 }
