@@ -824,6 +824,7 @@ async function openBulkEdit() {
     { key: 'building', optionType: 'buildings', label: 'อาคาร', type: 'select', options: () => catalogs.buildings },
     { key: 'floor', optionType: 'floors', label: 'ชั้น', type: 'select', options: () => catalogs.floors },
     { key: 'location', optionType: 'locations', label: 'สถานที่', type: 'select', options: () => catalogs.locations },
+    { key: 'received_date', label: 'วันที่ได้รับ', type: 'date', format: thaiLongDate },
     { key: 'fiscal_year', label: 'ปีงบประมาณ', type: 'number' },
   ];
   // Changing หน่วยงาน clears ผู้รับผิดชอบ when that person is not under the new department (same as the edit form).
@@ -881,9 +882,11 @@ async function openBulkEdit() {
     if (data?.signedUrl) thumbUrls.set(path, { url: data.signedUrl, at: Date.now() });
     return data?.signedUrl || null;
   };
-  const res = await bulkEdit({ rows, fields, onDepartmentChange, canManage: canManageSettings(), onAdd, onRename, onDelete, usageCount, photos: { getThumb }, canMove: true });
+  const res = await bulkEdit({ rows: rows.map(r => ({ ...r, received_date: String(r.received_date || r.purchase_date || '').slice(0, 10) })), fiscalYearOf: thaiFiscalYear, fields, onDepartmentChange, canManage: canManageSettings(), onAdd, onRename, onDelete, usageCount, photos: { getThumb }, canMove: true });
   if (res?.move) { renderContent(); openBulkMove(res.move); return; }
   if (!res || (!res.patches.size && !res.photos.size)) { renderContent(); renderIcons(); return; }
+  // The edit form keeps purchase_date equal to วันที่ได้รับ; do the same here.
+  res.patches.forEach(patch => { if ('received_date' in patch) patch.purchase_date = patch.received_date; });
   await saveBulkPatches(res.patches, res.photos);
 }
 async function saveBulkPatches(patches, photos = new Map()) {
