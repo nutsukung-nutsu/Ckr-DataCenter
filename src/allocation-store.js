@@ -6,7 +6,7 @@ export const NO_TYPE = 'ไม่ระบุประเภท';
 export const IN_USE = 'กำลังใช้งาน';
 
 export let requests = [];
-// สมุดประวัติ เพิ่มได้อย่างเดียว act = grant (จัดสรรแล้ว) offer (กำหนดให้จัดสรรได้) withdraw (ถอนออก)
+// สมุดประวัติ เพิ่มได้อย่างเดียว act = grant (จัดสรรแล้ว) return (รับคืนแล้ว) offer (กำหนดให้จัดสรรได้) withdraw (ถอนออก)
 export let ledger = [];
 let offers = {}; // ครุภัณฑ์ที่หน่วยงานเจ้าของกำหนดให้จัดสรรได้: id -> { by, on }
 let assets = [];
@@ -24,10 +24,10 @@ const sum = (list, get) => list.reduce((total, item) => total + get(item), 0);
 
 // ครุภัณฑ์ตามทะเบียน ทับด้วยผลการจัดสรรที่ทำในหน้านี้
 export function stock() {
-  const moved = new Map(ledger.filter(e => e.act === 'grant').map(e => [e.id, e])); // รายการหลังทับรายการก่อน
+  const moved = new Map(ledger.filter(e => ['grant', 'return'].includes(e.act)).map(e => [e.id, e])); // รายการหลังทับรายการก่อน
   return assets.map(a => {
     const id = String(a.id); const to = moved.get(id);
-    const row = { id, code: a.asset_code || '-', name: a.name || '-', type: typeOf(a), department: to?.to || a.department || '', location: to?.location || a.location || '', person: to ? to.person : a.assignee || '', status: to ? IN_USE : a.status, age: a.age };
+    const row = { id, code: a.asset_code || '-', name: a.name || '-', type: typeOf(a), department: to?.to || a.department || '', location: to?.location || a.location || '', person: to ? to.person : a.assignee || '', status: to ? to.status || IN_USE : a.status, age: a.age };
     // พร้อมจัดสรร = สถานะในทะเบียนพร้อมใช้งานหรือเครื่องสำรอง หรือหน่วยงานเจ้าของกำหนดไว้
     const usable = !UNUSABLE.includes(row.status); const offer = offers[id] || null; const auto = READY.includes(row.status);
     return { ...row, usable, offer, auto, ready: usable && (auto || Boolean(offer)) };
@@ -35,12 +35,18 @@ export function stock() {
 }
 
 const write = (act, a, by, more = {}) => ledger.push({ act, id: a.id, code: a.code, name: a.name, type: a.type, from: a.department, by, at: new Date().toISOString(), ...more });
-function hand(list, by, details) { list.forEach(a => { write('grant', a, by, { fromPerson: a.person, fromStatus: a.status, ...details }); delete offers[a.id]; }); }
+function hand(list, by, details) { list.forEach(a => { write('grant', a, by, { fromPerson: a.person, fromLocation: a.location, fromStatus: a.status, ...details }); delete offers[a.id]; }); }
 
 // งานไอทีหรืองานพัสดุจัดสรรโดยไม่ต้องมีคำขอ person ว่าง = ใช้ร่วมกันในหน่วยงาน
 export function grant(ids, by, { to, person, location, date, note }) {
   const list = stock().filter(a => ids.has(a.id)); if (list.length !== ids.size || list.some(a => !a.usable)) return null;
   const no = numbered('จต', ledger.map(e => e.no)); hand(list, by, { no, to, person, location, date, note }); save(); return no;
+}
+// เหตุการณ์ถัดไปของเครื่องหลังการจัดสรรครั้งนั้น: รับคืน จัดสรรต่อ หรือยังไม่มี (เครื่องยังอยู่กับผู้รับ)
+export const after = e => ledger.slice(ledger.indexOf(e) + 1).find(x => x.id === e.id && ['grant', 'return'].includes(x.act)) || null;
+export function takeBack(e, by, { to, location, status, date, note }) {
+  const a = stock().find(x => x.id === e.id); if (!a || after(e)) return false;
+  write('return', a, by, { no: e.no, to, person: '', fromPerson: a.person, location, status, date, note }); save(); return true;
 }
 export const trail = id => ledger.filter(e => e.id === id).sort((a, b) => b.at.localeCompare(a.at));
 
