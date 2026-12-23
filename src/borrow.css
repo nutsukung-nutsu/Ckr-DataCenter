@@ -316,3 +316,6 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-record{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;margin:10px 0;padding:12px 14px;border:1px solid #f0d9a8;border-radius:11px;background:#fff9ec}.bw-record[hidden]{display:none}
 /* ให้ช่องเลือกที่ซ่อนไว้เลื่อนไปกับเนื้อหา ไม่ดันกรอบหน้าต่างจนหัวหายตอนเลือก */
 .bw-dialog .af-body{position:relative}
+/* ของที่ไม่ว่าง: ป้ายสถานะเดียวกับการ์ดผู้ยืม */
+.bw-busy{display:flex;flex-direction:column;align-items:flex-end;gap:3px;margin-left:auto;text-align:right}
+.bw-busy .bw-pill{position:static;box-shadow:none;font-style:normal}.bw-busy small{color:#5d7b82;font-size:12px}

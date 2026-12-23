@@ -447,6 +447,14 @@ export function renderBorrow(ctx) {
         : `<div class="field"><span class="field-label">หน่วยงานผู้ยืม</span><div class="bw-me ${ownDept ? '' : 'missing'}">${icon('building-2', 17)} <b>${h(ownDept || 'บัญชีนี้ยังไม่ได้กำหนดหน่วยงาน')}</b></div>${ownDept ? '' : '<small>ให้ผู้ดูแลระบบกำหนดที่เมนู “จัดการผู้ใช้งาน”</small>'}</div>`;
     // ของที่คืนแล้วเป็นประวัติจึงเลือกได้เสมอ ส่วนของที่ยังไม่คืนต้องว่างมาถึงวันนี้
     const freeOf = i => mode === 'returned' ? i.qty : S.available(i, start, mode === 'out' && due < S.today() ? S.today() : due);
+    function busyTag(item) {
+      const rank = { out: 0, booked: 1, request: 2 };
+      const l = db.loans.filter(x => S.isActive(x) && x.start <= due && S.endOf(x) >= start && x.lines.some(y => y.item === item.id && S.left(y)))
+        .sort((a, b) => rank[a.state] - rank[b.state] || a.start.localeCompare(b.start))[0];
+      if (!l) return `<span class="bw-busy"><em class="bw-pill s-cancelled">งดให้ยืม</em></span>`;
+      const status = S.status(l);
+      return `<span class="bw-busy"><em class="bw-pill s-${status.key}">${status.label}</em><small>${h(l.borrower)} · คืน ${S.thDate(S.dueOf(l))}</small></span>`;
+    }
     const d = dialog({ title: 'บันทึกการยืม', sub: 'เลือกได้หลายรายการ แล้วส่งให้หน่วยงานเจ้าของอนุมัติ', ic: 'package-open', submit: 'ส่งคำขอยืม', html:
       `<section class="af-section bw-simple"><div class="bw-when"><label class="field"><span class="field-label">วันที่ยืม <b>*</b></span><input type="date" id="bf-start"></label><label class="field"><span class="field-label">วันที่คืน <b>*</b></span><input type="date" id="bf-due"></label><label class="field"><span class="field-label">จำนวนวัน</span><input type="number" id="bf-days" min="1" max="366"></label></div><p class="bw-range" id="bf-range"></p>
         <div class="bw-pickers"><label class="field"><span class="field-label">หน่วยงานเจ้าของ</span><select id="bf-owner"><option value="">ทุกหน่วยงาน</option>${owners.map(o => `<option ${o === owner ? 'selected' : ''}>${h(o)}</option>`).join('')}</select></label><label class="field"><span class="field-label">ค้นหาของที่ยืม</span><input id="bf-q" type="text" placeholder="ชื่อหรือเลขครุภัณฑ์"></label></div>
@@ -481,7 +489,7 @@ export function renderBorrow(ctx) {
       list.sort((a, b) => first(a) - first(b) || a.department.localeCompare(b.department, 'th') || byCode(a, b));
       const grouped = new Set(list.map(i => i.department)).size > 1;
       box.innerHTML = `<div class="bw-pick">${list.map((i, at) => { const head = grouped && list[at - 1]?.department !== i.department ? `<div class="bw-opt-head">${h(i.department)}</div>` : ''; const free = freeOf(i); const n = cart.get(i.id); const over = n > free;
-        return `${head}<div class="bw-opt ${n ? 'on' : ''} ${over ? 'over' : ''} ${!free && !n ? 'none' : ''}"><label><input type="checkbox" data-c="${i.id}" ${n ? 'checked' : ''} ${!free && !n ? 'disabled' : ''}>${thumb(i)}<span><strong>${h(i.name)}</strong><small>${h([i.code, i.department].filter(Boolean).join(' · '))}</small></span></label><span class="bw-free">${mode === 'returned' ? '' : free ? `ว่าง ${free} ${h(i.unit)}` : 'ไม่ว่างช่วงนี้'}</span>${n && i.kind === 'supply' ? `<span class="bw-qty"><button type="button" data-s="${i.id}" data-by="-1" aria-label="ลด">−</button><input type="number" min="1" max="${i.qty}" value="${n}" data-qty="${i.id}" aria-label="จำนวน ${h(i.name)}"><button type="button" data-s="${i.id}" data-by="1" aria-label="เพิ่ม">+</button></span>` : ''}</div>`; }).join('') || empty('ไม่พบของที่ค้นหา')}</div>`;
+        return `${head}<div class="bw-opt ${n ? 'on' : ''} ${over ? 'over' : ''} ${!free && !n ? 'none' : ''}"><label><input type="checkbox" data-c="${i.id}" ${n ? 'checked' : ''} ${!free && !n ? 'disabled' : ''}>${thumb(i)}<span><strong>${h(i.name)}</strong><small>${h([i.code, i.department].filter(Boolean).join(' · '))}</small></span></label>${mode === 'returned' ? '' : free ? `<span class="bw-free">ว่าง ${free} ${h(i.unit)}</span>` : busyTag(i)}${n && i.kind === 'supply' ? `<span class="bw-qty"><button type="button" data-s="${i.id}" data-by="-1" aria-label="ลด">−</button><input type="number" min="1" max="${i.qty}" value="${n}" data-qty="${i.id}" aria-label="จำนวน ${h(i.name)}"><button type="button" data-s="${i.id}" data-by="1" aria-label="เพิ่ม">+</button></span>` : ''}</div>`; }).join('') || empty('ไม่พบของที่ค้นหา')}</div>`;
       box.querySelector('.bw-pick').scrollTop = top;
       d.$$('[data-c]').forEach(c => c.addEventListener('change', () => { if (c.checked) cart.set(c.dataset.c, 1); else cart.delete(c.dataset.c); paintItems(); }));
       const setQty = (id, v) => { cart.set(id, Math.min(S.itemOf(id).qty, Math.max(1, Math.floor(v) || 1))); paintItems(); };
