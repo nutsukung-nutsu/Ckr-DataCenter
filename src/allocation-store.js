@@ -200,8 +200,8 @@ export const actions = {
   },
   async editGrant(e, who, d) {
     if (!remote.client) { Object.assign(e, d, { editedBy: who, editedAt: new Date().toISOString() }); save(); return; }
-    try { await call('allocation_edit', { p_id: e.rid, p_from: d.from, p_to: d.to, p_person: d.person, p_location: d.location, p_building: d.building, p_floor: d.floor }); }
-    catch (error) { throw /Could not find the function|schema cache/i.test(error.message) ? new Error('ยังแก้ไขไม่ได้ ต้องรันไฟล์ SQL ใน Supabase ก่อน') : error; }
+    try { await call('allocation_edit', { p_id: e.rid, p_from: d.from, p_to: d.to, p_person: d.person, p_location: d.location, p_building: d.building, p_floor: d.floor, ...(d.note !== (e.note || '') && { p_note: d.note }) }); }
+    catch (error) { throw /Could not find the function|schema cache/i.test(error.message) ? new Error('ยังบันทึกไม่ได้ ต้องรันไฟล์ SQL 202612230010_allocation_edit_note.sql ใน Supabase ก่อน') : error; }
   },
   async stop(r, who, kind, reason) { if (remote.client) await call('allocation_stop', { p_id: r.id, p_kind: kind, p_reason: reason }); else stop(r, who, kind, reason); },
   async offer(dept, ids, who) { return remote.client ? call('allocation_offer', { p_dept: dept, p_ids: [...ids] }) : offer(dept, ids, who); },

@@ -100,3 +100,4 @@
 .al-tick{width:19px;height:19px;accent-color:#0f7f78;cursor:pointer}.al-table tr.on td{background:#eef8f7}
 .al-sel{position:sticky;bottom:10px;z-index:5;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:12px;padding:10px 14px;border:1px solid #cfe0e2;border-radius:12px;background:#fff;box-shadow:0 8px 24px rgba(12,62,72,.16);color:#123f47;font-size:14px}.al-sel.on{border-color:#0f7f78}.al-sel b{flex:1;min-width:150px;font-weight:600}.al-sel .button{min-height:40px}.al-sel .button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:640px){.al-sel .button{flex:1 1 100%;justify-content:center}}
+.al-remark{color:#8a5a12;max-width:340px;white-space:normal;overflow-wrap:anywhere}
