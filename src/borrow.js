@@ -434,7 +434,7 @@ export function renderBorrow(ctx) {
     const record = ctx.canRecord; let people = []; let mode = 'request'; let returned = ''; let typedReturn = false;
     const ownDept = ctx.userDepartments[0] || '';
     const whoField = record
-      ? `<label class="field"><span class="field-label">ผู้ยืม <b>*</b></span><input id="bf-who" type="text" list="bf-people" maxlength="200" autocomplete="off" value="${h(ctx.userName)}"><datalist id="bf-people"></datalist><small>เลือกจากรายชื่อผู้ใช้ หรือพิมพ์ชื่อเอง</small></label>`
+      ? `<div class="field"><span class="field-label">ผู้ยืม <b>*</b></span><select id="bf-who" aria-label="ผู้ยืม" data-find="พิมพ์ชื่อหรือหน่วยงานเพื่อค้นหา" data-add="ใช้ชื่อ"><option selected>${h(ctx.userName)}</option></select><small>ค้นหาชื่อในรายการ หรือพิมพ์ชื่อใหม่แล้วกด “ใช้ชื่อ”</small></div>`
       : `<div class="field"><span class="field-label">ผู้ยืม</span><div class="bw-me">${icon('user-round', 17)} <b>${h(ctx.userName)}</b></div>${ctx.hasFullName ? '' : '<small>ใส่ชื่อ-นามสกุลจริงได้ที่ “ข้อมูลของฉัน” มุมขวาบน</small>'}</div>`;
     const deptSelect = list => `<label class="field"><span class="field-label">หน่วยงานผู้ยืม <b>*</b></span><select id="bf-dept">${list}</select></label>`;
     const deptField = record
@@ -506,16 +506,19 @@ export function renderBorrow(ctx) {
       d.close(); draw(); toast(made.length > 1 ? `${verb}แล้ว ${made.length} ใบ แยกตามหน่วยงานเจ้าของ` : `${verb} ${made[0]} แล้ว`);
     });
     paintDates();
-    d.$('#bf-who')?.addEventListener('focus', e => { if (e.target.value === ctx.userName) e.target.value = ''; });
-    d.$('#bf-who')?.addEventListener('blur', e => { if (!e.target.value.trim()) e.target.value = ctx.userName; });
+    // เลือกชื่อแล้วแสดงหน่วยงานของคนนั้นทันที
+    d.$('#bf-who')?.addEventListener('change', e => {
+      const name = e.target.value; const person = people.find(p => p.name === name); const select = d.$('#bf-dept');
+      select.value = person?.depts[0] || (name === ctx.userName ? ownDept : '');
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     if (record) ctx.listPeople().then(list => {
-      people = list;
-      d.$('#bf-people').innerHTML = list.map(p => `<option value="${h(p.name)}">${h(p.depts[0] || '')}</option>`).join('');
-      // เลือกชื่อแล้วเติมหน่วยงานของคนนั้นให้
-      d.$('#bf-who').addEventListener('input', e => {
-        const person = people.find(p => p.name === e.target.value.trim()); const select = d.$('#bf-dept');
-        if (person?.depts[0]) { select.value = person.depts[0]; select.dispatchEvent(new Event('change', { bubbles: true })); }
-      });
+      people = [...list].sort((a, b) => a.name.localeCompare(b.name, 'th'));
+      const who = d.$('#bf-who');
+      for (const p of people) {
+        const option = [...who.options].find(o => o.value === p.name) || who.appendChild(new Option(p.name, p.name));
+        option.dataset.sub = p.depts.join(', ');
+      }
     }).catch(error => toast(`โหลดรายชื่อผู้ใช้ไม่สำเร็จ: ${error.message}`, true));
   }
 
