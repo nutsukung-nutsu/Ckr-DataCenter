@@ -319,3 +319,19 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 /* ของที่ไม่ว่าง: ป้ายสถานะเดียวกับการ์ดผู้ยืม */
 .bw-busy{display:flex;flex-direction:column;align-items:flex-end;gap:3px;margin-left:auto;text-align:right}
 .bw-busy .bw-pill{position:static;box-shadow:none;font-style:normal}.bw-busy small{color:#5d7b82;font-size:12px}
+
+/* แนบรูปได้หลายรูป */
+.bw-shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:9px}
+.bw-shots figure{position:relative;height:100px;margin:0;overflow:hidden;border:1px solid #d3e6e8;border-radius:11px;background:#fff}
+.bw-shots figure img{width:100%;height:100%;object-fit:contain}
+.bw-shots figcaption{position:absolute;left:0;right:0;bottom:0;background:rgba(15,110,125,.85);color:#fff;font-size:11.5px;font-weight:600;text-align:center}
+.bw-shots figure button{position:absolute;top:5px;right:5px;display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:rgba(194,69,59,.92);color:#fff;cursor:pointer}
+.bw-shot-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:100px;padding:0 6px;border:1px dashed #b9d3d7;border-radius:11px;background:#fff;color:#4c6c73;font-size:12.5px;text-align:center;cursor:pointer}
+.bw-shot-add input{position:absolute;width:1px;height:1px;opacity:0}.bw-shot-add:focus-within{outline:2px solid var(--teal-600)}
+.bw-shot-note{display:block;margin-top:5px;color:#6b868c;font-size:12px}
+.bw-img{position:relative}.bw-count{position:absolute;right:5px;bottom:5px;padding:1px 8px;border-radius:999px;background:rgba(18,63,71,.82);color:#fff;font-size:11px;font-weight:600}
+.bw-gallery{display:flex;flex-wrap:wrap;gap:8px;padding:0 4px}
+.bw-gallery button{width:62px;height:52px;padding:0;overflow:hidden;border:2px solid #d3e6e8;border-radius:9px;background:#fff;cursor:pointer}
+.bw-gallery button.on{border-color:var(--teal-700)}.bw-gallery img{width:100%;height:100%;object-fit:cover}
+.bw-shots .bw-shot-add svg{position:static;transform:none;margin:0}.bw-shots .bw-shot-add strong{margin:0;font-weight:600}
+.bw-dialog .bw-shots label.bw-shot-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;margin:0;padding:0 6px;height:100px}
