@@ -163,7 +163,7 @@ function radarPanel(radar, esc, icon) {
   const { rows, years } = radar;
   const chips = `<div class="rd-years"><span>เลือกปีงบประมาณ (สูงสุด 5 ปี):</span>${radar.allYears.map(y => `<button type="button" class="rd-year ${years.includes(y) ? 'on' : ''}" data-rd-year="${y}">${y}</button>`).join('')}</div>`;
   const nowFY = (() => { const d = new Date(); return d.getFullYear() + 543 + (d.getMonth() >= 9 ? 1 : 0); })();
-  const tests = [r => ['พร้อมใช้งาน', 'ใช้งานได้', 'กำลังใช้งาน', 'เครื่องสำรอง', 'อยู่ระหว่างยืม-คืน'].includes(r.usage), r => r.usage !== 'ซ่อมบำรุง', r => nowFY - r.year < 5, r => r.img, r => r.owner, r => r.sn];
+  const tests = [r => ['พร้อมใช้งาน', 'ใช้งานได้', 'กำลังใช้งาน', 'จัดสรรแล้ว', 'เครื่องสำรอง', 'อยู่ระหว่างยืม-คืน'].includes(r.usage), r => r.usage !== 'ซ่อมบำรุง', r => nowFY - r.year < 5, r => r.img, r => r.owner, r => r.sn];
   const series = years.map(y => { const list = rows.filter(r => r.year === y); return { name: `ปีงบ ${y}`, color: RD_COLORS[radar.allYears.indexOf(y) % RD_COLORS.length], total: list.length, values: tests.map(t => (list.length ? 100 * list.filter(t).length / list.length : 0)) }; });
   const body = rows.some(r => years.includes(r.year)) ? radarSvg(RD_AXES, series, esc, { pct: true, icon }) : '<div class="dv-empty">ไม่มีครุภัณฑ์ในปีงบประมาณที่เลือก</div>';
   return panel(RD_TITLE, chips + body, 'rd-panel');
