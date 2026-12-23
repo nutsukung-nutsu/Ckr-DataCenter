@@ -344,3 +344,4 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-info span{display:block;color:#5d7b82;font-size:12px}.bw-info strong{color:#123f47;font-size:14.5px;overflow-wrap:anywhere}
 @media(max-width:600px){.bw-info{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .bw-dialog .bw-events small{display:block}
+.bw-card .bw-sum-state small{font-size:inherit;font-weight:700}
