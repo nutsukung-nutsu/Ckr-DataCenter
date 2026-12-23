@@ -124,7 +124,7 @@ export const thDate = s => { const [y, m, d] = s.split('-').map(Number); return 
 export const thStamp = iso => { const d = new Date(iso); return `${thDate(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(d))} · เวลา ${d.toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' })} น.`; };
 
 // ---------- ฐานข้อมูล ----------
-const itemRow = r => ({ id: r.id, kind: r.kind, asset: r.asset_id ? String(r.asset_id) : '', name: r.name, code: r.code, department: r.department, qty: r.qty, broken: r.broken, unit: r.unit, photo: r.photo });
+const itemRow = r => ({ id: r.id, kind: r.kind, asset: r.asset_id ? String(r.asset_id) : '', name: r.name, code: r.code, department: r.department, qty: r.qty, broken: r.broken, unit: r.unit, photo: r.photo, moves: r.moves || [] });
 const loanRow = r => ({ id: r.id, no: r.no, owner: r.owner, borrower_id: r.borrower_id, borrower: r.borrower, borrower_dept: r.borrower_dept, purpose: r.purpose, phone: r.phone, start: r.start_date, due: r.due_date, state: r.state, rejected: r.rejected, lines: r.lines, events: r.events, return_notice: r.return_notice || null, extend_due: r.extend_due || null, extend_reason: r.extend_reason || '' });
 const all = async (client, table) => {
   const rows = [];
@@ -137,7 +137,10 @@ const all = async (client, table) => {
 export async function load(client) {
   try {
     const [items, loans] = await Promise.all([all(client, 'borrow_items'), all(client, 'borrow_loans')]);
+    // ประวัติรับเข้า-ตัดออก: ถ้ายังไม่ได้รัน SQL 202612230011 ก็ใช้งานส่วนอื่นได้ตามปกติ
+    const moves = await all(client, 'borrow_moves').catch(error => { if (['42P01', 'PGRST205'].includes(error.code)) return []; throw error; });
     const rows = items.reverse();
+    moves.reverse().forEach(m => { const item = rows.find(r => r.id === m.item_id); if (item) (item.moves ||= []).push({ at: m.created_at, delta: m.delta, after: m.after_qty, reason: m.reason, by: m.by_name }); });
     Object.assign(db, { items: rows.filter(r => r.active).map(itemRow), hidden: rows.filter(r => !r.active).map(itemRow), loans: loans.map(loanRow), seq: 0 });
     remote.client = client; remote.missing = false; remote.loadedAt = Date.now();
   } catch (error) {
@@ -159,6 +162,11 @@ const notify = async (loan, action, data = {}) => {
     throw /borrow_notify/.test(error.message) ? new Error('ยังใช้ไม่ได้ ต้องรันไฟล์ SQL 202612220005 ใน Supabase ก่อน') : error;
   }
 };
+const stock = async (name, args) => {
+  try { await call(name, args); } catch (error) {
+    throw /borrow_stock_/.test(error.message) ? new Error('ยังใช้ไม่ได้ ต้องรันไฟล์ SQL 202612230011 ใน Supabase ก่อน') : error;
+  }
+};
 const store = undo => { try { save(); } catch { undo(); throw new Error('พื้นที่เก็บข้อมูลของเบราว์เซอร์เต็ม บันทึกไม่ได้'); } };
 
 export const actions = {
@@ -174,9 +182,9 @@ export const actions = {
     db.items.push({ id: `sp-${Date.now()}`, kind: 'supply', name, code: '', department, qty, broken: 0, unit, photo, moves: [{ at: new Date().toISOString(), delta: qty, after: qty, reason: 'เพิ่มเข้าคลัง', by: by || '' }] });
     store(() => db.items.pop());
   },
-  // รับเข้า / ตัดออก และแก้ชื่อ: ตอนนี้เป็นแบบให้ดู ฐานข้อมูลจริงจะใช้ได้หลังอนุมัติแบบและเพิ่ม SQL
+  // รับเข้า / ตัดออก และแก้ชื่อวัสดุในคลังของหน่วยงาน
   async adjust(item, delta, reason, by) {
-    if (remote.client) throw new Error('ปุ่มนี้ยังเป็นแบบให้ดู จะบันทึกจริงได้หลังคุณอนุมัติแบบนี้');
+    if (remote.client) return stock('borrow_stock_adjust', { p_item: item.id, p_delta: delta, p_reason: reason });
     const spare = item.qty - item.broken - outNow(item);
     if (delta < 0 && -delta > spare) throw new Error(`ตัดออกได้ไม่เกิน ${spare} ${item.unit} (ไม่รวมของที่ถูกยืมหรือชำรุด)`);
     const before = item.qty; const moves = item.moves || [];
@@ -184,7 +192,7 @@ export const actions = {
     store(() => { item.qty = before; item.moves = moves; });
   },
   async editSupply(item, { name, unit }) {
-    if (remote.client) throw new Error('ปุ่มนี้ยังเป็นแบบให้ดู จะบันทึกจริงได้หลังคุณอนุมัติแบบนี้');
+    if (remote.client) return stock('borrow_stock_edit', { p_item: item.id, p_name: name, p_unit: unit });
     const before = { name: item.name, unit: item.unit }; Object.assign(item, { name, unit });
     store(() => Object.assign(item, before));
   },
