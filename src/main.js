@@ -808,7 +808,16 @@ function departmentAssigneeNames(department) {
 async function openBulkEdit() {
   const rows = assets.filter(a => selectedAssetIds.has(String(a.id)));
   if (!rows.length) return;
+  // ประเภท follows each row's หมวด (like the edit form). The "all rows" card offers the types of every selected หมวด.
+  const rowCategory = d => (d?.__id ? rows.find(r => String(r.id) === String(d.__id))?.category : null);
+  const selectedCategories = [...new Set(rows.map(r => r.category).filter(Boolean))];
+  const typesFor = d => {
+    const cat = rowCategory(d);
+    const list = cat ? categoryAssetTypes(cat) : [...new Set(selectedCategories.flatMap(c => categoryAssetTypes(c)))];
+    return otherLast(list.length ? list : assetTypeOptions());
+  };
   const fields = [
+    { key: 'asset_type', optionType: 'asset_types', label: 'ประเภท', type: 'select', options: d => typesFor(d) },
     { key: 'status', optionType: 'asset_statuses', label: 'สถานะ', type: 'select', options: () => statusMetrics.map(m => m.name) },
     { key: 'department', optionType: 'departments', label: 'หน่วยงาน', type: 'select', options: () => editableDepartments() },
     { key: 'assignee', optionType: 'assignees', label: 'ผู้รับผิดชอบ', type: 'select', options: d => departmentAssigneeNames(d.department) },
@@ -824,7 +833,13 @@ async function openBulkEdit() {
   const onAdd = async (field, value, draft) => {
     const parent = field.optionType === 'assignees' ? deptId(draft.department) : null;
     if (field.optionType === 'assignees' && !parent) { toast('เลือกหน่วยงานก่อน จึงจะเพิ่มผู้รับผิดชอบได้', true); return null; }
-    const option = await addSystemOption(field.optionType, value, parent, '', { keepCurrentView: true });
+    let typeParent = null;
+    if (field.optionType === 'asset_types') {
+      const cats = rowCategory(draft) ? [rowCategory(draft)] : selectedCategories;
+      if (cats.length !== 1) { toast('รายการที่เลือกมีหลายหมวด เพิ่มประเภทใหม่ทีละแถวในตาราง', true); return null; }
+      typeParent = categoryOption(cats[0])?.id || null;
+    }
+    const option = await addSystemOption(field.optionType, value, parent || typeParent, '', { keepCurrentView: true });
     return option?.value || null;
   };
   // Rename a settings value; editSystemOption also renames it on every asset that used the old name.

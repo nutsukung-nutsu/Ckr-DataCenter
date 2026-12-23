@@ -6,7 +6,7 @@
 input.be-input { min-width: 96px; }
 
 /* One card per field: set the same value for every row */
-.be-setall { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.be-setall { display: grid; grid-template-columns: repeat(auto-fill, minmax(122px, 1fr)); gap: 10px; }
 .be-card { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; border: 1px solid #d6e9ea; border-radius: 12px; background: #fff; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
 .be-card:hover { border-color: #9fd2cf; }
 .be-card.on { border-color: #16a39a; box-shadow: 0 0 0 3px rgba(22, 163, 154, .12); background: #f4fbfa; }
