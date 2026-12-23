@@ -146,3 +146,7 @@ input.be-input { min-width: 96px; }
 .be-table thead th.be-asset { z-index: 3; background: #e7f4f3; }
 .be-table tr.be-picked td.be-asset { background: #eef8f7; }
 .be-table tr.be-pickable:not(.be-picked) td.be-asset { background: #fafbfb; }
+
+@media (min-width: 900px) { .be-setall { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.be-table .be-date, .be-setall .be-date { min-width: 140px; }
+.be-setall .be-date { min-width: 0; width: 100%; }
