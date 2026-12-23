@@ -72,7 +72,7 @@ function rankedBars(rows, esc, icon, allocation = []) {
   const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
   const grid = ticks.map(v => `<i style="left:${v / top * 100}%"></i>`).join('');
   const axis = ticks.map(v => `<span style="left:${v / top * 100}%">${v.toLocaleString('th-TH')}</span>`).join('');
-  const row = r => `<div class="hb-row ${r.count ? '' : 'is-zero'}" style="--c:${r.color}" ${r.go ? `data-go="${r.go}" title="เปิดคำขอในหน้าจัดสรรครุภัณฑ์"` : 'data-pick="status"'} data-key="${esc(r.name)}"><div class="hb-label">${icon(r.icon || 'circle', 14)}<span>${esc(r.name)}</span></div><div class="hb-lane"><div class="hb-bar" style="width:${r.count / top * 100}%"></div><strong><bdi data-num="${r.count}">${r.count.toLocaleString('th-TH')}</bdi> ${r.unit || 'รายการ'}</strong></div></div>`;
+  const row = r => `<div class="hb-row ${r.count ? '' : 'is-zero'}" style="--c:${r.color}" ${r.go ? `data-go="${r.go}" title="เปิดคำขอในหน้าการจัดสรรครุภัณฑ์"` : 'data-pick="status"'} data-key="${esc(r.name)}"><div class="hb-label">${icon(r.icon || 'circle', 14)}<span>${esc(r.name)}</span></div><div class="hb-lane"><div class="hb-bar" style="width:${r.count / top * 100}%"></div><strong><bdi data-num="${r.count}">${r.count.toLocaleString('th-TH')}</bdi> ${r.unit || 'รายการ'}</strong></div></div>`;
   return `<div class="hb"><div class="hb-plot"><div class="hb-grid">${grid}</div>${sorted.map(row).join('')}${allocation.length ? `<div class="hb-group">การจัดสรรครุภัณฑ์</div>${allocation.map(row).join('')}` : ''}</div><div class="hb-axis">${axis}</div></div>`;
 }
 
