@@ -6,7 +6,11 @@
 input.be-input { min-width: 96px; }
 
 /* One card per field: set the same value for every row */
-.be-setall { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.be-setall { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; }
+.be-setall .be-card { padding-left: 8px; padding-right: 6px; }
+.be-setall .be-card-top { gap: 5px; }
+.be-setall .be-card b { white-space: nowrap; font-size: 13px; }
+.be-setall .be-card-top input { flex: none; }
 .be-card { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; border: 1px solid #d6e9ea; border-radius: 12px; background: #fff; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
 .be-card:hover { border-color: #9fd2cf; }
 .be-card.on { border-color: #16a39a; box-shadow: 0 0 0 3px rgba(22, 163, 154, .12); background: #f4fbfa; }
@@ -142,3 +146,7 @@ input.be-input { min-width: 96px; }
 .be-table thead th.be-asset { z-index: 3; background: #e7f4f3; }
 .be-table tr.be-picked td.be-asset { background: #eef8f7; }
 .be-table tr.be-pickable:not(.be-picked) td.be-asset { background: #fafbfb; }
+
+@media (min-width: 900px) { .be-setall { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.be-table .be-date, .be-setall .be-date { min-width: 140px; }
+.be-setall .be-date { min-width: 0; width: 100%; }

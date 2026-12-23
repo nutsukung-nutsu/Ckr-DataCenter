@@ -170,3 +170,5 @@
 .searchable-select-options .ss-edit-form button{flex:none;display:inline-grid;place-items:center;width:32px;min-height:32px;padding:0;border-radius:8px}
 .searchable-select-options .ss-save{background:#16877d!important;color:#fff!important}
 .searchable-select-options .ss-cancel{background:#eef3f4!important;color:#5b7780!important}
+/* อายุการใช้งาน, ใช้งานมาแล้ว: calculated from วันที่ได้รับ, not editable */
+.af .field .af-readonly { display: flex; align-items: center; min-height: 44px; padding: 0 13px; border: 1px dashed #c9dfe0; border-radius: 10px; background: #f3f9f9; color: #36585f; font-size: 14px; }

@@ -27,3 +27,7 @@ select.ps-native{position:absolute!important;width:1px!important;height:1px!impo
 .ps-many .ps-list button i svg{width:13px;height:13px;stroke-width:3}
 .ps-many .ps-list button[aria-selected=true] i{border-color:var(--teal-700);background:var(--teal-700);color:#fff}
 .ps-done{flex:none;height:38px;border:0;border-radius:9px;background:var(--teal-700);color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+
+.ps-list button span small{display:block;color:#6b8c94;font-size:12px;font-weight:400}
+.ps-add{flex:none;min-height:40px;padding:7px 10px;border:1px dashed var(--teal-600);border-radius:9px;background:var(--teal-50);color:var(--teal-800);font:inherit;font-size:14px;font-weight:700;text-align:left;cursor:pointer}
+.ps-add[hidden]{display:none}
