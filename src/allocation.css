@@ -94,3 +94,5 @@
 .al-events p{margin:0;color:#36585f;font-size:14px}.al-events .e-withdraw i{background:#eef1f3;color:#56636e}
 @media(max-width:900px){.al-logbar{grid-template-columns:1fr 1fr}}
 @media(max-width:640px){.al-tabs button{flex:none;min-width:92px}.al-view.go,.al-table .al-view{width:auto;padding:0 14px}.al-table .al-view span{display:inline}.al-acts{width:100%;justify-content:flex-end}.al-now .al-view span{display:none}.heading-actions #al-grant{flex:1 1 100%;order:-1}.al-logbar label:first-child,.al-logbar .button{grid-column:1/-1;justify-content:center}}
+.al-log{min-width:0}@media(min-width:641px){.al-log th,.al-log td{padding-inline:9px}}.al-log td{white-space:normal}.al-log td.al-nb,.al-log .al-view{white-space:nowrap}
+@media(max-width:640px){.al-logbar label:first-child{justify-content:stretch}}
