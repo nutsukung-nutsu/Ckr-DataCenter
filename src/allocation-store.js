@@ -37,7 +37,7 @@ export function stock() {
 const write = (act, a, by, more = {}) => ledger.push({ act, id: a.id, code: a.code, name: a.name, type: a.type, from: a.department, by, at: new Date().toISOString(), ...more });
 function hand(list, by, details) { list.forEach(a => { write('grant', a, by, { fromPerson: a.person, fromStatus: a.status, ...details }); delete offers[a.id]; }); }
 
-// หน่วยงานเจ้าของจัดสรรเองโดยไม่ต้องมีคำขอ person ว่าง = ใช้ร่วมกันในหน่วยงาน
+// งานไอทีหรืองานพัสดุจัดสรรโดยไม่ต้องมีคำขอ person ว่าง = ใช้ร่วมกันในหน่วยงาน
 export function grant(ids, by, { to, person, location, date, note }) {
   const list = stock().filter(a => ids.has(a.id)); if (list.length !== ids.size || list.some(a => !a.ready)) return null;
   const no = numbered('จต', ledger.map(e => e.no)); hand(list, by, { no, to, person, location, date, note }); save(); return no;
@@ -133,7 +133,7 @@ function seed(departments, types) {
   make(0, 1, 5, true, 'เครื่องเดิมเปิดไม่ติด กระทบงานประจำวัน', [{ type: type(0), qty: 2, spec: '' }, { type: type(2), qty: 1, spec: 'พิมพ์สองหน้าได้' }]);
   make(1, 0, 14, false, 'เพิ่มจุดบริการนักศึกษา', [{ type: type(2), qty: 1, spec: '' }]);
   const own = stock().find(a => a.ready && a.department !== dept(4));
-  if (own) grant(new Set([own.id]), 'ผู้ดูแลหน่วยงาน (ตัวอย่าง)', { to: dept(4), person: '', location: 'ห้องสำนักงาน', date: addDays(-4), note: 'ให้ใช้ร่วมกันในหน่วยงาน' });
+  if (own) grant(new Set([own.id]), staff, { to: dept(4), person: '', location: 'ห้องสำนักงาน', date: addDays(-4), note: 'ให้ใช้ร่วมกันในหน่วยงาน' });
   ledger.forEach(e => { e.at = new Date(`${e.date}T10:30:00`).toISOString(); });
   requests.forEach(r => { r.events.forEach((e, i) => { const d = new Date(`${r.createdOn}T09:${10 + i * 7}:00`); d.setDate(d.getDate() + Math.min(i, 3)); e.at = (d > new Date() ? new Date() : d).toISOString(); }); if (r.approvedOn) r.approvedOn = iso(new Date(r.events[1].at)); });
   save();
