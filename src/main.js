@@ -15,6 +15,7 @@ import './asset-table.css';
 import './settings-categories.css';
 import './wide-layout.css';
 import { csvPreview } from './csv-preview.js';
+import { costSections, bindCost, costRows, ACQUISITION_FIELDS } from './asset-cost.js';
 import { renderInspectionReport } from './inspection-report.js';
 import { REPORTS, isReport, renderReport, reportTabs, signatures, printLandscape } from './reports.js';
 import { renderAllocation, openAllocationRequests } from './allocation.js';
@@ -73,7 +74,7 @@ function assetAgeYears(asset) {
   return null;
 }
 // Calendar time since วันที่ได้รับ. Both texts below are calculated from it and never stored
-// (the it_assets.useful_life_years column from migration 202612230001 is unused).
+// (it_assets.useful_life_years is a different thing: the life used for depreciation when it differs from the category's).
 function usedFor(value, today = new Date()) {
   const m = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return null;
   const [y, mo, d] = [Number(m[1]), Number(m[2]) - 1, Number(m[3])];
@@ -147,7 +148,7 @@ function isPrinterType(value) { return printerTypePattern.test(String(value || '
 const printerColumns = ['asset_type', 'ink_model', 'drum_model'];
 // Until migration 202612150003 is run, it_assets lacks these columns: keep the data in notes instead of failing.
 function isMissingPrinterColumnError(error) { return Boolean(error) && (error.code === 'PGRST204' || error.code === '42703') && printerColumns.some(column => String(error.message || '').includes(column)); }
-const saveErrorText = error => (String(error.message || '').includes('gfmis_code') && ['PGRST204', '42703'].includes(error.code) ? 'ยังบันทึกเลข GFMIS ไม่ได้ · ต้องรันไฟล์ SQL เลข GFMIS ใน Supabase ก่อน' : 'บันทึกไม่สำเร็จ: ' + error.message);
+const saveErrorText = error => (String(error.message || '').includes('gfmis_code') && ['PGRST204', '42703'].includes(error.code) ? 'ยังบันทึกเลข GFMIS ไม่ได้ · ต้องรันไฟล์ SQL เลข GFMIS ใน Supabase ก่อน' : ['PGRST204', '42703'].includes(error.code) && Object.keys(ACQUISITION_FIELDS).some(k => String(error.message || '').includes(k)) ? 'ยังบันทึกข้อมูลการได้มาไม่ได้ · ต้องรันไฟล์ SQL ราคาทุนใน Supabase ก่อน' : 'บันทึกไม่สำเร็จ: ' + error.message);
 function withoutPrinterColumns(record) {
   const { asset_type, ink_model, drum_model, ...rest } = record;
   const extra = [asset_type && `ประเภทอุปกรณ์: ${asset_type}`, ink_model && `หมึก: ${ink_model}`, drum_model && `ดรัม/ชุดสร้างภาพ: ${drum_model}`].filter(Boolean).join(' · ');
@@ -1189,6 +1190,13 @@ function openAssetModal(existing = null) {
   const assetTypes = selectOptions([], 'เลือกหมวดหมู่ก่อน');
   const optionTypeByField = { category: 'asset_categories', asset_type: 'asset_types', status: 'asset_statuses', location: 'locations', department: 'departments', floor: 'floors', building: 'buildings' };
   const searchableSelect = (name, options, placeholder, disabled = false) => '<div class="searchable-select" data-searchable-select="' + name + '" data-option-type="' + (optionTypeByField[name] || '') + '"><select name="' + name + '"' + (disabled ? ' disabled' : '') + '>' + options + '</select><button type="button" class="searchable-select-trigger" aria-haspopup="listbox" aria-expanded="false"' + (disabled ? ' disabled' : '') + '><span>' + placeholder + '</span><span aria-hidden="true">⌄</span></button><div class="searchable-select-menu" hidden><input type="search" class="searchable-select-search" placeholder="ค้นหา..." aria-label="ค้นหา' + placeholder + '" autocomplete="off"><div class="searchable-select-options" role="listbox"></div></div></div>';
+  const costly = can('manageCost', userRole, Boolean(supabase)); // งานพัสดุเห็นส่วนราคาทุนและค่าเสื่อม บทบาทอื่นเห็นฟอร์มเดิม
+  const dateFields = [
+    '<div class="field">' + fieldLabel('calendar-range', 'ปีงบประมาณ', 'violet') + '<input name="fiscal_year" type="number" min="2500" max="3000" placeholder="เช่น 2569" /></div>',
+    '<div class="field">' + fieldLabel('calendar-days', 'วันที่ได้รับ', 'blue') + '<input name="received_date" type="date" /></div>',
+    '<div class="field">' + fieldLabel('hourglass', 'อายุการใช้งาน (ปี)', 'amber') + '<output id="asset-age-years" class="af-readonly"></output></div>',
+    '<div class="field">' + fieldLabel('timer', 'ใช้งานมาแล้ว', 'teal') + '<output id="asset-used-for" class="af-readonly"></output></div>',
+  ];
   modal.innerHTML = '<section class="asset-modal af" role="dialog" aria-modal="true" aria-labelledby="af-title"><header class="af-head"><div class="af-head-icon">' + icon('package-plus', 22) + '</div><div class="af-head-text"><span class="section-kicker">ASSET REGISTRY</span><h2 id="af-title">' + (editing ? 'แก้ไขครุภัณฑ์' : 'เพิ่มครุภัณฑ์ใหม่') + '</h2><p>กรอกข้อมูลให้ครบเพื่อบันทึกเข้าทะเบียนครุภัณฑ์</p></div><button type="button" class="icon-button af-close" id="close-modal" aria-label="ปิด">×</button></header>' +
     '<form id="asset-form" class="af-form"><div class="af-body">' +
     '<section class="af-section"><div class="af-section-title"><span class="af-step">1</span><div><h3>ข้อมูลครุภัณฑ์</h3><p>เลขทะเบียน ชื่อ หมวดหมู่ และหมายเลขเครื่อง</p></div></div><div class="form-grid af-grid">' +
@@ -1198,10 +1206,7 @@ function openAssetModal(existing = null) {
     '<div class="field">' + fieldLabel('tags', 'หมวดหมู่ครุภัณฑ์' + must, 'amber') + searchableSelect('category', categories, 'เลือกหมวดหมู่ครุภัณฑ์') + '</div>' +
     '<div class="field">' + fieldLabel('cpu', 'ประเภทอุปกรณ์' + must, 'violet') + searchableSelect('asset_type', assetTypes, 'เลือกหมวดหมู่ก่อน', true) + '<small class="field-hint asset-type-hint">ประเภทอุปกรณ์จะแสดงตามหมวดหมู่ที่เลือก</small></div>' +
     '<div class="field">' + fieldLabel('hard-drive', 'หมายเลขเครื่อง (S/N)') + '<input name="serial_number" placeholder="เช่น SN-1234567890" autocomplete="off" /></div>' +
-    '<div class="field">' + fieldLabel('calendar-range', 'ปีงบประมาณ', 'violet') + '<input name="fiscal_year" type="number" min="2500" max="3000" placeholder="เช่น 2569" /></div>' +
-    '<div class="field">' + fieldLabel('calendar-days', 'วันที่ได้รับ', 'blue') + '<input name="received_date" type="date" /></div>' +
-    '<div class="field">' + fieldLabel('hourglass', 'อายุการใช้งาน (ปี)', 'amber') + '<output id="asset-age-years" class="af-readonly"></output></div>' +
-    '<div class="field">' + fieldLabel('timer', 'ใช้งานมาแล้ว', 'teal') + '<output id="asset-used-for" class="af-readonly"></output></div>' +
+    (costly ? '' : dateFields.join('')) +
     '<div class="field">' + fieldLabel('shield-check', 'สถานะ' + must, 'mint') + searchableSelect('status', statuses, 'เลือกสถานะ') + '</div>' +
     '</div>' +
     '<fieldset class="printer-supplies" id="printer-supplies" hidden disabled><legend>ข้อมูลวัสดุสิ้นเปลืองเครื่องพิมพ์ <span>จำเป็นสำหรับเครื่องพิมพ์</span></legend><div class="form-grid">' +
@@ -1209,7 +1214,8 @@ function openAssetModal(existing = null) {
     '<div class="field">' + fieldLabel('circle-dot', 'ดรัม/ชุดสร้างภาพ (รุ่น/รหัส) *') + '<input name="drum_model" maxlength="200" placeholder="เช่น HP 107R (W1107R), Brother DR-2455" /><label class="check-inline"><input type="checkbox" name="no_drum" /> ไม่มีดรัมแยก (เช่น อิงค์เจ็ท หรือดรัมรวมในตลับหมึก)</label></div>' +
     '</div></fieldset>' +
     '</section>' +
-    '<section class="af-section"><div class="af-section-title"><span class="af-step">2</span><div><h3>ที่ตั้งและผู้รับผิดชอบ</h3><p>หน่วยงานเจ้าของ ผู้ดูแล และสถานที่ใช้งาน</p></div></div><div class="form-grid af-grid">' +
+    (costly ? costSections({ fieldLabel, searchableSelect, selectOptions, icon, dateFields }) : '') +
+    '<section class="af-section"><div class="af-section-title"><span class="af-step">' + (costly ? 4 : 2) + '</span><div><h3>ที่ตั้งและผู้รับผิดชอบ</h3><p>หน่วยงานเจ้าของ ผู้ดูแล และสถานที่ใช้งาน</p></div></div><div class="form-grid af-grid">' +
     '<div class="field">' + fieldLabel('landmark', 'หน่วยงาน', 'teal') + searchableSelect('department', departments, 'เลือกหน่วยงาน') + '</div>' +
     '<div class="field assignee-picker-field">' + fieldLabel('user-round', 'ผู้รับผิดชอบ (อยู่ภายใต้หน่วยงาน)', 'violet') + searchableSelect('assignee', assignees, 'เลือกหน่วยงานก่อน', true) + '<small class="assignee-picker-hint">ตั้งชื่อและประเภทได้ที่ ตั้งค่าระบบ → สถานที่และหน่วยงาน → ขยายหน่วยงานที่ต้องการ</small></div>' +
     '<div class="field">' + fieldLabel('building', 'อาคาร', 'amber') + searchableSelect('building', buildings, 'เลือกอาคาร') + '</div>' +
@@ -1217,7 +1223,7 @@ function openAssetModal(existing = null) {
     '<div class="field af-span-2">' + fieldLabel('map-pin', 'สถานที่', 'mint') + searchableSelect('location', locations, 'เลือกสถานที่') + '</div>' +
     '<div class="field af-span-2">' + fieldLabel('notebook-pen', 'หมายเหตุ') + '<textarea name="notes" rows="3" maxlength="2000" placeholder="เช่น หมายเหตุการจัดสรร คุณสมบัติ ระบบปฏิบัติการ"></textarea></div>' +
     '</div></section>' +
-    '<section class="af-section"><div class="af-section-title"><span class="af-step">3</span><div><h3>ภาพอุปกรณ์</h3><p>แนบได้สูงสุด 2 ภาพ (ไม่บังคับ)</p></div></div><div class="form-grid af-grid">' +
+    '<section class="af-section"><div class="af-section-title"><span class="af-step">' + (costly ? 5 : 3) + '</span><div><h3>ภาพอุปกรณ์</h3><p>แนบได้สูงสุด 2 ภาพ (ไม่บังคับ)</p></div></div><div class="form-grid af-grid">' +
     '<div class="field image-field af-span-2">' + '<div class="image-actions"><button type="button" class="image-action image-action-camera" id="take-asset-photo">ถ่ายรูปใหม่</button><button type="button" class="image-action" id="choose-asset-image">เลือกจากเครื่อง</button></div><input id="asset-image" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden /><input id="asset-camera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden /><div id="asset-image-preview" class="asset-image-preview" tabindex="0"><span>วางรูปภาพด้วย Ctrl+V หรือเลือกรูป JPG, PNG, WebP ไม่เกิน 10 MB</span></div><small>เลือกรูปได้ 1–2 ภาพ · จัดเก็บแยกตามหมวดหมู่และเลขครุภัณฑ์</small></div>' +
     '</div></section>' +
     '</div><div class="modal-actions af-foot"><button type="button" class="button secondary" id="cancel-modal">ยกเลิก</button><button type="submit" class="button primary" id="save-asset">' + (editing ? 'บันทึกการแก้ไข' : 'บันทึกครุภัณฑ์') + '</button></div></form></section>';
@@ -1399,6 +1405,8 @@ function openAssetModal(existing = null) {
     form.elements.department.dispatchEvent(new Event('change', { bubbles: true }));
   }
   updateUsedFor();
+  const readCost = costly ? bindCost(form, { existing, icon, renderIcons }) : null;
+  if (costly && editing) ['acquisition_method', 'fund_source'].forEach(name => { const select = form.elements[name], value = existing[name]; if (!value) return; if (![...select.options].some(o => o.value === value)) select.add(new Option(value, value)); select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })); });
   const close = () => { for (const url of previewUrls.values()) URL.revokeObjectURL(url); previewUrls.clear(); modal.remove(); }; modal.querySelector('#close-modal').onclick = close; modal.querySelector('#cancel-modal').onclick = close;
   modal.onclick = event => { if (event.target === modal) close(); };
   form.onsubmit = async event => {
@@ -1431,6 +1439,7 @@ function openAssetModal(existing = null) {
     }
     // Only sent when the form has the field and there is something to set or clear.
     if (form.elements.gfmis_code) { const gfmis = String(values.gfmis_code || '').trim() || null; if (gfmis || existing?.gfmis_code) record.gfmis_code = gfmis; }
+    if (readCost) { const { error, field, values: cost } = readCost(); if (error) { toast(error, true); field.scrollIntoView({ block: 'center' }); field.focus(); return; } Object.assign(record, cost); }
     if (!canEditDepartment(record.department)) return toast(DEPARTMENT_DENIED, true);
     const saveLabel = editing ? 'บันทึกการแก้ไข' : 'บันทึกครุภัณฑ์';
     saveButton.disabled = true; saveButton.textContent = 'กำลังบันทึก…';
@@ -1534,11 +1543,12 @@ function assetAuditHtml(a) {
   const card = (cls, ic, title, name, t, empty) => `<div class="axa-card ${cls}"><div class="axa-card-top">${icon(ic, 15)} ${title}</div>${t ? `<div class="axa-who"><i>${initial(name)}</i><div><b>${escapeHtml(name)}</b><small>${t.date} ${t.time}</small></div></div>` : `<div class="axa-empty">${empty}</div>`}</div>`;
   return `<div class="axa-sec"><h3>${icon('clock', 15)} ประวัติการบันทึกข้อมูล</h3><div class="axa-cards">${card('is-new', 'file-plus-2', 'ลงข้อมูลครั้งแรก', createdBy, created)}${card('is-upd', 'history', 'อัปเดตล่าสุด', updatedBy, updated, 'ยังไม่มีการอัปเดต')}</div></div>`;
 }
-const HISTORY_FIELD_LABELS = { asset_code: 'เลขครุภัณฑ์', name: 'ชื่อผลิตภัณฑ์', category: 'หมวดหมู่', asset_type: 'ประเภทอุปกรณ์', serial_number: 'S/N', gfmis_code: 'เลข GFMIS', brand: 'ยี่ห้อ/รุ่น', fiscal_year: 'ปีงบประมาณ', received_date: 'วันที่ได้รับ', useful_life_years: 'อายุการใช้งาน (ปี)', purchase_date: 'วันที่จัดซื้อ', department: 'หน่วยงาน', assignee: 'ผู้รับผิดชอบ', building: 'อาคาร', floor: 'ชั้น', location: 'สถานที่', status: 'สถานะ', notes: 'หมายเหตุ', ink_model: 'หมึก', drum_model: 'ดรัม', image_paths: 'รูปภาพ' };
-const HISTORY_SKIP = new Set(['id', 'image_path', 'status_option_type', 'price']);
+const HISTORY_FIELD_LABELS = { asset_code: 'เลขครุภัณฑ์', name: 'ชื่อผลิตภัณฑ์', category: 'หมวดหมู่', asset_type: 'ประเภทอุปกรณ์', serial_number: 'S/N', gfmis_code: 'เลข GFMIS', brand: 'ยี่ห้อ/รุ่น', fiscal_year: 'ปีงบประมาณ', received_date: 'วันที่ได้รับ', useful_life_years: 'อายุที่ใช้คิดค่าเสื่อม (ปี)', price: 'ราคาทุน (บาท)', ...ACQUISITION_FIELDS, purchase_date: 'วันที่จัดซื้อ', department: 'หน่วยงาน', assignee: 'ผู้รับผิดชอบ', building: 'อาคาร', floor: 'ชั้น', location: 'สถานที่', status: 'สถานะ', notes: 'หมายเหตุ', ink_model: 'หมึก', drum_model: 'ดรัม', image_paths: 'รูปภาพ' };
+const HISTORY_SKIP = new Set(['id', 'image_path', 'status_option_type']);
 function historyValue(field, v) {
   if (v === null || v === undefined || v === '') return '—';
   if (field === 'received_date' || field === 'purchase_date') return thaiLongDate(v);
+  if (field === 'price') return Number(v) ? Number(v).toLocaleString('th-TH', { minimumFractionDigits: 2 }) : '—';
   return String(v);
 }
 function historyChanges(h) {
@@ -1970,7 +1980,7 @@ function openInspectionPopup(a, onSaved) {
 }
 function assetInfoGridHtml(a) {
   const row = (label, value) => `<div class="axd-row"><span>${label}</span><em>${escapeHtml(value || '—')}</em></div>`;
-  return `<div class="axd-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('เลข GFMIS', a.gfmis_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('อายุการใช้งาน (ปี)', ageYearsText(a.received_date || a.purchase_date))}${row('ใช้งานมาแล้ว', usedForText(a.received_date || a.purchase_date))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}${a.notes ? `<div class="axd-row axd-notes axd-half"><span>หมายเหตุ</span><em>${escapeHtml(a.notes)}</em></div>` : ''}<div class="axd-row axd-status${a.notes ? ' axd-half' : ''}"><span>สถานะ</span><span class="status-pill ${statusClass(shownStatus(a))}"><i></i>${escapeHtml(shownStatus(a) || '—')}</span></div></div>`;
+  return `<div class="axd-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('เลข GFMIS', a.gfmis_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('อายุการใช้งาน (ปี)', ageYearsText(a.received_date || a.purchase_date))}${row('ใช้งานมาแล้ว', usedForText(a.received_date || a.purchase_date))}${can('manageCost', userRole, Boolean(supabase)) ? costRows(a).map(([label, value]) => row(label, value)).join('') : ''}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}${a.notes ? `<div class="axd-row axd-notes axd-half"><span>หมายเหตุ</span><em>${escapeHtml(a.notes)}</em></div>` : ''}<div class="axd-row axd-status${a.notes ? ' axd-half' : ''}"><span>สถานะ</span><span class="status-pill ${statusClass(shownStatus(a))}"><i></i>${escapeHtml(shownStatus(a) || '—')}</span></div></div>`;
 }
 function openAssetDetail(id) {
   let a = assets.find(x => String(x.id) === String(id)); if (!a) return;

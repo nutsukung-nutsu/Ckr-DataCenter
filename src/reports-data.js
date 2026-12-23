@@ -19,7 +19,7 @@ export const minCost = fy => (fy >= 2563 ? 10000 : fy >= 2546 ? 5000 : fy >= 254
 
 export function depreciation(asset, category, asOf) {
   const cost = Number(asset.price) || 0; const got = String(asset.received_date || asset.purchase_date || '').slice(0, 10);
-  const life = lifeOf(category); const base = { a: asset, category, cost, got, life, year: 0, total: 0, net: cost };
+  const life = Number(asset.useful_life_years) || lifeOf(category); const base = { a: asset, category, cost, got, life, year: 0, total: 0, net: cost };
   if (!cost || !got) return { ...base, state: 'missing', lack: [!cost && 'ราคาทุน', !got && 'วันที่ได้รับ'].filter(Boolean).join(' และ ') };
   if (got > asOf) return { ...base, state: 'future' };
   if (cost < minCost(fyOf(got))) return { ...base, state: 'small' };

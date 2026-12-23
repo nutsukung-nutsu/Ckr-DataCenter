@@ -19,7 +19,7 @@ export function guideHtml(icon) {
     </ul>
     <h3>อายุการใช้งานตามหมวด</h3>
     <div class="ir-table-wrap"><table class="ir-table"><thead><tr><th>หมวดครุภัณฑ์</th><th>อายุ (ปี)</th><th>อัตราต่อปี</th></tr></thead><tbody>${lives.map(([name, years]) => `<tr><td>${name}</td><td class="ir-num">${years}</td><td class="ir-num">${(100 / years).toLocaleString('th-TH', { maximumFractionDigits: 2 })}%</td></tr>`).join('')}</tbody></table></div>
-    <p class="rp-note">เป็นอายุขั้นต่ำ เครื่องจักรกลการเกษตรและโรงงานใช้ 3 ปี เครื่องกำเนิดไฟฟ้าใช้ 20 ปี และอาคารชั่วคราวใช้ 8 ปี ซึ่งระบบยังไม่แยกให้</p>
+    <p class="rp-note">เป็นอายุขั้นต่ำ เครื่องจักรกลการเกษตรและโรงงานใช้ 3 ปี เครื่องกำเนิดไฟฟ้าใช้ 20 ปี และอาคารชั่วคราวใช้ 8 ปี งานพัสดุแก้อายุเป็นรายชิ้นได้ในฟอร์มครุภัณฑ์</p>
     <h3>ตัวอย่างการคำนวณ</h3>
     <p>เครื่องคอมพิวเตอร์ราคา ${baht(demo.cost)} บาท ได้รับวันที่ ${thDate(demo.got)} อายุ ${demo.life} ปี เริ่มคิดเดือน พ.ย. 2567 ค่าเสื่อมเดือนละ ${baht((demo.cost - 1) / demo.months)} บาท</p>
     <div class="ir-table-wrap"><table class="ir-table"><thead><tr><th>ปีงบประมาณ</th><th>ค่าเสื่อมประจำปี</th><th>ค่าเสื่อมสะสม</th><th>มูลค่าสุทธิ</th></tr></thead><tbody>${schedule(demo).map(y => `<tr><td class="ir-num">${y.fy}</td><td class="rp-r">${baht(y.year)}</td><td class="rp-r">${baht(y.total)}</td><td class="rp-r">${baht(y.net)}</td></tr>`).join('')}</tbody></table></div>
