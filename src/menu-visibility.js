@@ -10,7 +10,7 @@ const MENUS = [
   { key: 'qr-labels', group: 'ทะเบียนครุภัณฑ์', label: 'QR Code / พิมพ์สติ๊กเกอร์', icon: 'qr-code', hint: 'ปิดแล้วยังสแกน QR ดูข้อมูลครุภัณฑ์ได้ตามปกติ' },
   { key: 'materials', group: 'งานบริการและตรวจนับ', label: 'คลังวัสดุและเบิกจ่าย', icon: 'warehouse', hint: 'ดูยอดคงเหลือของวัสดุ' },
   { key: 'allocation', group: 'งานบริการและตรวจนับ', label: 'จัดสรรครุภัณฑ์', icon: 'arrow-right-left', hint: 'ขอจัดสรรและดูประวัติการจัดสรร' },
-  { key: 'borrow-return', group: 'งานบริการและตรวจนับ', label: 'ยืม-คืน', icon: 'arrow-left-right', hint: 'ขอยืมและติดตามรายการยืม' },
+  { key: 'borrow-return', group: 'งานบริการและตรวจนับ', label: 'การยืม-คืนครุภัณฑ์', icon: 'arrow-left-right', hint: 'ขอยืมและติดตามรายการยืม' },
   { key: 'annual-inventory', group: 'งานบริการและตรวจนับ', label: 'ตรวจนับประจำปี', icon: 'clipboard-check', hint: 'สรุปผลการตรวจสอบประจำปี' },
   { key: 'reports', group: 'รายงานและเอกสาร', label: 'รายงานและเอกสาร', icon: 'file-text', hint: 'รายงานตรวจสอบรายเดือนและประจำปี' },
   { key: 'settings', group: 'ตั้งค่าระบบ', label: 'ตั้งค่าระบบ', icon: 'settings', hint: 'สองกลุ่มนี้ดูรายการได้อย่างเดียวอยู่แล้ว' },
