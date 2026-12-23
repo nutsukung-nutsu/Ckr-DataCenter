@@ -13,7 +13,7 @@ const MENUS = [
   { key: 'allocation', group: 'งานบริการและตรวจนับ', label: 'การจัดสรรครุภัณฑ์', icon: 'arrow-right-left', hint: 'ขอจัดสรรและดูประวัติการจัดสรร' },
   { key: 'borrow-return', group: 'งานบริการและตรวจนับ', label: 'การยืม-คืนครุภัณฑ์', icon: 'arrow-left-right', hint: 'ขอยืมและติดตามรายการยืม' },
   { key: 'annual-inventory', group: 'งานบริการและตรวจนับ', label: 'ตรวจนับประจำปี', icon: 'clipboard-check', hint: 'สรุปผลการตรวจสอบประจำปี' },
-  { key: 'reports', group: 'รายงานและเอกสาร', label: 'รายงานและเอกสาร', icon: 'file-text', hint: 'รายงานตรวจสอบรายเดือนและประจำปี' },
+  { key: 'reports', group: 'รายงานและเอกสาร', label: 'รายงานและเอกสาร', icon: 'file-text', hint: 'ค่าเสื่อม ประวัติการตรวจสอบ ยืม-คืน ซ่อมบำรุง และแทงจำหน่าย' },
   { key: 'settings', group: 'ตั้งค่าระบบ', label: 'ตั้งค่าระบบ', icon: 'settings', hint: 'สองกลุ่มนี้ดูรายการได้อย่างเดียวอยู่แล้ว' },
 ];
 const DEMO_KEY = 'bcn-ckr-demo-hidden-menus';
