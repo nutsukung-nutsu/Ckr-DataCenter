@@ -4,7 +4,7 @@ import './dept-stock.css';
 const view = { dept: '', q: '' };
 
 export function drawStock(env) {
-  const { body, ctx, S, h, icon, dialog, renderIcons, loadThumbs, toast, redraw, openAdd, cards, bindCards } = env;
+  const { body, ctx, S, h, icon, dialog, renderIcons, loadThumbs, toast, redraw, openAdd, cards, bindCards, units } = env;
   const supplies = S.db.items.filter(i => i.kind === 'supply');
   const editable = [...new Set([...ctx.departments, ...ctx.userDepartments])].filter(ctx.canEditDepartment);
   const own = ctx.userDepartments.find(x => editable.includes(x));
@@ -40,13 +40,17 @@ export function drawStock(env) {
     return d;
   };
   const run = {
-    adjust: item => form({ title: 'รับเข้า / ตัดออก', sub: `${item.name} · มีอยู่ ${item.qty} ${item.unit}`, ic: 'arrow-down-up', submit: 'บันทึก', small: true, html: `<section class="af-section"><label class="field"><span class="field-label">ทำรายการ</span><select id="ds-type"><option value="1">รับเข้าคลัง</option><option value="-1">ตัดออกจากคลัง</option></select></label><label class="field"><span class="field-label">จำนวน <b>*</b></span><input type="number" id="ds-n" min="1" value="1"></label><label class="field"><span class="field-label">เหตุผล <b>*</b></span><input id="ds-why" maxlength="200" placeholder="เช่น ซื้อเพิ่ม ชำรุดใช้ไม่ได้"></label></section>` }, async d => {
+    adjust: item => form({ title: 'รับเข้า / ตัดออก', sub: `${item.name} · มีอยู่ ${item.qty} ${item.unit}`, ic: 'arrow-down-up', submit: 'บันทึก', small: true, html: `<section class="af-section"><label class="field"><span class="field-label">ทำรายการ</span><select id="ds-type"><option value="1">รับเข้าคลัง</option><option value="-1">ตัดออกจากคลัง</option></select></label><div class="ds-qty"><label class="field"><span class="field-label">จำนวน <b>*</b></span><input type="number" id="ds-n" min="1" value="1"></label><label class="field"><span class="field-label">หน่วยนับ <b>*</b></span><select id="ds-u" data-find>${[...new Set([item.unit, ...units])].map(u => `<option ${u === item.unit ? 'selected' : ''}>${h(u)}</option>`).join('')}</select></label></div><label class="field"><span class="field-label">เหตุผล <b>*</b></span><input id="ds-why" maxlength="200" placeholder="เช่น ซื้อเพิ่ม ชำรุดใช้ไม่ได้"></label></section>` }, async d => {
       const n = +d.$('#ds-n').value; const why = d.$('#ds-why').value.trim();
       if (!Number.isInteger(n) || n < 1 || !why) throw new Error('กรอกจำนวนและเหตุผลให้ครบ');
-      await S.actions.adjust(item, n * +d.$('#ds-type').value, why, ctx.userName);
+      const delta = n * +d.$('#ds-type').value; const unit = d.$('#ds-u').value; const id = item.id;
+      await S.actions.adjust(item, delta, why, ctx.userName);
+      // เปลี่ยนหน่วยนับหลังบันทึกจำนวนสำเร็จ (รายการถูกโหลดใหม่แล้ว จึงหยิบตัวล่าสุด)
+      const fresh = S.itemOf(id);
+      if (unit !== fresh.unit) await S.actions.editSupply(fresh, { name: fresh.name, unit });
       return 'บันทึกแล้ว';
     }),
-    edit: item => form({ title: 'แก้ไขวัสดุ', sub: item.department, ic: 'pencil', submit: 'บันทึก', small: true, html: `<section class="af-section"><label class="field"><span class="field-label">ชื่อวัสดุอุปกรณ์ <b>*</b></span><input id="ds-name" maxlength="150" value="${h(item.name)}"></label><label class="field"><span class="field-label">หน่วยนับ <b>*</b></span><input id="ds-unit" maxlength="30" value="${h(item.unit)}"></label></section>` }, async d => {
+    edit: item => form({ title: 'แก้ไขวัสดุ', sub: item.department, ic: 'pencil', submit: 'บันทึก', small: true, html: `<section class="af-section"><label class="field"><span class="field-label">ชื่อวัสดุอุปกรณ์ <b>*</b></span><input id="ds-name" maxlength="150" value="${h(item.name)}"></label><label class="field"><span class="field-label">หน่วยนับ <b>*</b></span><select id="ds-unit" data-find>${[...new Set([item.unit, ...units])].map(u => `<option ${u === item.unit ? 'selected' : ''}>${h(u)}</option>`).join('')}</select></label></section>` }, async d => {
       const name = d.$('#ds-name').value.trim(); const unit = d.$('#ds-unit').value.trim();
       if (!name || !unit) throw new Error('กรอกชื่อและหน่วยนับ');
       await S.actions.editSupply(item, { name, unit });
