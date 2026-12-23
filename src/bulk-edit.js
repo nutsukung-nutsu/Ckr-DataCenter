@@ -150,7 +150,7 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
     // ---------- Searchable dropdown pop-over ----------
     let pop = null; // { el, key, cell (row id) | null for the set-all card, query, editing, busy }
     const squash = v => String(v || '').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
-    const popDraft = () => (pop.cell ? drafts.get(pop.cell) : { department: setAll.department?.on ? setAll.department.value : '' });
+    const popDraft = () => (pop.cell ? { ...drafts.get(pop.cell), __id: pop.cell } : { department: setAll.department?.on ? setAll.department.value : '' });
     const popCurrent = () => (pop.cell ? drafts.get(pop.cell)[pop.key] : setAll[pop.key].value);
     const clearOverrides = key => overrides.forEach(own => { delete own[key]; });
     const choose = (key, cell, value) => {
