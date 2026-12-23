@@ -9,6 +9,9 @@ const LEDGER = { grant: ['จัดสรร', 'arrow-right-left'], return: ['�
 const EVENT_ICONS = { request: 'send', approve: 'circle-check', reject: 'x', hand: 'handshake', cancel: 'x' };
 const SHOW = [['open', 'กำลังดำเนินการ', k => ['request', 'approved'].includes(k)], ['request', 'รอพิจารณา', k => k === 'request'], ['approved', 'รอจัดสรร', k => k === 'approved'], ['closed', 'ปิดแล้ว', k => ['done', 'rejected', 'cancelled'].includes(k)]];
 
+// เปิดหน้าจัดสรรที่แท็บคำขอ (กดจากกราฟสถานะในแดชบอร์ด)
+export const openAllocationRequests = show => Object.assign(state, { tab: 'requests', show });
+
 export function renderAllocation(ctx) {
   const { content, icon, renderIcons, escapeHtml: h, toast } = ctx;
   if (ctx.supabase && !S.remote.loadedAt) {

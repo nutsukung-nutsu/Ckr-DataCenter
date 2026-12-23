@@ -64,15 +64,16 @@ function stackedStatus(statuses, total) {
 // Rank colours: top bar green, then stepping down through teal and blue.
 const RANK_COLORS = ['#22a86b', '#1a9a8a', '#1595a2', '#1f86b8', '#3b6fc4', '#5a62c8', '#7457c2', '#8a55ad'];
 
-function rankedBars(rows, esc, icon) {
+function rankedBars(rows, esc, icon, allocation = []) {
   const sorted = [...rows].sort((a, b) => b.count - a.count).map((r, i) => ({ ...r, color: RANK_COLORS[i % RANK_COLORS.length] }));
-  const max = Math.max(0, ...sorted.map(r => r.count));
+  const max = Math.max(0, ...sorted.map(r => r.count), ...allocation.map(r => r.count));
   const step = niceStep(max);
   const top = Math.max(step, Math.ceil(max / step) * step);
   const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
   const grid = ticks.map(v => `<i style="left:${v / top * 100}%"></i>`).join('');
   const axis = ticks.map(v => `<span style="left:${v / top * 100}%">${v.toLocaleString('th-TH')}</span>`).join('');
-  return `<div class="hb"><div class="hb-plot"><div class="hb-grid">${grid}</div>${sorted.map(r => `<div class="hb-row ${r.count ? '' : 'is-zero'}" style="--c:${r.color}" data-pick="status" data-key="${esc(r.name)}"><div class="hb-label">${icon(r.icon || 'circle', 14)}<span>${esc(r.name)}</span></div><div class="hb-lane"><div class="hb-bar" style="width:${r.count / top * 100}%"></div><strong><bdi data-num="${r.count}">${r.count.toLocaleString('th-TH')}</bdi> รายการ</strong></div></div>`).join('')}</div><div class="hb-axis">${axis}</div></div>`;
+  const row = r => `<div class="hb-row ${r.count ? '' : 'is-zero'}" style="--c:${r.color}" ${r.go ? `data-go="${r.go}" title="เปิดคำขอในหน้าจัดสรรครุภัณฑ์"` : 'data-pick="status"'} data-key="${esc(r.name)}"><div class="hb-label">${icon(r.icon || 'circle', 14)}<span>${esc(r.name)}</span></div><div class="hb-lane"><div class="hb-bar" style="width:${r.count / top * 100}%"></div><strong><bdi data-num="${r.count}">${r.count.toLocaleString('th-TH')}</bdi> ${r.unit || 'รายการ'}</strong></div></div>`;
+  return `<div class="hb"><div class="hb-plot"><div class="hb-grid">${grid}</div>${sorted.map(row).join('')}${allocation.length ? `<div class="hb-group">การจัดสรรครุภัณฑ์</div>${allocation.map(row).join('')}` : ''}</div><div class="hb-axis">${axis}</div></div>`;
 }
 
 function pieChart(rows, total, esc) {
@@ -206,7 +207,7 @@ export function renderDashboard(ctx) {
   const sortedBuildings = [...(ctx.buildings || [])].sort((a, b) => b.count - a.count);
   const shownBuildings = sortedBuildings.length > 8 ? [...sortedBuildings.slice(0, 7), { name: 'อาคารอื่น ๆ', count: sortedBuildings.slice(7).reduce((a, b) => a + b.count, 0) }] : sortedBuildings;
   const buildingColumns = shownBuildings.map(b => ({ label: esc(b.name), count: b.count, pick: b.name === 'อาคารอื่น ๆ' ? '' : 'bld', key: esc(b.name) }));
-  const grid = `<section class="dva-grid dva-grid-2">${panel('จำแนกตามหมวดหมู่', pieChart(categories, total, esc))}${panel('จำแนกตามสถานะการใช้งาน', rankedBars(usage, esc, icon))}${panel('ครุภัณฑ์จำแนกตามอาคาร', yearColumns(buildingColumns, 'ยังไม่มีข้อมูลอาคาร · เพิ่มอาคารในตั้งค่าระบบ'), 'dva-status-cols')}${panel('จำนวนครุภัณฑ์แยกรายปีงบประมาณ (5 ปีย้อนหลัง)', yearLineChart(ctx.fiscalYears))}</section>`;
+  const grid = `<section class="dva-grid dva-grid-2">${panel('จำแนกตามหมวดหมู่', pieChart(categories, total, esc))}${panel('จำแนกตามสถานะการใช้งาน', rankedBars(usage, esc, icon, ctx.allocation))}${panel('ครุภัณฑ์จำแนกตามอาคาร', yearColumns(buildingColumns, 'ยังไม่มีข้อมูลอาคาร · เพิ่มอาคารในตั้งค่าระบบ'), 'dva-status-cols')}${panel('จำนวนครุภัณฑ์แยกรายปีงบประมาณ (5 ปีย้อนหลัง)', yearLineChart(ctx.fiscalYears))}</section>`;
   return `<div class="dv dv-a">${categoryCards(ctx.categoryCounts || {}, total, esc, icon)}${grid}<section class="rd-wrap rd-pair">${radarPanel(ctx.radar, esc, icon)}${agePanel(ctx.ages, esc, icon)}</section>${ctx.assetPanel}</div>`;
 }
 
