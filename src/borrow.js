@@ -434,7 +434,7 @@ export function renderBorrow(ctx) {
     const record = ctx.canRecord; let people = []; let mode = 'request'; let returned = ''; let typedReturn = false;
     const ownDept = ctx.userDepartments[0] || '';
     const whoField = record
-      ? `<div class="field"><span class="field-label">ผู้ยืม <b>*</b></span><select id="bf-who" aria-label="ผู้ยืม" data-find="พิมพ์ชื่อหรือหน่วยงานเพื่อค้นหา" data-add="ใช้ชื่อ"><option selected>${h(ctx.userName)}</option></select><small>ค้นหาชื่อในรายการ หรือพิมพ์ชื่อใหม่แล้วกด “ใช้ชื่อ”</small></div>`
+      ? `<div class="field"><span class="field-label">ผู้ยืม <b>*</b></span><select id="bf-who" aria-label="ผู้ยืม" data-find="พิมพ์ชื่อหรือหน่วยงานเพื่อค้นหา" data-add="ใช้ชื่อ"><option selected>${h(ctx.userName)}</option></select><small>รายชื่อจาก “หน่วยงานและผู้รับผิดชอบ” หรือพิมพ์ชื่อใหม่แล้วกด “ใช้ชื่อ”</small></div>`
       : `<div class="field"><span class="field-label">ผู้ยืม</span><div class="bw-me">${icon('user-round', 17)} <b>${h(ctx.userName)}</b></div>${ctx.hasFullName ? '' : '<small>ใส่ชื่อ-นามสกุลจริงได้ที่ “ข้อมูลของฉัน” มุมขวาบน</small>'}</div>`;
     const deptSelect = list => `<label class="field"><span class="field-label">หน่วยงานผู้ยืม <b>*</b></span><select id="bf-dept">${list}</select></label>`;
     const deptField = record
