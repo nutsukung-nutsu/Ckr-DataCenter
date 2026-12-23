@@ -66,18 +66,22 @@ function assetAgeYears(asset) {
   if (fy) { const d = new Date(); return Math.max(0, d.getFullYear() + 543 + (d.getMonth() >= 9 ? 1 : 0) - fy); }
   return null;
 }
-// Calendar time since วันที่ได้รับ, e.g. "1 ปี 5 เดือน 16 วัน".
-function usedForText(value, today = new Date()) {
-  const m = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return '';
+// Calendar time since วันที่ได้รับ. Both texts below are calculated from it and never stored
+// (the it_assets.useful_life_years column from migration 202612230001 is unused).
+function usedFor(value, today = new Date()) {
+  const m = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return null;
   const [y, mo, d] = [Number(m[1]), Number(m[2]) - 1, Number(m[3])];
   const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  if (new Date(y, mo, d) > end) return 'ยังไม่ถึงวันที่ได้รับ';
+  if (new Date(y, mo, d) > end) return { future: true };
   // The same day n months later, or that month's last day when it is shorter (31 ม.ค. → 28 ก.พ.).
   const anniversary = n => new Date(y, mo + n, Math.min(d, new Date(y, mo + n + 1, 0).getDate()));
   let months = (end.getFullYear() - y) * 12 + end.getMonth() - mo;
   if (anniversary(months) > end) months -= 1;
-  return `${Math.floor(months / 12)} ปี ${months % 12} เดือน ${Math.round((end - anniversary(months)) / 864e5)} วัน`;
+  return { years: Math.floor(months / 12), months: months % 12, days: Math.round((end - anniversary(months)) / 864e5) };
 }
+function usedForText(value) { const u = usedFor(value); return !u ? '' : u.future ? 'ยังไม่ถึงวันที่ได้รับ' : `${u.years} ปี ${u.months} เดือน ${u.days} วัน`; }
+// อายุการใช้งาน (ปี): completed years only.
+function ageYearsText(value) { const u = usedFor(value); return !u ? '' : u.future ? 'ยังไม่ถึงวันที่ได้รับ' : u.years ? `${u.years} ปี` : 'ไม่ถึง 1 ปี'; }
 function ageSummary(list) {
   const ages = list.map(assetAgeYears); const known = ages.filter(a => a !== null);
   const bands = AGE_BANDS.map(([name, , color]) => ({ name, color, count: 0 }));
@@ -141,19 +145,6 @@ function withoutPrinterColumns(record) {
   const { asset_type, ink_model, drum_model, ...rest } = record;
   const extra = [asset_type && `ประเภทอุปกรณ์: ${asset_type}`, ink_model && `หมึก: ${ink_model}`, drum_model && `ดรัม/ชุดสร้างภาพ: ${drum_model}`].filter(Boolean).join(' · ');
   return extra ? { ...rest, notes: [rest.notes, extra].filter(Boolean).join(' · ') } : rest;
-}
-// Until migration 202612230001 is run, it_assets lacks useful_life_years: save everything else and say so.
-const LIFE_COLUMN_MISSING = 'ยังไม่ได้บันทึกอายุการใช้งาน (ปี) · ต้องรัน SQL เพิ่มช่องนี้ใน Supabase ก่อน';
-function isMissingLifeColumnError(error) { return Boolean(error) && (error.code === 'PGRST204' || error.code === '42703') && String(error.message || '').includes('useful_life_years'); }
-// run(rows) performs the insert/update; retried without the columns this database does not have yet.
-async function writeAssetRows(rows, run) {
-  let result = await run(rows), lifeLost = false, printerFolded = false;
-  if (isMissingLifeColumnError(result.error)) {
-    lifeLost = rows.some(row => row.useful_life_years);
-    rows = rows.map(({ useful_life_years, ...rest }) => rest); result = await run(rows);
-  }
-  if (isMissingPrinterColumnError(result.error)) { printerFolded = true; rows = rows.map(withoutPrinterColumns); result = await run(rows); }
-  return { data: result.data, error: result.error, lifeLost, printerFolded };
 }
 function assetTypeOptions() { return catalogs.asset_types?.length ? catalogs.asset_types : defaultCatalogs.asset_types; }
 // Asset types sit under an asset category: system_options.department_id holds the parent category option's id (same self-reference that assignees use for departments).
@@ -850,8 +841,7 @@ async function openBulkEdit() {
     { key: 'floor', optionType: 'floors', label: 'ชั้น', type: 'select', options: () => catalogs.floors },
     { key: 'location', optionType: 'locations', label: 'สถานที่', type: 'select', options: () => catalogs.locations },
     { key: 'received_date', label: 'วันที่ได้รับ', type: 'date', format: thaiLongDate },
-    { key: 'fiscal_year', label: 'ปีงบประมาณ', type: 'number', min: 2500, max: 3000 },
-    { key: 'useful_life_years', label: 'อายุใช้งาน (ปี)', type: 'number', min: 1, max: 100 },
+    { key: 'fiscal_year', label: 'ปีงบประมาณ', type: 'number' },
   ];
   // Changing หน่วยงาน clears ผู้รับผิดชอบ when that person is not under the new department (same as the edit form).
   const onDepartmentChange = (next, prev) => (next.department !== prev.department && next.assignee && next.department && !departmentAssigneeNames(next.department).includes(next.assignee) ? { assignee: '' } : {});
@@ -933,14 +923,13 @@ async function saveBulkPatches(patches, photos = new Map()) {
   if (supabase && session?.user) {
     const groups = new Map();
     for (const [id, patch] of patches) { const key = JSON.stringify(patch); if (!groups.has(key)) groups.set(key, { patch, ids: [] }); groups.get(key).ids.push(id); }
-    let saved = 0, failure = '';
+    let saved = 0;
     for (const { patch, ids } of groups.values()) {
       const { data, error } = await supabase.from('it_assets').update(patch).in('id', ids).select();
-      if (error) { failure = isMissingLifeColumnError(error) ? LIFE_COLUMN_MISSING : `บันทึกไม่สำเร็จ: ${error.message}`; break; }
+      if (error) { toast(`บันทึกไม่สำเร็จ: ${error.message}`, true); break; }
       for (const row of data || []) { const i = assets.findIndex(a => String(a.id) === String(row.id)); if (i >= 0) assets[i] = row; saved += 1; }
     }
     if (saved === patches.size) toast(`บันทึกการแก้ไข ${saved} รายการเรียบร้อย`);
-    else if (failure) toast(`${failure} · บันทึกได้ ${saved} จาก ${patches.size} รายการ`, true);
     else toast(`บันทึกได้ ${saved} จาก ${patches.size} รายการ กรุณาตรวจสอบสิทธิ์หรือรีเฟรช`, true);
   } else {
     assets = assets.map(a => (patches.has(String(a.id)) ? { ...a, ...patches.get(String(a.id)) } : a)); saveDemoAssets();
@@ -1156,7 +1145,7 @@ function openAssetModal(existing = null) {
     '<div class="field">' + fieldLabel('hard-drive', 'หมายเลขเครื่อง (S/N)') + '<input name="serial_number" placeholder="เช่น SN-1234567890" autocomplete="off" /></div>' +
     '<div class="field">' + fieldLabel('calendar-range', 'ปีงบประมาณ', 'violet') + '<input name="fiscal_year" type="number" min="2500" max="3000" placeholder="เช่น 2569" /></div>' +
     '<div class="field">' + fieldLabel('calendar-days', 'วันที่ได้รับ', 'blue') + '<input name="received_date" type="date" /></div>' +
-    '<div class="field">' + fieldLabel('hourglass', 'อายุการใช้งาน (ปี)', 'amber') + '<input name="useful_life_years" type="number" min="1" max="100" step="1" inputmode="numeric" placeholder="เช่น 5" /></div>' +
+    '<div class="field">' + fieldLabel('hourglass', 'อายุการใช้งาน (ปี)', 'amber') + '<output id="asset-age-years" class="af-readonly"></output></div>' +
     '<div class="field">' + fieldLabel('timer', 'ใช้งานมาแล้ว', 'teal') + '<output id="asset-used-for" class="af-readonly"></output></div>' +
     '<div class="field">' + fieldLabel('shield-check', 'สถานะ', 'mint') + searchableSelect('status', statuses, 'เลือกสถานะ') + '</div>' +
     '</div>' +
@@ -1323,7 +1312,11 @@ function openAssetModal(existing = null) {
   };
   form.elements.asset_type.addEventListener('change', updatePrinterFields);
   form.elements.no_drum.addEventListener('change', updatePrinterFields);
-  const updateUsedFor = () => { modal.querySelector('#asset-used-for').textContent = usedForText(form.elements.received_date.value) || 'คำนวณจากวันที่ได้รับ'; };
+  const updateUsedFor = () => {
+    const received = form.elements.received_date.value, hint = 'คำนวณจากวันที่ได้รับ';
+    modal.querySelector('#asset-age-years').textContent = ageYearsText(received) || hint;
+    modal.querySelector('#asset-used-for').textContent = usedForText(received) || hint;
+  };
   form.elements.received_date.addEventListener('input', updateUsedFor);
   form.elements.received_date.addEventListener('change', () => { form.elements.fiscal_year.value = thaiFiscalYear(form.elements.received_date.value); });
   const existingImages = editing ? (Array.isArray(existing.image_paths) && existing.image_paths.length ? existing.image_paths : existing.image_path ? [existing.image_path] : []) : [];
@@ -1334,7 +1327,6 @@ function openAssetModal(existing = null) {
       select.disabled = false; select.value = value; select.dispatchEvent(new Event('change', { bubbles: true }));
     };
     ['asset_code', 'name', 'serial_number', 'fiscal_year', 'received_date'].forEach(name => { const v = name === 'received_date' ? (existing.received_date || existing.purchase_date || '') : existing[name]; if (v != null && form.elements[name]) form.elements[name].value = String(v).slice(0, name === 'received_date' ? 10 : undefined); });
-    if (existing.useful_life_years) form.elements.useful_life_years.value = existing.useful_life_years;
     if (existing.fiscal_year) form.elements.fiscal_year.value = existing.fiscal_year;
     setSelect('category', normalizeAssetCategory(existing.category));
     setSelect('asset_type', existing.asset_type); setSelect('status', existing.status);
@@ -1359,7 +1351,7 @@ function openAssetModal(existing = null) {
     const values = Object.fromEntries(new FormData(form));
     const files = selectedImages.map((file, index) => file ? { file, index } : null).filter(Boolean);
     const record = { asset_code: String(values.asset_code || '').trim() || null, name: String(values.name || '').trim() || null, category: values.category || 'อื่น ๆ',
-      received_date: values.received_date || null, purchase_date: values.received_date || null, fiscal_year: Number(values.fiscal_year) || null, useful_life_years: Number(values.useful_life_years) || null,
+      received_date: values.received_date || null, purchase_date: values.received_date || null, fiscal_year: Number(values.fiscal_year) || null,
       location: String(values.location || '').trim() || null, department: String(values.department || '').trim() || null, floor: String(values.floor || '').trim() || null,
       building: String(values.building || '').trim() || null, assignee: String(values.assignee || '').trim() || null, status: values.status || 'พร้อมใช้งาน',
       brand: String(values.brand || '').trim() || null, serial_number: String(values.serial_number || '').trim() || null,
@@ -1397,22 +1389,24 @@ function openAssetModal(existing = null) {
       record.image_paths = uploadedPaths.filter(Boolean);
       record.image_path = record.image_paths[0] || null;
     }
-    let notice = '';
     if (supabase && session?.user) {
       if (editing) {
-        const { data, error, lifeLost } = await writeAssetRows([record], ([row]) => supabase.from('it_assets').update(row).eq('id', existing.id).select().single());
+        let { data, error } = await supabase.from('it_assets').update(record).eq('id', existing.id).select().single();
+        if (isMissingPrinterColumnError(error)) ({ data, error } = await supabase.from('it_assets').update(withoutPrinterColumns(record)).eq('id', existing.id).select().single());
         if (error) { toast('บันทึกไม่สำเร็จ: ' + error.message, true); saveButton.disabled = false; saveButton.textContent = saveLabel; return; }
         const i = assets.findIndex(x => String(x.id) === String(existing.id)); if (i >= 0) assets[i] = data;
-        close(); renderContent(); renderIcons(); toast(lifeLost ? LIFE_COLUMN_MISSING : 'บันทึกการแก้ไขเรียบร้อย', lifeLost); return;
+        close(); renderContent(); renderIcons(); toast('บันทึกการแก้ไขเรียบร้อย'); return;
       }
-      const { data, error, lifeLost, printerFolded } = await writeAssetRows([{ ...record, created_by: session.user.id }], ([row]) => supabase.from('it_assets').insert(row).select().single());
-      if (lifeLost) notice = LIFE_COLUMN_MISSING;
-      else if (printerFolded) notice = 'บันทึกแล้ว · ข้อมูลประเภท/หมึก/ดรัมเก็บไว้ในหมายเหตุชั่วคราว (ฐานข้อมูลยังไม่ได้อัปเดต)';
+      let { data, error } = await supabase.from('it_assets').insert({ ...record, created_by: session.user.id }).select().single();
+      if (isMissingPrinterColumnError(error)) {
+        ({ data, error } = await supabase.from('it_assets').insert({ ...withoutPrinterColumns(record), created_by: session.user.id }).select().single());
+        if (!error) toast('บันทึกแล้ว · ข้อมูลประเภท/หมึก/ดรัมเก็บไว้ในหมายเหตุชั่วคราว (ฐานข้อมูลยังไม่ได้อัปเดต)', true);
+      }
       if (error) { toast('บันทึกไม่สำเร็จ: ' + error.message, true); saveButton.disabled = false; saveButton.textContent = saveLabel; return; }
       assets.unshift(data);
     } else if (editing) { const i = assets.findIndex(x => String(x.id) === String(existing.id)); if (i >= 0) assets[i] = { ...existing, ...record }; saveDemoAssets(); close(); renderContent(); renderIcons(); toast('บันทึกการแก้ไขเรียบร้อย'); return;
     } else { if (files.length) toast('โหมดตัวอย่างไม่สามารถจัดเก็บภาพถาวรได้', true); assets.unshift({ ...record, id: 'local-' + Date.now() }); }
-    close(); renderContent(); renderIcons(); toast(notice || 'เพิ่มครุภัณฑ์เรียบร้อย', Boolean(notice));
+    close(); renderContent(); renderIcons(); toast('เพิ่มครุภัณฑ์เรียบร้อย');
   };
 }
 const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
@@ -1886,7 +1880,7 @@ function openInspectionPopup(a, onSaved) {
 }
 function assetInfoGridHtml(a) {
   const row = (label, value) => `<div class="axd-row"><span>${label}</span><em>${escapeHtml(value || '—')}</em></div>`;
-  return `<div class="axd-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('อายุการใช้งาน (ปี)', a.useful_life_years ? `${a.useful_life_years} ปี` : '')}${row('ใช้งานมาแล้ว', usedForText(a.received_date || a.purchase_date))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}${a.notes ? `<div class="axd-row axd-notes axd-half"><span>หมายเหตุ</span><em>${escapeHtml(a.notes)}</em></div>` : ''}<div class="axd-row axd-status${a.notes ? ' axd-half' : ''}"><span>สถานะ</span><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status || '—')}</span></div></div>`;
+  return `<div class="axd-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('อายุการใช้งาน (ปี)', ageYearsText(a.received_date || a.purchase_date))}${row('ใช้งานมาแล้ว', usedForText(a.received_date || a.purchase_date))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}${a.notes ? `<div class="axd-row axd-notes axd-half"><span>หมายเหตุ</span><em>${escapeHtml(a.notes)}</em></div>` : ''}<div class="axd-row axd-status${a.notes ? ' axd-half' : ''}"><span>สถานะ</span><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status || '—')}</span></div></div>`;
 }
 function openAssetDetail(id) {
   let a = assets.find(x => String(x.id) === String(id)); if (!a) return;
@@ -1933,14 +1927,14 @@ function openAssetDetail(id) {
 async function deleteAsset(id) { if (!canDeleteAssets()) return toast('บัญชีนี้ไม่มีสิทธิ์ลบครุภัณฑ์', true); const target = assets.find(a => String(a.id) === String(id)); if (!target || !confirm(`ยืนยันลบ “${target.name}” (${target.asset_code}) หรือไม่?`)) return; if (supabase && session?.user) { const { data, error } = await supabase.from('it_assets').delete().eq('id', id).select('id'); if (error || !data?.length) return toast(`ลบไม่สำเร็จ: ${error?.message || 'ฐานข้อมูลไม่อนุญาตให้บัญชีนี้ลบครุภัณฑ์'}`, true); } assets = assets.filter(a => String(a.id) !== String(id)); renderContent(); renderIcons(); toast('ลบรายการแล้ว'); }
 
 // General users (viewer) only look at the register: no import, template, export or add (buttons hidden, functions guarded).
-function exportCsv() { if (!canManageAssets()) return toast('ผู้ใช้งานทั่วไปส่งออกรายงานไม่ได้', true); const headers = ['เลขครุภัณฑ์', 'ชื่อผลิตภัณฑ์', 'หมวดหมู่ครุภัณฑ์', 'วันที่ได้รับ', 'ปีงบประมาณ', 'สถานที่', 'หน่วยงาน', 'ชั้น', 'อาคาร', 'ผู้รับผิดชอบ', 'สถานะ', 'ภาพอุปกรณ์', 'ยี่ห้อ / รุ่น', 'หมายเลขเครื่อง', 'ประเภทอุปกรณ์', 'หมึก', 'ดรัม/ชุดสร้างภาพ', 'หมายเหตุ', 'อายุการใช้งาน (ปี)', 'ใช้งานมาแล้ว']; const rows = filteredAssets().map(a => [a.asset_code, a.name, a.category, a.received_date || a.purchase_date, a.fiscal_year || thaiFiscalYear(a.received_date || a.purchase_date), a.location, a.department, a.floor, a.building, a.assignee, a.status, a.image_path, a.brand, a.serial_number, a.asset_type, a.ink_model, a.drum_model, a.notes, a.useful_life_years, usedForText(a.received_date || a.purchase_date)]); const csv = '\ufeff' + [headers, ...rows].map(row => row.map(value => `"${String(value ?? '').replaceAll('"', '""')}"`).join(',')).join('\r\n'); const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: `BCN CKR-IT-assets-${new Date().toISOString().slice(0,10)}.csv` }); a.click(); URL.revokeObjectURL(a.href); toast('ส่งออกรายงาน CSV แล้ว'); }
+function exportCsv() { if (!canManageAssets()) return toast('ผู้ใช้งานทั่วไปส่งออกรายงานไม่ได้', true); const headers = ['เลขครุภัณฑ์', 'ชื่อผลิตภัณฑ์', 'หมวดหมู่ครุภัณฑ์', 'วันที่ได้รับ', 'ปีงบประมาณ', 'สถานที่', 'หน่วยงาน', 'ชั้น', 'อาคาร', 'ผู้รับผิดชอบ', 'สถานะ', 'ภาพอุปกรณ์', 'ยี่ห้อ / รุ่น', 'หมายเลขเครื่อง', 'ประเภทอุปกรณ์', 'หมึก', 'ดรัม/ชุดสร้างภาพ', 'หมายเหตุ', 'อายุการใช้งาน (ปี)', 'ใช้งานมาแล้ว']; const rows = filteredAssets().map(a => [a.asset_code, a.name, a.category, a.received_date || a.purchase_date, a.fiscal_year || thaiFiscalYear(a.received_date || a.purchase_date), a.location, a.department, a.floor, a.building, a.assignee, a.status, a.image_path, a.brand, a.serial_number, a.asset_type, a.ink_model, a.drum_model, a.notes, ageYearsText(a.received_date || a.purchase_date), usedForText(a.received_date || a.purchase_date)]); const csv = '\ufeff' + [headers, ...rows].map(row => row.map(value => `"${String(value ?? '').replaceAll('"', '""')}"`).join(',')).join('\r\n'); const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: `BCN CKR-IT-assets-${new Date().toISOString().slice(0,10)}.csv` }); a.click(); URL.revokeObjectURL(a.href); toast('ส่งออกรายงาน CSV แล้ว'); }
 
-const assetCsvHeaders = ['เลขครุภัณฑ์', 'ชื่อผลิตภัณฑ์', 'หมวดหมู่ครุภัณฑ์', 'วันที่ได้รับ', 'ปีงบประมาณ', 'สถานที่', 'หน่วยงาน', 'ชั้น', 'อาคาร', 'ผู้รับผิดชอบ', 'สถานะ', 'ภาพอุปกรณ์', 'ยี่ห้อ / รุ่น', 'หมายเลขเครื่อง', 'ประเภทอุปกรณ์', 'หมึก', 'ดรัม/ชุดสร้างภาพ', 'อายุการใช้งาน (ปี)'];
+const assetCsvHeaders = ['เลขครุภัณฑ์', 'ชื่อผลิตภัณฑ์', 'หมวดหมู่ครุภัณฑ์', 'วันที่ได้รับ', 'ปีงบประมาณ', 'สถานที่', 'หน่วยงาน', 'ชั้น', 'อาคาร', 'ผู้รับผิดชอบ', 'สถานะ', 'ภาพอุปกรณ์', 'ยี่ห้อ / รุ่น', 'หมายเลขเครื่อง', 'ประเภทอุปกรณ์', 'หมึก', 'ดรัม/ชุดสร้างภาพ'];
 function csvCell(value) { return `"${String(value ?? '').replaceAll('"', '""')}"`; }
 function downloadAssetCsvTemplate() {
   if (!canManageAssets()) return toast('ผู้ใช้งานทั่วไปดาวน์โหลดแบบฟอร์มไม่ได้', true);
-  const example = ['7440-001-001/1', 'เครื่องคอมพิวเตอร์ตัวอย่าง', 'คอมพิวเตอร์', '2026-10-01', '2569', 'ห้องปฏิบัติการ', 'งานเทคโนโลยีสารสนเทศ', '2', 'อาคาร 1', 'ชื่อผู้รับผิดชอบ', 'พร้อมใช้งาน', '', 'ยี่ห้อ / รุ่น', 'SERIAL-001', 'เครื่องคอมพิวเตอร์', '', '', '5'];
-  const printerExample = ['7440-001-002/1', 'เครื่องพิมพ์เลเซอร์ตัวอย่าง', 'คอมพิวเตอร์', '2026-10-01', '2569', 'ห้องธุรการ', 'งานเทคโนโลยีสารสนเทศ', '1', 'อาคาร 1', 'ชื่อผู้รับผิดชอบ', 'พร้อมใช้งาน', '', 'Brother HL-L2375DW', 'SERIAL-002', 'เครื่องพิมพ์', 'Brother TN-2460', 'Brother DR-2455', '5'];
+  const example = ['7440-001-001/1', 'เครื่องคอมพิวเตอร์ตัวอย่าง', 'คอมพิวเตอร์', '2026-10-01', '2569', 'ห้องปฏิบัติการ', 'งานเทคโนโลยีสารสนเทศ', '2', 'อาคาร 1', 'ชื่อผู้รับผิดชอบ', 'พร้อมใช้งาน', '', 'ยี่ห้อ / รุ่น', 'SERIAL-001', 'เครื่องคอมพิวเตอร์', '', ''];
+  const printerExample = ['7440-001-002/1', 'เครื่องพิมพ์เลเซอร์ตัวอย่าง', 'คอมพิวเตอร์', '2026-10-01', '2569', 'ห้องธุรการ', 'งานเทคโนโลยีสารสนเทศ', '1', 'อาคาร 1', 'ชื่อผู้รับผิดชอบ', 'พร้อมใช้งาน', '', 'Brother HL-L2375DW', 'SERIAL-002', 'เครื่องพิมพ์', 'Brother TN-2460', 'Brother DR-2455'];
   const csv = '\ufeff' + [assetCsvHeaders, example, printerExample].map(row => row.map(csvCell).join(',')).join('\r\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const link = Object.assign(document.createElement('a'), { href: url, download: 'CKR-assets-template.csv' });
@@ -1986,7 +1980,7 @@ async function importAssetsCsv(file) {
     const aliases = {
       asset_code: ['เลขครุภัณฑ์', 'รหัสครุภัณฑ์', 'assetcode', 'code'], name: ['ชื่อผลิตภัณฑ์', 'ชื่อครุภัณฑ์', 'ชื่อ', 'name', 'productname'],
       category: ['หมวดหมู่ครุภัณฑ์', 'ประเภท', 'หมวดหมู่', 'category', 'type'], received_date: ['วันที่ได้รับ', 'วันที่จัดซื้อ', 'receiveddate', 'purchasedate', 'date'],
-      fiscal_year: ['ปีงบประมาณ', 'fiscalyear'], useful_life_years: ['อายุการใช้งาน (ปี)', 'อายุการใช้งาน', 'usefullife', 'usefullifeyears'], location: ['สถานที่', 'สถานที่จัดเก็บ', 'location'], department: ['หน่วยงาน', 'department', 'unit'],
+      fiscal_year: ['ปีงบประมาณ', 'fiscalyear'], location: ['สถานที่', 'สถานที่จัดเก็บ', 'location'], department: ['หน่วยงาน', 'department', 'unit'],
       floor: ['ชั้น', 'floor'], building: ['อาคาร', 'building'], assignee: ['ผู้รับผิดชอบ', 'assignee', 'responsible'], status: ['สถานะ', 'status'],
       image_path: ['ภาพอุปกรณ์', 'รูปภาพ', 'imagepath'], brand: ['ยี่ห้อรุ่น', 'ยี่ห้อ', 'รุ่น', 'brand', 'model'], serial_number: ['หมายเลขเครื่อง', 'serialnumber', 'serial'], asset_type: ['ประเภทอุปกรณ์', 'ชนิดอุปกรณ์', 'assettype', 'devicetype'], ink_model: ['หมึก', 'รุ่นหมึก', 'ตลับหมึก', 'ink', 'toner', 'inkmodel'], drum_model: ['ดรัม/ชุดสร้างภาพ', 'ดรัม', 'ชุดสร้างภาพ', 'drum', 'imagingunit', 'drummodel'], details: ['หมายเหตุ', 'รายละเอียด', 'เพิ่มเติม', 'details', 'notes']
     };
@@ -2007,34 +2001,32 @@ async function importAssetsCsv(file) {
       const date = parseCsvDate(value('received_date'));
       const fiscalYearText = value('fiscal_year');
       const fiscalYear = fiscalYearText ? Number(fiscalYearText.replace(/[^0-9]/g, '')) : date ? Number(thaiFiscalYear(date)) : null;
-      const lifeText = value('useful_life_years'), life = lifeText ? Number(lifeText.replace(/\s*ปี$/, '')) : null;
       const statusText = value('status');
       const assetType = value('asset_type'), inkModel = value('ink_model'), drumModel = value('drum_model');
       if (isPrinterType(assetType) && (!inkModel || !drumModel)) { skip(`เครื่องพิมพ์ต้องระบุ${!inkModel && !drumModel ? 'หมึกและดรัม' : !inkModel ? 'หมึก' : 'ดรัม'}`); missingPrinterSupplies++; if (assetCode) batchCodes.delete(assetCode.toLowerCase()); continue; }
       const ownDepartments = isDepartmentScoped() ? editableDepartments() : [];
       const department = value('department') || (ownDepartments.length === 1 ? ownDepartments[0] : '');
-      const invalid = !canEditDepartment(department) ? (department ? `หน่วยงาน “${department}” ไม่ใช่หน่วยงานที่บัญชีนี้รับผิดชอบ` : 'ไม่ระบุหน่วยงาน') : value('received_date') && !date ? `วันที่ได้รับ “${value('received_date')}” อ่านไม่ได้` : fiscalYearText && !Number.isFinite(fiscalYear) ? `ปีงบประมาณ “${fiscalYearText}” ไม่ถูกต้อง` : lifeText && !(Number.isInteger(life) && life >= 1 && life <= 100) ? `อายุการใช้งาน “${lifeText}” ต้องเป็นจำนวนปี 1–100` : statusText && !knownStatuses.has(statusText) ? `สถานะ “${statusText}” ไม่มีในระบบ` : '';
+      const invalid = !canEditDepartment(department) ? (department ? `หน่วยงาน “${department}” ไม่ใช่หน่วยงานที่บัญชีนี้รับผิดชอบ` : 'ไม่ระบุหน่วยงาน') : value('received_date') && !date ? `วันที่ได้รับ “${value('received_date')}” อ่านไม่ได้` : fiscalYearText && !Number.isFinite(fiscalYear) ? `ปีงบประมาณ “${fiscalYearText}” ไม่ถูกต้อง` : statusText && !knownStatuses.has(statusText) ? `สถานะ “${statusText}” ไม่มีในระบบ` : '';
       if (invalid) { skip(invalid); if (assetCode) batchCodes.delete(assetCode.toLowerCase()); continue; }
       const categoryText = value('category');
       previewRows.push({ cells, status: 'new', note: !categoryText ? 'ไม่ระบุหมวดหมู่ · จะบันทึกเป็น อื่น ๆ' : !categoryOption(categoryText) ? `หมวดหมู่ “${categoryText}” ยังไม่มีในตั้งค่าระบบ` : '' });
-      pending.push({ asset_code: assetCode || null, name, category: value('category') || 'อื่น ๆ', received_date: date, purchase_date: date, fiscal_year: fiscalYear, useful_life_years: life, location: value('location') || null, department: department || null, floor: value('floor') || null, building: value('building') || null, assignee: value('assignee') || null, status: statusText || 'พร้อมใช้งาน', image_path: value('image_path') || null, brand: value('brand') || null, serial_number: value('serial_number') || null, asset_type: assetType || null, ink_model: inkModel || null, drum_model: drumModel || null, notes: value('details') || null });
+      pending.push({ asset_code: assetCode || null, name, category: value('category') || 'อื่น ๆ', received_date: date, purchase_date: date, fiscal_year: fiscalYear, location: value('location') || null, department: department || null, floor: value('floor') || null, building: value('building') || null, assignee: value('assignee') || null, status: statusText || 'พร้อมใช้งาน', image_path: value('image_path') || null, brand: value('brand') || null, serial_number: value('serial_number') || null, asset_type: assetType || null, ink_model: inkModel || null, drum_model: drumModel || null, notes: value('details') || null });
     }
     const printerNote = missingPrinterSupplies ? ` (เครื่องพิมพ์ที่ไม่มีข้อมูลหมึก/ดรัม ${missingPrinterSupplies} แถว)` : '';
     const usedColumns = new Set(Object.values(indexes).filter(index => index >= 0));
     if (!await csvPreview({ title: 'นำเข้าครุภัณฑ์จากไฟล์ CSV', fileName: file.name, headers: rows[0], rows: previewRows, usedColumns, confirmLabel: 'นำเข้า' })) return;
     if (!pending.length) return toast(`ไม่มีรายการใหม่ให้นำเข้า · ข้าม ${skipped} แถว${printerNote}`, true);
-    let lifeNote = '';
     if (supabase && session?.user) {
       const records = pending.map(record => ({ ...record, created_by: session.user.id }));
-      const { data, error, lifeLost } = await writeAssetRows(records, batch => supabase.from('it_assets').insert(batch).select());
-      if (lifeLost) lifeNote = ` · ${LIFE_COLUMN_MISSING}`;
+      let { data, error } = await supabase.from('it_assets').insert(records).select();
+      if (isMissingPrinterColumnError(error)) ({ data, error } = await supabase.from('it_assets').insert(records.map(withoutPrinterColumns)).select());
       if (error) return toast(`นำเข้าไม่สำเร็จ: ${error.message}`, true);
       assets = [...(data || []), ...assets];
     } else {
       assets = [...pending.map((record, index) => ({ ...record, id: `local-import-${Date.now()}-${index}` })), ...assets];
       saveDemoAssets();
     }
-    renderContent(); renderIcons(); toast(`นำเข้าสำเร็จ ${pending.length} รายการ · ข้าม ${skipped} แถว${printerNote}${lifeNote}`, Boolean(missingPrinterSupplies || lifeNote));
+    renderContent(); renderIcons(); toast(`นำเข้าสำเร็จ ${pending.length} รายการ · ข้าม ${skipped} แถว${printerNote}`, Boolean(missingPrinterSupplies));
   } catch (error) { toast(`อ่านไฟล์ CSV ไม่สำเร็จ: ${error.message}`, true); }
 }
 
