@@ -20,6 +20,7 @@ create table if not exists public.it_assets (
   status_option_type text not null default 'asset_statuses',
   received_date date,
   fiscal_year integer,
+  useful_life_years integer check (useful_life_years between 1 and 100),
   purchase_date date,
   image_path text,
   image_paths text[] not null default '{}',
@@ -35,6 +36,7 @@ alter table public.it_assets add column if not exists building text;
 alter table public.it_assets add column if not exists floor text;
 alter table public.it_assets add column if not exists received_date date;
 alter table public.it_assets add column if not exists fiscal_year integer;
+alter table public.it_assets add column if not exists useful_life_years integer check (useful_life_years between 1 and 100);
 alter table public.it_assets add column if not exists image_path text;
 alter table public.it_assets add column if not exists image_paths text[] not null default '{}';
 alter table public.it_assets add column if not exists asset_type text;

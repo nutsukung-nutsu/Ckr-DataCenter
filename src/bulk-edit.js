@@ -12,7 +12,7 @@ const norm = value => (value === null || value === undefined ? '' : String(value
 
 // Dropdowns are searchable pop-overs: pencil renames a settings value (onRename), and when the search finds
 // nothing an add button creates it (onAdd). Both only when canManage and the field has optionType.
-export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = false, onAdd = null, onRename = null, onDelete = null, usageCount = null, photos = null, canMove = false }) {
+export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = false, onAdd = null, onRename = null, onDelete = null, usageCount = null, photos = null, canMove = false, fiscalYearOf = null }) {
   // canMove adds a ย้ายที่ตั้ง button; pressing it resolves with { move: [ids of the ticked rows] }.
   // photos: { getThumb(row) -> Promise<url|null> } turns on the ภาพ column and card. New photos are uploaded on save.
   const original = new Map(rows.map(row => [String(row.id), Object.fromEntries(fields.map(f => [f.key, norm(row[f.key])]))]));
@@ -36,6 +36,8 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
         const prev = { ...next }; next[key] = own[key];
         if (key === 'department' && !('assignee' in own) && onDepartmentChange) Object.assign(next, onDepartmentChange(next, prev));
       }
+      // Like the edit form: a new วันที่ได้รับ also sets ปีงบประมาณ, unless ปีงบประมาณ was set by hand.
+      if (fiscalYearOf && fieldByKey.fiscal_year && next.received_date && next.received_date !== base.received_date && !setAll.fiscal_year?.on && !('fiscal_year' in own)) next.fiscal_year = norm(fiscalYearOf(next.received_date));
       drafts.set(id, next);
     }
   };
@@ -59,7 +61,10 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
     const values = field.key === 'assignee' && draft?.department ? base : [...base, ...rowValues[field.key].filter(v => !base.includes(v))];
     return current && !values.includes(current) ? [current, ...values] : values;
   };
-  const control = (field, value, attrs) => field.type === 'number'
+  const shown = (field, value) => (value && field.format ? field.format(value) : value);
+  const control = (field, value, attrs) => field.type === 'date'
+    ? `<input type="date" class="be-input be-date" value="${esc(value)}" ${attrs} />`
+    : field.type === 'number'
     ? `<input type="number" class="be-input" min="2500" max="3000" value="${esc(value)}" placeholder="—" ${attrs} />`
     : `<button type="button" class="be-input be-trigger" data-be-open ${attrs}><span>${value ? esc(value) : '<em>— ไม่ระบุ —</em>'}</span>${ic('chevron-down', 14)}</button>`;
 
@@ -100,7 +105,7 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
   const visibleIds = () => [...drafts.keys()].filter(id => (filter === 'all' || (filter === 'picked' ? picked.has(id) : changedKeys(id).length)) && matches(id));
   const cell = (id, f) => {
     const before = original.get(id)[f.key], after = drafts.get(id)[f.key], changed = before !== after;
-    return `<td class="be-cell ${changed ? 'be-changed' : ''}">${control(f, after, `data-be-cell="${esc(id)}" data-be-key="${f.key}" title="คลิกเพื่อแก้ไข"`)}${changed ? `<small class="be-was">เดิม: <s>${esc(before) || 'ว่าง'}</s>${(f.key in overrides.get(id)) ? `<button type="button" class="be-undo" data-be-undo="${esc(id)}" data-be-key="${f.key}" title="กลับเป็นค่าเดิม">${ic('undo-2', 12)}</button>` : ''}</small>` : ''}</td>`;
+    return `<td class="be-cell ${changed ? 'be-changed' : ''}">${control(f, after, `data-be-cell="${esc(id)}" data-be-key="${f.key}" title="คลิกเพื่อแก้ไข"`)}${changed ? `<small class="be-was">เดิม: <s>${esc(shown(f, before)) || 'ว่าง'}</s>${(f.key in overrides.get(id)) ? `<button type="button" class="be-undo" data-be-undo="${esc(id)}" data-be-key="${f.key}" title="กลับเป็นค่าเดิม">${ic('undo-2', 12)}</button>` : ''}</small>` : ''}</td>`;
   };
   function tableHtml() {
     const ids = visibleIds();
@@ -150,7 +155,7 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
     // ---------- Searchable dropdown pop-over ----------
     let pop = null; // { el, key, cell (row id) | null for the set-all card, query, editing, busy }
     const squash = v => String(v || '').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
-    const popDraft = () => (pop.cell ? drafts.get(pop.cell) : { department: setAll.department?.on ? setAll.department.value : '' });
+    const popDraft = () => (pop.cell ? { ...drafts.get(pop.cell), __id: pop.cell } : { department: setAll.department?.on ? setAll.department.value : '' });
     const popCurrent = () => (pop.cell ? drafts.get(pop.cell)[pop.key] : setAll[pop.key].value);
     const clearOverrides = key => overrides.forEach(own => { delete own[key]; });
     const choose = (key, cell, value) => {
@@ -276,8 +281,17 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
       const undo = event.target.closest('[data-be-undo]'); if (undo) { delete overrides.get(undo.dataset.beUndo)[undo.dataset.beKey]; rebuild(); return render(); }
     });
     modal.addEventListener('input', event => { if (event.target.matches('[data-be-search]')) { search = event.target.value.trim(); render(); } });
+    // A typed year passes through 0002, 0020, … so only take a date once the year is complete (พ.ศ. is converted to ค.ศ.).
+    const commitDate = t => {
+      let value = t.value; const year = Number(value.slice(0, 4));
+      if (value && year > 2400) value = `${year - 543}${value.slice(4)}`; else if (value && year < 1900) return;
+      const cellId = t.dataset.beCell;
+      const before = cellId ? drafts.get(cellId).received_date : setAll[t.dataset.beAll].value;
+      if (value !== before) choose(cellId ? t.dataset.beKey : t.dataset.beAll, cellId || null, value);
+    };
     modal.addEventListener('change', event => {
       const t = event.target;
+      if (t.type === 'date') return commitDate(t);
       // Setting a field for all rows replaces earlier per-cell edits of that field.
       if ('beTogglePhoto' in t.dataset) { allPhotos.on = t.checked; return render(); }
       if (t.dataset.beToggle) { setAll[t.dataset.beToggle].on = t.checked; if (t.checked) clearOverrides(t.dataset.beToggle); rebuild(); return render(); }
