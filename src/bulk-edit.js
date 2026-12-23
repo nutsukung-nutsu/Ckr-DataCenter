@@ -1,7 +1,7 @@
 // Bulk edit dialog for several assets at once. Same look as the CSV import preview (csv-preview.css).
 // Top: tick a field to set one value for every row. Table: every cell is directly editable and a changed
 // cell keeps showing its original value ("เดิม: …"). Resolves with Map(id -> patch), or null when cancelled.
-// fields: [{ key, label, type: 'select' | 'number', options?: (draft) => string[] }]
+// fields: [{ key, label, type: 'select' | 'number' | 'date', min?, max?, options?: (draft) => string[] }]
 import { createIcons, icons } from 'lucide';
 import './csv-preview.css';
 import './bulk-edit.css';
@@ -65,7 +65,7 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
   const control = (field, value, attrs) => field.type === 'date'
     ? `<input type="date" class="be-input be-date" value="${esc(value)}" ${attrs} />`
     : field.type === 'number'
-    ? `<input type="number" class="be-input" min="2500" max="3000" value="${esc(value)}" placeholder="—" ${attrs} />`
+    ? `<input type="number" class="be-input" min="${field.min}" max="${field.max}" value="${esc(value)}" placeholder="—" ${attrs} />`
     : `<button type="button" class="be-input be-trigger" data-be-open ${attrs}><span>${value ? esc(value) : '<em>— ไม่ระบุ —</em>'}</span>${ic('chevron-down', 14)}</button>`;
 
   const photoCard = () => {
@@ -295,6 +295,7 @@ export function bulkEdit({ rows, fields, onDepartmentChange = null, canManage = 
       // Setting a field for all rows replaces earlier per-cell edits of that field.
       if ('beTogglePhoto' in t.dataset) { allPhotos.on = t.checked; return render(); }
       if (t.dataset.beToggle) { setAll[t.dataset.beToggle].on = t.checked; if (t.checked) clearOverrides(t.dataset.beToggle); rebuild(); return render(); }
+      if (t.type === 'number' && t.value && !t.checkValidity()) { t.reportValidity(); return; }
       if (t.dataset.beAll) return choose(t.dataset.beAll, null, t.value);
       if (t.dataset.beCell) return choose(t.dataset.beKey, t.dataset.beCell, t.value);
     });
