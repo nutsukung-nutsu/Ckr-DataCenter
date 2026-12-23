@@ -276,8 +276,8 @@ export function renderAllocation(ctx) {
     const stats = [['มีอยู่', d.assets.length, 'package'], ['อายุเกิน 5 ปี', x.old, 'clock-3'], ['ได้รับจัดสรร', d.got.length, 'package-check']];
     return `<div class="al-dstats">${stats.map(([label, n, ic]) => `<div>${icon(ic, 19)}<span>${label}<b>${n} <small>รายการ</small></b></span></div>`).join('')}</div>
       <section class="af-section"><h3 class="al-h3">แยกตามประเภท</h3>${x.types.length ? `<ul class="al-bars">${x.types.map(([t, n]) => `<li><span>${h(t)}</span><i><u style="width:${n / max * 100}%"></u></i><b>${n} รายการ</b></li>`).join('')}</ul>` : '<p class="al-dnone">ยังไม่มีครุภัณฑ์</p>'}</section>
-      <section class="af-section"><h3 class="al-h3">ครุภัณฑ์ที่มี</h3>${assetRows(d.assets)}</section>
-      <section class="af-section"><h3 class="al-h3">ได้รับจัดสรร</h3>${moveRows(d.got)}</section>`;
+      <section class="af-section"><h3 class="al-h3">ได้รับจัดสรร</h3>${moveRows(d.got)}</section>
+      <section class="af-section"><h3 class="al-h3">ครุภัณฑ์ที่มี</h3>${assetRows(d.assets)}</section>`;
   }
 
   // ---------- หน้าต่าง ----------
