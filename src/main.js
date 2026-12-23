@@ -16,6 +16,8 @@ import './settings-categories.css';
 import './wide-layout.css';
 import { csvPreview } from './csv-preview.js';
 import { renderInspectionReport } from './inspection-report.js';
+import { renderBorrow } from './borrow.js';
+import { load as loadBorrow, lentAssets } from './borrow-store.js';
 import { bulkEdit } from './bulk-edit.js';
 import './bulk-move.css';
 import { pageSlice, mountFooter } from './table-pager.js';
@@ -188,6 +190,11 @@ function canManageSettings() { return can('manageSettings', userRole, Boolean(su
 function isDepartmentScoped() { return Boolean(supabase) && userRole === 'dept_staff'; }
 function editableDepartments() { return isDepartmentScoped() ? systemOptions.filter(o => o.option_type === 'departments' && userDepartmentIds.includes(String(o.id))).map(o => o.value) : catalogs.departments; }
 function canEditDepartment(name) { return !isDepartmentScoped() || editableDepartments().includes(String(name || '').trim()); }
+// Departments of the signed-in account (user_roles.department_ids, set on the users page).
+function accountDepartments() {
+  if (!supabase) { const sample = dashboardDepts().find(d => d !== 'ไม่ระบุหน่วยงาน'); return sample ? [sample] : []; }
+  return systemOptions.filter(o => o.option_type === 'departments' && userDepartmentIds.includes(String(o.id))).map(o => o.value);
+}
 function canEditAsset(asset) { return canManageAssets() && canEditDepartment(asset?.department); }
 const DEPARTMENT_DENIED = 'เลือกได้เฉพาะหน่วยงานที่บัญชีนี้รับผิดชอบ';
 function canManageMenus() { return can('manageMenus', userRole, Boolean(supabase)); }
@@ -683,7 +690,10 @@ function renderApp() {
   renderIcons();
 }
 
-function statusClass(status) { return ['ใช้งานปกติ', 'กำลังใช้งาน', 'พร้อมใช้งาน', 'เครื่องสำรอง'].includes(status) ? 'good' : ['รอซ่อม', 'ส่งซ่อม', 'ซ่อมบำรุง', 'รอแทงจำหน่าย', 'รอจำหน่าย'].includes(status) ? 'warning' : ['ใกล้ครบอายุ'].includes(status) ? 'purple' : 'muted'; }
+function statusClass(status) { return ['ใช้งานปกติ', 'กำลังใช้งาน', 'พร้อมใช้งาน', 'เครื่องสำรอง'].includes(status) ? 'good' : ['รอซ่อม', 'ส่งซ่อม', 'ซ่อมบำรุง', 'รอแทงจำหน่าย', 'รอจำหน่าย'].includes(status) ? 'warning' : ['ใกล้ครบอายุ', 'อยู่ระหว่างยืม-คืน'].includes(status) ? 'purple' : 'muted'; }
+// ของที่ถูกยืมอยู่แสดงเป็น "อยู่ระหว่างยืม-คืน" จนกว่าจะรับคืน ค่าสถานะในทะเบียนไม่ถูกแก้
+const LENT_STATUS = 'อยู่ระหว่างยืม-คืน';
+const shownStatus = (asset, lent = lentAssets()) => (lent.has(String(asset.id)) ? LENT_STATUS : asset.status);
 function categoryIcon(category) { const normalized = normalizeAssetCategory(category); return ['คอมพิวเตอร์'].includes(normalized) ? 'monitor' : ['ไฟฟ้าและวิทยุ'].includes(normalized) ? 'plug-zap' : ['โฆษณาและเผยแพร่'].includes(normalized) ? 'presentation' : normalized === 'อุปกรณ์เครือข่าย' ? 'router' : normalized === 'ซอฟต์แวร์' ? 'app-window' : 'printer'; }
 const defaultStatusMetrics = [
   { name: 'พร้อมใช้งาน', icon: 'badge-check', tone: 'mint', matches: ['พร้อมใช้งาน'] },
@@ -694,7 +704,7 @@ const defaultStatusMetrics = [
   { name: 'แทงจำหน่าย', icon: 'archive', tone: 'slate', matches: ['แทงจำหน่าย', 'จำหน่ายแล้ว'] },
 ];
 let statusMetrics = defaultStatusMetrics;
-function statusCount(metric) { return assets.filter(asset => metric.matches.includes(asset.status)).length; }
+function statusCount(metric) { const lent = lentAssets(); return assets.filter(asset => metric.matches.includes(shownStatus(asset, lent))).length; }
 function categoryCount(name) { return assets.filter(asset => normalizeAssetCategory(asset.category) === normalizeAssetCategory(name)).length; }
 function datalistOptions(id, values) { return `<datalist id="${id}">${otherLast(values).map(value => `<option value="${escapeHtml(value)}"></option>`).join('')}</datalist>`; }
 function fiscalYear(asset) {
@@ -719,7 +729,7 @@ function inDashboardDept(asset) { return dashboardDept === 'ทั้งหม�
 // Status chart rows (user's list, 2026-12-17): row name -> raw asset.status values counted in it.
 const USAGE_MATCHES = { 'พร้อมใช้งาน': ['พร้อมใช้งาน'], 'ใช้งานได้': ['ใช้งานได้', 'ใช้งานปกติ'], 'กำลังใช้งาน': ['กำลังใช้งาน'], 'เครื่องสำรอง': ['เครื่องสำรอง'], 'อยู่ระหว่างยืม-คืน': ['อยู่ระหว่างยืม-คืน', 'อยู่ระหว่างยืม', 'ยืม-คืน', 'ถูกยืม'], 'ซ่อมบำรุง': ['ซ่อมบำรุง', 'รอซ่อม', 'ส่งซ่อม'], 'รอแทงจำหน่าย': ['รอแทงจำหน่าย', 'รอจำหน่าย'], 'แทงจำหน่ายแล้ว': ['แทงจำหน่ายแล้ว', 'แทงจำหน่าย', 'จำหน่ายแล้ว'] };
 const USAGE_ICONS = { 'พร้อมใช้งาน': 'badge-check', 'ใช้งานได้': 'circle-check', 'กำลังใช้งาน': 'monitor-check', 'เครื่องสำรอง': 'package-check', 'อยู่ระหว่างยืม-คืน': 'arrow-left-right', 'ซ่อมบำรุง': 'wrench', 'รอแทงจำหน่าย': 'clock-3', 'แทงจำหน่ายแล้ว': 'archive' };
-const usageGroup = asset => { const st = String(asset.status || '').trim(); return Object.keys(USAGE_MATCHES).find(k => USAGE_MATCHES[k].includes(st)) || ''; };
+const usageGroup = asset => { const st = String(shownStatus(asset) || '').trim(); return Object.keys(USAGE_MATCHES).find(k => USAGE_MATCHES[k].includes(st)) || ''; };
 const KNOWN_CARD_CATS = new Set(CATEGORY_CARDS.slice(0, -1).map(c => c[0]));
 const catKey = value => normalizeAssetCategory(value).replace(/\.+$/, '').trim();
 function assetBuilding(asset) { return asset.building?.trim() || (asset.location ? buildingName(asset.location) : '') || 'ไม่ระบุอาคาร'; }
@@ -755,12 +765,13 @@ function renderContent() {
   if (view === 'users') { if (!canManageUsers()) { view = 'dashboard'; activeNav = 'หน้าแรกแดชบอร์ด'; renderApp(); return; } renderUserAccess({ content, onOwnDepartments: ids => { userDepartmentIds = ids.map(String); }, departments: systemOptions.filter(o => o.option_type === 'departments' && o.is_active !== false), supabase, session, supabaseUrl, icon, renderIcons, toast, escapeHtml }); return; }
   if (view === 'settings') { renderSettings(content); return; }
   if (view === 'reports' || view === 'annual-inventory') { renderInspectionReport({ content, supabase, assets, results: INSPECT_RESULTS, icon, renderIcons, escapeHtml, toast, openHistory: openAssetHistoryFor, mode: view === 'annual-inventory' ? 'year' : undefined }); return; }
+  if (view === 'borrow-return') { renderBorrow({ content, supabase: supabase && session ? supabase : null, reloadAssets: async () => { await loadAssets(); return assets; }, openAsset: openAssetDetail, categoryOf: catKey, filterLists: cat => ({ cat: otherLast([...new Set(assetCategories.map(catKey).filter(Boolean))]), type: otherLast(cat ? categoryAssetTypes(assetCategories.find(name => catKey(name) === cat)).map(option => option.value || option) : assetTypeOptions()), status: catalogs.asset_statuses || [] }), assets, departments: dashboardDepts().filter(d => d !== 'ไม่ระบุหน่วยงาน'), units: catalogs.material_units || [], canManage: canManageAssets(), canEditDepartment, userName: headerDisplayName(), userId: String(session?.user?.id || session?.user?.email || 'demo'), hasFullName: Boolean((supabase ? userFullName : localStorage.getItem('bcn-ckr-demo-full-name') || '').trim()), userDepartments: accountDepartments(), getThumb: assetThumbUrl, icon, renderIcons, escapeHtml, toast }); return; }
   if (view === 'qr-labels') { renderQrLabels({ content, assets, icon, renderIcons, escapeHtml, normalizeAssetCategory, thaiLongDate }); return; }
   if (view === 'materials') { renderMaterialsPage({ content, supabase, session, userRole, catalogs, icon, renderIcons, toast, escapeHtml }); return; }
   if (view !== 'dashboard' && view !== 'assets') { content.innerHTML = `<div class="page-heading"><div><span class="section-kicker">WORKSPACE</span><h1>${escapeHtml(activeNav)}</h1><p>${moduleDescriptions[view] || `ส่วนนี้เตรียมไว้สำหรับการจัดการ${escapeHtml(activeNav)}ในขั้นถัดไป`}</p></div></div><div class="empty-module">${icon('layers-3', 28)}<strong>กำลังเตรียมพื้นที่ทำงาน</strong><span>กำลังจัดเตรียมเครื่องมือและการเชื่อมต่อข้อมูลสำหรับเมนูนี้</span><button class="button secondary" id="go-assets">ไปที่ทะเบียนครุภัณฑ์ ${icon('arrow-right', 15)}</button></div>`; document.querySelector('#go-assets').addEventListener('click', () => { view = 'assets'; activeNav = 'ทะเบียนครุภัณฑ์'; renderApp(); }); renderIcons(); return; }
   const scopedAssets = view === 'assets' && categoryFilter !== 'ทั้งหมด' ? assets.filter(asset => normalizeAssetCategory(asset.category) === normalizeAssetCategory(categoryFilter)) : assets;
   const total = scopedAssets.length;
-  const scopedStatusCount = metric => scopedAssets.filter(asset => metric.matches.includes(asset.status)).length;
+  const scopedStatusCount = metric => scopedAssets.filter(asset => metric.matches.includes(shownStatus(asset))).length;
   const scopedCategoryCount = category => scopedAssets.filter(asset => normalizeAssetCategory(asset.category) === normalizeAssetCategory(category)).length;
   const pageTitle = view === 'dashboard' ? 'ภาพรวมครุภัณฑ์' : categoryFilter === 'ทั้งหมด' ? 'ทะเบียนครุภัณฑ์' : `ทะเบียนครุภัณฑ์ · ครุภัณฑ์${escapeHtml(normalizeAssetCategory(categoryFilter))}`;
   const headingHtml = `<div class="page-heading"><div><h1>${pageTitle}</h1><p>ติดตามสถานะครุภัณฑ์ของวิทยาลัยพยาบาลบรมราชชนนี จักรีรัชได้ในภาพเดียว</p></div>${view === 'assets' ? `<div class="heading-actions">${canManageAssets() ? `<button id="import-assets" class="button secondary">${icon('file-up', 16)} นำเข้า CSV</button><button id="asset-csv-template" class="button secondary">${icon('file-down', 16)} แบบฟอร์ม CSV</button><button id="export-button" class="button secondary">${icon('download', 16)} ส่งออกรายงาน</button><button id="add-asset" class="button primary">${icon('plus', 17)} เพิ่มครุภัณฑ์</button><input id="asset-import-file" type="file" accept=".csv,text/csv" hidden />` : ''}</div>` : ''}</div>`;
@@ -891,15 +902,7 @@ async function openBulkEdit() {
     toast(replacement ? `ลบ “${value}” แล้ว · ครุภัณฑ์ที่ใช้ชื่อนี้เปลี่ยนเป็น “${replacement}”` : `ลบ “${value}” แล้ว`);
     return true;
   };
-  // Current photo of each row for the ภาพ column (signed URL, cached like the table thumbnails).
-  const getThumb = async asset => {
-    const path = primaryAssetImage(asset); if (!path || !supabase) return null;
-    const cached = thumbUrls.get(path); if (cached && Date.now() - cached.at < 25 * 60 * 1000) return cached.url;
-    const { data } = await supabase.storage.from('it-asset-images').createSignedUrl(path, 1800);
-    if (data?.signedUrl) thumbUrls.set(path, { url: data.signedUrl, at: Date.now() });
-    return data?.signedUrl || null;
-  };
-  const res = await bulkEdit({ rows: rows.map(r => ({ ...r, received_date: String(r.received_date || r.purchase_date || '').slice(0, 10) })), fiscalYearOf: thaiFiscalYear, fields, onDepartmentChange, canManage: canManageSettings(), onAdd, onRename, onDelete, usageCount, photos: { getThumb }, canMove: true });
+  const res = await bulkEdit({ rows: rows.map(r => ({ ...r, received_date: String(r.received_date || r.purchase_date || '').slice(0, 10) })), fiscalYearOf: thaiFiscalYear, fields, onDepartmentChange, canManage: canManageSettings(), onAdd, onRename, onDelete, usageCount, photos: { getThumb: assetThumbUrl }, canMove: true });
   if (res?.move) { renderContent(); openBulkMove(res.move); return; }
   if (!res || (!res.patches.size && !res.photos.size)) { renderContent(); renderIcons(); return; }
   // The edit form keeps purchase_date equal to วันที่ได้รับ; do the same here.
@@ -942,6 +945,14 @@ async function saveBulkPatches(patches, photos = new Map()) {
 function categorySummary() { return assetCategories.map(name => ({ name, count: categoryCount(name) })); }
 function filteredAssets() { return assets.filter(a => (!searchTerm || `${a.asset_code} ${a.name} ${a.brand} ${a.serial_number} ${a.gfmis_code || ''}`.toLowerCase().includes(searchTerm.toLowerCase())) && (categoryFilter === 'ทั้งหมด' || catKey(a.category) === catKey(categoryFilter)) && (statusFilter === 'ทั้งหมด' || a.status === statusFilter) && (view !== 'dashboard' || (inDashboardYear(a) && inDashboardPick(a)))); }
 
+// Signed URL of an asset's main photo, cached like the table thumbnails.
+async function assetThumbUrl(asset) {
+  const path = primaryAssetImage(asset); if (!path || !supabase) return null;
+  const cached = thumbUrls.get(path); if (cached && Date.now() - cached.at < 25 * 60 * 1000) return cached.url;
+  const { data } = await supabase.storage.from('it-asset-images').createSignedUrl(path, 1800);
+  if (data?.signedUrl) thumbUrls.set(path, { url: data.signedUrl, at: Date.now() });
+  return data?.signedUrl || null;
+}
 async function loadAssetThumbnails() {
   if (!supabase) return;
   const images = [...document.querySelectorAll('.asset-thumb[data-image-path]')];
@@ -965,7 +976,7 @@ function tableRows() {
     const id = escapeHtml(a.id);
     const actions = `<div class="row-actions"><button type="button" class="row-action view" data-view-asset="${id}" title="ดูรายละเอียด" aria-label="ดูรายละเอียด">${icon('eye', 16)}</button>${canEditAsset(a) ? `<button type="button" class="row-action edit" data-edit-asset="${id}" title="แก้ไข" aria-label="แก้ไข">${icon('pencil', 16)}</button>` : ''}${canDeleteAssets() ? `<button type="button" class="row-action delete" data-delete="${id}" title="ลบ" aria-label="ลบ">${icon('trash-2', 16)}</button>` : ''}</div>`;
     const sel = !canBulkSelect() ? '' : !canEditAsset(a) ? '<td class="sel-cell"></td>' : `<td class="sel-cell"><input type="checkbox" data-select-asset="${id}" ${selectedAssetIds.has(String(a.id)) ? 'checked' : ''} aria-label="เลือก ${escapeHtml(a.asset_code || a.name || '')}" /></td>`;
-    return `<tr class="${selectedAssetIds.has(String(a.id)) ? 'is-selected' : ''}">${sel}<td><button type="button" class="asset-thumb-cell" data-view-asset="${id}" title="ดูข้อมูลครุภัณฑ์" aria-label="ดูข้อมูลครุภัณฑ์">${imagePath ? `<img class="asset-thumb" data-image-path="${escapeHtml(imagePath)}"${thumbUrls.has(imagePath) ? ` src="${escapeHtml(thumbUrls.get(imagePath).url)}"` : ''} alt="${escapeHtml(a.name)}" />` : icon(categoryIcon(a.category), 18)}</button></td><td><span class="asset-code-cell">${escapeHtml(a.asset_code || '—')}</span></td><td><div class="asset-product-cell"><strong>${escapeHtml(a.name || '—')}</strong>${a.asset_type ? `<span>${escapeHtml(a.asset_type)}</span>` : ''}${isPrinterType(a.asset_type) && (a.ink_model || a.drum_model) ? `<small class="printer-supplies-line">หมึก ${escapeHtml(a.ink_model || '—')} <i>·</i> ดรัม ${escapeHtml(a.drum_model || '—')}</small>` : ''}</div></td><td><span class="category-chip">ครุภัณฑ์${escapeHtml(normalizeAssetCategory(a.category))}</span></td><td><span class="location-cell">${icon('map-pin', 13)} ${escapeHtml([a.building, a.floor, a.location].filter(Boolean).join(' · ') || '—')}</span></td><td><span class="owner-cell"><span class="owner-avatar">${escapeHtml((a.assignee || a.department || 'IT')[0])}</span>${escapeHtml(a.assignee || a.department || 'งาน IT')}</span></td><td><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status)}</span></td><td>${actions}</td></tr>`;
+    return `<tr class="${selectedAssetIds.has(String(a.id)) ? 'is-selected' : ''}">${sel}<td><button type="button" class="asset-thumb-cell" data-view-asset="${id}" title="ดูข้อมูลครุภัณฑ์" aria-label="ดูข้อมูลครุภัณฑ์">${imagePath ? `<img class="asset-thumb" data-image-path="${escapeHtml(imagePath)}"${thumbUrls.has(imagePath) ? ` src="${escapeHtml(thumbUrls.get(imagePath).url)}"` : ''} alt="${escapeHtml(a.name)}" />` : icon(categoryIcon(a.category), 18)}</button></td><td><span class="asset-code-cell">${escapeHtml(a.asset_code || '—')}</span></td><td><div class="asset-product-cell"><strong>${escapeHtml(a.name || '—')}</strong>${a.asset_type ? `<span>${escapeHtml(a.asset_type)}</span>` : ''}${isPrinterType(a.asset_type) && (a.ink_model || a.drum_model) ? `<small class="printer-supplies-line">หมึก ${escapeHtml(a.ink_model || '—')} <i>·</i> ดรัม ${escapeHtml(a.drum_model || '—')}</small>` : ''}</div></td><td><span class="category-chip">ครุภัณฑ์${escapeHtml(normalizeAssetCategory(a.category))}</span></td><td><span class="location-cell">${icon('map-pin', 13)} ${escapeHtml([a.building, a.floor, a.location].filter(Boolean).join(' · ') || '—')}</span></td><td><span class="owner-cell"><span class="owner-avatar">${escapeHtml((a.assignee || a.department || 'IT')[0])}</span>${escapeHtml(a.assignee || a.department || 'งาน IT')}</span></td><td><span class="status-pill ${statusClass(shownStatus(a))}"><i></i>${escapeHtml(shownStatus(a))}</span></td><td>${actions}</td></tr>`;
   }).join('');
 }
 function updateRows() { document.querySelector('#asset-rows').innerHTML = tableRows(); syncBulkSelection(); document.querySelector('#row-count').textContent = filteredAssets().length; const totalEl = document.querySelector('#row-total'); if (totalEl && view === 'dashboard') totalEl.textContent = assets.filter(inDashboardYear).filter(inDashboardPick).length; renderIcons(); loadAssetThumbnails(); }
@@ -1884,7 +1895,7 @@ function openInspectionPopup(a, onSaved) {
 }
 function assetInfoGridHtml(a) {
   const row = (label, value) => `<div class="axd-row"><span>${label}</span><em>${escapeHtml(value || '—')}</em></div>`;
-  return `<div class="axd-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('เลข GFMIS', a.gfmis_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('อายุการใช้งาน (ปี)', ageYearsText(a.received_date || a.purchase_date))}${row('ใช้งานมาแล้ว', usedForText(a.received_date || a.purchase_date))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}${a.notes ? `<div class="axd-row axd-notes axd-half"><span>หมายเหตุ</span><em>${escapeHtml(a.notes)}</em></div>` : ''}<div class="axd-row axd-status${a.notes ? ' axd-half' : ''}"><span>สถานะ</span><span class="status-pill ${statusClass(a.status)}"><i></i>${escapeHtml(a.status || '—')}</span></div></div>`;
+  return `<div class="axd-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('เลข GFMIS', a.gfmis_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('อายุการใช้งาน (ปี)', ageYearsText(a.received_date || a.purchase_date))}${row('ใช้งานมาแล้ว', usedForText(a.received_date || a.purchase_date))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}${a.notes ? `<div class="axd-row axd-notes axd-half"><span>หมายเหตุ</span><em>${escapeHtml(a.notes)}</em></div>` : ''}<div class="axd-row axd-status${a.notes ? ' axd-half' : ''}"><span>สถานะ</span><span class="status-pill ${statusClass(shownStatus(a))}"><i></i>${escapeHtml(shownStatus(a) || '—')}</span></div></div>`;
 }
 function openAssetDetail(id) {
   let a = assets.find(x => String(x.id) === String(id)); if (!a) return;
@@ -1897,7 +1908,7 @@ function openAssetDetail(id) {
   modal.innerHTML = `<section class="asset-modal af axd" role="dialog" aria-modal="true" aria-labelledby="axd-title"><header class="af-head axd-head"><div class="af-head-icon">${icon('package-search', 22)}</div><div class="axd-head-text"><h2 id="axd-title">ข้อมูลครุภัณฑ์: ${escapeHtml(a.name || '—')}</h2><p>เลขครุภัณฑ์: ${escapeHtml(a.asset_code || '—')}</p></div><button type="button" class="icon-button af-close" id="axd-close" aria-label="ปิด">${icon('x', 18)}</button></header><div class="af-body"><div class="axd-images" id="axd-images">${imagesHtml}</div>${canEdit ? `<div class="axd-image-tools"><button type="button" class="button secondary axd-photo-btn" id="axd-photo">${icon('image-up', 15)} อัปเดตรูปภาพ</button><input type="file" id="axd-photo-input" accept="image/jpeg,image/png,image/webp" multiple hidden /><small>เลือกได้สูงสุด 2 ภาพ · ภาพใหม่จะแทนที่ภาพเดิม</small></div>` : ''}${assetInfoGridHtml(a)}${assetAuditHtml(a)}<div id="axh-box"></div></div><div class="modal-actions af-foot"><button type="button" class="button secondary" id="axd-done">ปิด</button>${canEdit ? `<button type="button" class="button ins-btn" id="ins-open">${icon('clipboard-check', 15)} บันทึกการตรวจสอบ</button>` : ''}${canEdit ? `<button type="button" class="button mv-btn" id="mv-open">${icon('truck', 15)} ย้ายที่ตั้ง</button>` : ''}${canEdit ? `<button type="button" class="button primary" id="axd-edit">${icon('refresh-cw', 15)} อัปเดต</button>` : ''}</div></section>`;
   document.body.append(modal); renderIcons(); loadAssetThumbnails();
   const close = () => modal.remove();
-  const reloadHistory = () => { const pill = modal.querySelector('.axd-status .status-pill'); if (pill) { pill.className = `status-pill ${statusClass(a.status)}`; pill.innerHTML = `<i></i>${escapeHtml(a.status || '—')}`; } try { updateRows(); } catch {} return loadAssetHistory(a, modal.querySelector('#axh-box'), modal); };
+  const reloadHistory = () => { const pill = modal.querySelector('.axd-status .status-pill'); if (pill) { pill.className = `status-pill ${statusClass(shownStatus(a))}`; pill.innerHTML = `<i></i>${escapeHtml(shownStatus(a) || '—')}`; } try { updateRows(); } catch {} return loadAssetHistory(a, modal.querySelector('#axh-box'), modal); };
   reloadHistory();
   modal.querySelector('#ins-open')?.addEventListener('click', () => openInspectionPopup(a, reloadHistory));
   modal.querySelector('#mv-open')?.addEventListener('click', () => openMovePopup(a, () => { close(); openAssetDetail(a.id); try { updateRows(); } catch {} }));
@@ -2045,7 +2056,7 @@ async function initializeSession(nextSession) {
   userRole = data.role; userDepartmentIds = (data.department_ids || []).map(String); userFullName = data.full_name || ''; await Promise.all([loadAssets(), loadSystemOptions(), loadMenuVisibility(supabase)]); renderApp();
 }
 
-async function loadAssets() { if (!supabase || !session?.user) return; const { data, error } = await supabase.from('it_assets').select('*').order('created_at', { ascending: false }).limit(500); if (!error && data) assets = data; else if (error) toast(`โหลดข้อมูลไม่ได้: ${error.message}`, true); }
+async function loadAssets() { if (!supabase || !session?.user) return; await loadBorrow(supabase).catch(() => {}); const { data, error } = await supabase.from('it_assets').select('*').order('created_at', { ascending: false }).limit(500); if (!error && data) assets = data; else if (error) toast(`โหลดข้อมูลไม่ได้: ${error.message}`, true); }
 async function signOut() { if (supabase) await supabase.auth.signOut(); session = null; userRole = null; userFullName = ''; assets = loadDemoAssets(); systemOptions = loadDemoSystemOptions(); applySystemOptions(); view = 'dashboard'; renderLogin(); }
 let toastTimer; function toast(message, error = false) { let el = document.querySelector('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.append(el); } el.className = `toast ${error ? 'toast-error' : ''}`; el.innerHTML = `${icon(error ? 'circle-alert' : 'circle-check', 17)}<span>${escapeHtml(message)}</span>`; renderIcons(); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.remove(), 3000); }
 
