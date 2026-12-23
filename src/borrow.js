@@ -1,4 +1,5 @@
 // หน้ายืม-คืนครุภัณฑ์และวัสดุ: การ์ดอุปกรณ์ ใบยืม ประวัติ
+import { drawStock, openStockLog } from './dept-stock.js';
 import { prettySelects } from './pretty-select.js';
 import './borrow.css';
 import * as S from './borrow-store.js';
@@ -67,7 +68,7 @@ export function renderBorrow(ctx) {
     ${S.remote.client ? '' : `<p class="bw-preview">${icon('flask-conical', 16)} <span>${S.remote.missing ? '<b>ยังไม่ได้ตั้งค่าฐานข้อมูล</b> ให้ผู้ดูแลรันไฟล์ SQL ของระบบยืม-คืนก่อน ระหว่างนี้ข้อมูลเก็บไว้ในเบราว์เซอร์นี้เท่านั้น' : '<b>โหมดตัวอย่าง</b> ข้อมูลเก็บไว้ในเบราว์เซอร์นี้เท่านั้น'}</span>${db.items.length || db.loans.length ? '<button id="bw-reset">ล้างข้อมูลที่ลอง</button>' : ''}</p>`}
     ${db.items.length || db.loans.length ? '' : `<section class="panel bw-start">${icon('package-plus', 40)}<h3>ยังไม่มีของที่ให้ยืม</h3><p>${canManage ? 'เลือกครุภัณฑ์จากทะเบียน หรือเพิ่มวัสดุอุปกรณ์ที่หน่วยงานของคุณให้ยืมได้ แล้วรายการจะแสดงที่หน้านี้' : 'เมื่อหน่วยงานต่าง ๆ กำหนดของที่ให้ยืมแล้ว รายการจะแสดงที่หน้านี้'}</p>${canManage ? `<button class="button primary" id="bw-first">${icon('package-plus', 17)} กำหนดของที่ให้ยืม</button>` : ''}</section>`}
     <div id="bw-kpis"></div>
-    <section class="panel bw-panel" ${db.items.length || db.loans.length ? '' : 'hidden'}><div class="bw-tabs" role="tablist">${TABS.map(([k, label, ic]) => `<button role="tab" data-tab="${k}">${icon(ic, 17)}<span>${label}</span></button>`).join('')}</div>
+    <section class="panel bw-panel" ${db.items.length || db.loans.length ? '' : 'hidden'}><div class="bw-tabs" role="tablist">${[...TABS, ...(canManage ? [['stock', 'คลังวัสดุอุปกรณ์', 'warehouse']] : [])].map(([k, label, ic]) => `<button role="tab" data-tab="${k}">${icon(ic, 17)}<span>${label}</span></button>`).join('')}</div>
       <div class="bw-filters"><label>ค้นหา<input id="bw-q" type="search" placeholder="ชื่อของ ผู้ยืม เลขใบยืม" value="${h(state.q)}"></label>
         <label>หน่วยงานเจ้าของ<select id="bw-dept"><option value="">ทั้งหมด</option>${depts.map(d => `<option ${d === state.dept ? 'selected' : ''}>${h(d)}</option>`).join('')}</select></label>
         <label>ประเภท<select id="bw-kind"><option value="">ทั้งหมด</option><option value="asset" ${state.kind === 'asset' ? 'selected' : ''}>ครุภัณฑ์</option><option value="supply" ${state.kind === 'supply' ? 'selected' : ''}>วัสดุอุปกรณ์</option></select></label></div>
@@ -79,8 +80,8 @@ export function renderBorrow(ctx) {
     S.load(ctx.supabase).then(() => { if (body.isConnected && !document.querySelector('.modal-backdrop')) renderBorrow(ctx); }, error => fail(ctx, error));
   }
   content.querySelector('#bw-new')?.addEventListener('click', () => openLoanForm());
-  content.querySelector('#bw-add-item')?.addEventListener('click', openItemForm);
-  content.querySelector('#bw-first')?.addEventListener('click', openItemForm);
+  content.querySelector('#bw-add-item')?.addEventListener('click', () => openItemForm());
+  content.querySelector('#bw-first')?.addEventListener('click', () => openItemForm());
   content.querySelector('#bw-reset')?.addEventListener('click', () => {
     const d = dialog({ title: 'ล้างข้อมูลที่ลองทั้งหมด?', ic: 'trash-2', small: true, submit: 'ล้างข้อมูล', html: '<p class="bw-plain">ลบเฉพาะข้อมูลยืม-คืนที่ลองบันทึกในเบราว์เซอร์นี้ ไม่กระทบทะเบียนครุภัณฑ์</p>' });
     d.onSubmit(() => { S.reset(); d.close(); renderBorrow(ctx); });
@@ -91,11 +92,13 @@ export function renderBorrow(ctx) {
   content.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab; draw(); }));
 
   function draw() {
+    if (state.tab === 'stock' && !canManage) state.tab = 'home';
     S.save();
     // หัวข้อต่อท้ายด้วยหน่วยงาน: ที่เลือกในตัวกรอง ถ้าไม่ได้เลือกใช้หน่วยงานของบัญชีที่เข้าใช้
     // ผู้ใช้ทั่วไปเลือกหน่วยงานที่จะยืมก่อน
     const picking = !canManage && state.tab === 'home' && !state.dept && !state.depts.length && !state.browseAll && db.items.length > 0;
-    content.querySelector('.bw-filters').hidden = picking;
+    // คลังวัสดุมีตัวเลือกหน่วยงานและช่องค้นหาของตัวเอง
+    content.querySelector('.bw-filters').hidden = picking || state.tab === 'stock';
     // ผู้ใช้ทั่วไปเปลี่ยนหน่วยงานจากแถบเหนือรายการแทนช่องเลือกเดียว
     content.querySelector('#bw-dept').closest('label').hidden = !canManage && state.tab === 'home';
     const out = db.loans.filter(l => l.state === 'out'); const count = key => out.filter(l => S.status(l).key === key).length;
@@ -103,12 +106,14 @@ export function renderBorrow(ctx) {
     content.querySelector('#bw-kpis').innerHTML = `<div class="bw-kpis">${kpi('k1', 'package-check', 'พร้อมให้ยืมวันนี้', db.items.filter(i => S.available(i, S.today(), S.today())).length, 'รายการ', 'home', 'free')}${kpi('k3', 'inbox', 'รออนุมัติ', db.loans.filter(l => l.state === 'request').length, 'รายการ', 'loans', 'request')}${kpi('k2', 'package-open', 'กำลังถูกยืม', out.length, 'รายการ', 'loans', 'out')}${kpi('k4', 'triangle-alert', 'เกินกำหนดคืน', count('overdue'), 'รายการ', 'loans', 'overdue')}</div>`;
     content.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.go; if (b.dataset.go === 'home') { state.show = b.dataset.filter; state.browseAll = true; } else { state.loans = b.dataset.filter; state.scope = 'all'; } draw(); }));
     content.querySelectorAll('[data-tab]').forEach(b => { b.classList.toggle('active', b.dataset.tab === state.tab); b.setAttribute('aria-selected', b.dataset.tab === state.tab); });
-    ({ loans: drawLoans, home: picking ? drawPicker : drawHome, history: drawHistory })[state.tab]();
+    ({ loans: drawLoans, home: picking ? drawPicker : drawHome, history: drawHistory, stock: () => drawStock(stockEnv()) })[state.tab]();
     body.querySelectorAll('[data-loan]').forEach(b => b.addEventListener('click', () => openLoan(S.loanOf(b.dataset.loan))));
     body.querySelectorAll('[data-return]').forEach(b => b.addEventListener('click', () => openReturn(S.loanOf(b.dataset.return))));
     renderIcons(); loadThumbs(body);
   }
 
+  const stockEnv = () => ({ body, ctx, S, h, icon, thumb, dialog, renderIcons, loadThumbs, toast, changePhoto, redraw: () => renderBorrow(ctx),
+    openAdd: dept => openItemForm('supply', dept), openItem: item => openStockLog({ S, h, icon, dialog }, item) });
   const empty = text => `<div class="bw-empty">${icon('inbox', 26)}<span>${text}</span></div>`;
 
   // ---------- ใบยืม ----------
@@ -577,10 +582,10 @@ export function renderBorrow(ctx) {
     d.onSubmit(async () => { const due = d.$('#be-due').value; if (!due || due < min) throw new Error('วันที่คืนใหม่ต้องหลังกำหนดเดิม'); await S.actions.extend(loan, due, d.$('#be-why').value.trim(), ctx.userName); d.close(); draw(); toast('ขยายวันคืนแล้ว'); });
   }
 
-  function openItemForm() {
-    let kind = 'asset'; let q = ''; let photo = ''; const filter = { cat: [], type: [], status: [] }; const picked = new Set(); const mine = [...new Set([...ctx.departments, ...ctx.userDepartments])].filter(canEditDepartment);
+  function openItemForm(startKind, startDept) {
+    let kind = startKind === 'supply' ? 'supply' : 'asset'; let q = ''; let photo = ''; const filter = { cat: [], type: [], status: [] }; const picked = new Set(); const mine = [...new Set([...ctx.departments, ...ctx.userDepartments])].filter(canEditDepartment);
     // หน่วยงานเจ้าของเริ่มจากหน่วยงานของบัญชีที่เข้าใช้งาน
-    const ownDept = ctx.userDepartments.find(x => mine.includes(x)) || (mine.length === 1 ? mine[0] : '');
+    const ownDept = mine.includes(startDept) ? startDept : ctx.userDepartments.find(x => mine.includes(x)) || (mine.length === 1 ? mine[0] : '');
     const d = dialog({ title: 'กำหนดของที่ให้ยืม', sub: 'แต่ละหน่วยงานเลือกของของตัวเองได้', ic: 'package-plus', submit: 'เพิ่มเข้ารายการให้ยืม', html: `<section class="af-section"><div class="bw-seg wide"><button type="button" data-k="asset" class="active">ครุภัณฑ์จากทะเบียน</button><button type="button" data-k="supply">วัสดุอุปกรณ์</button></div><div id="bi-body"></div></section>` });
     const paint = () => {
       d.$$('[data-k]').forEach(b => b.classList.toggle('active', b.dataset.k === kind));
@@ -619,9 +624,9 @@ export function renderBorrow(ctx) {
       } else {
         const name = d.$('#bi-name').value.trim(); const qty = +d.$('#bi-n').value; const unit = d.$('#bi-unit').value.trim(); const department = d.$('#bi-dept').value;
         if (!name || !unit || !department || !Number.isInteger(qty) || qty < 1) throw new Error('กรอกชื่อ จำนวน หน่วยนับ และหน่วยงานให้ครบ');
-        await S.actions.addSupply({ name, qty, unit, department, photo });
+        await S.actions.addSupply({ name, qty, unit, department, photo }, ctx.userName);
       }
-      d.close(); state.tab = 'home'; state.show = 'all'; renderBorrow(ctx); toast('เพิ่มของที่ให้ยืมแล้ว');
+      d.close(); if (state.tab !== 'stock') { state.tab = 'home'; state.show = 'all'; } renderBorrow(ctx); toast('เพิ่มของที่ให้ยืมแล้ว');
     });
     paint();
   }

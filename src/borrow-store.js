@@ -168,11 +168,25 @@ export const actions = {
     assets.forEach(a => db.items.push({ id: `as-${a.id}`, kind: 'asset', asset: String(a.id), name: a.name, code: a.asset_code || '', department: a.department || '', qty: 1, broken: 0, unit: 'เครื่อง' }));
     store(() => db.items.splice(before));
   },
-  async addSupply({ name, qty, unit, department, photo }) {
+  async addSupply({ name, qty, unit, department, photo }, by) {
     if (remote.client) return call('borrow_add_supply', { p_name: name, p_qty: qty, p_unit: unit, p_department: department, p_photo: photo });
     if (db.items.some(i => i.kind === 'supply' && i.department === department && i.name.toLocaleLowerCase() === name.toLocaleLowerCase())) throw new Error('หน่วยงานนี้มีรายการชื่อนี้แล้ว');
-    db.items.push({ id: `sp-${Date.now()}`, kind: 'supply', name, code: '', department, qty, broken: 0, unit, photo });
+    db.items.push({ id: `sp-${Date.now()}`, kind: 'supply', name, code: '', department, qty, broken: 0, unit, photo, moves: [{ at: new Date().toISOString(), delta: qty, after: qty, reason: 'เพิ่มเข้าคลัง', by: by || '' }] });
     store(() => db.items.pop());
+  },
+  // รับเข้า / ตัดออก และแก้ชื่อ: ตอนนี้เป็นแบบให้ดู ฐานข้อมูลจริงจะใช้ได้หลังอนุมัติแบบและเพิ่ม SQL
+  async adjust(item, delta, reason, by) {
+    if (remote.client) throw new Error('ปุ่มนี้ยังเป็นแบบให้ดู จะบันทึกจริงได้หลังคุณอนุมัติแบบนี้');
+    const spare = item.qty - item.broken - outNow(item);
+    if (delta < 0 && -delta > spare) throw new Error(`ตัดออกได้ไม่เกิน ${spare} ${item.unit} (ไม่รวมของที่ถูกยืมหรือชำรุด)`);
+    const before = item.qty; const moves = item.moves || [];
+    item.qty += delta; item.moves = [...moves, { at: new Date().toISOString(), delta, after: item.qty, reason, by }];
+    store(() => { item.qty = before; item.moves = moves; });
+  },
+  async editSupply(item, { name, unit }) {
+    if (remote.client) throw new Error('ปุ่มนี้ยังเป็นแบบให้ดู จะบันทึกจริงได้หลังคุณอนุมัติแบบนี้');
+    const before = { name: item.name, unit: item.unit }; Object.assign(item, { name, unit });
+    store(() => Object.assign(item, before));
   },
   async photo(item, photo) {
     if (remote.client) return call('borrow_update_item', { p_item: item.id, p_patch: { photo } });
