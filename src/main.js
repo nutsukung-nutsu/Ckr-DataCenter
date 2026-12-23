@@ -16,7 +16,8 @@ import './settings-categories.css';
 import './wide-layout.css';
 import { csvPreview } from './csv-preview.js';
 import { renderInspectionReport } from './inspection-report.js';
-import { renderAllocation } from './allocation.js';
+import { renderAllocation, openAllocationRequests } from './allocation.js';
+import * as Allocation from './allocation-store.js';
 import { renderBorrow } from './borrow.js';
 import { load as loadBorrow, lentAssets } from './borrow-store.js';
 import { bulkEdit } from './bulk-edit.js';
@@ -752,8 +753,38 @@ const usageGroup = asset => { const st = String(shownStatus(asset) || '').trim()
 const KNOWN_CARD_CATS = new Set(CATEGORY_CARDS.slice(0, -1).map(c => c[0]));
 const catKey = value => normalizeAssetCategory(value).replace(/\.+$/, '').trim();
 function assetBuilding(asset) { return asset.building?.trim() || (asset.location ? buildingName(asset.location) : '') || 'ไม่ระบุอาคาร'; }
+// สถานะการจัดสรรในกราฟสถานะ นับแบบเดียวกับการ์ดในหน้าจัดสรรครุภัณฑ์
+let allocSets = { 'พร้อมจัดสรร': new Set(), 'จัดสรรแล้ว': new Set() };
+let allocLoading = false, allocTriedAt = 0;
+function allocationRows(statusAssets) {
+  if (!menuVisible('allocation')) return [];
+  const client = supabase && session ? supabase : null;
+  // โหลดครั้งแรกและโหลดซ้ำเมื่อข้อมูลเก่าเกินหนึ่งนาที แล้ววาดกราฟใหม่
+  if (client && !allocLoading && Date.now() - Math.max(allocTriedAt, Allocation.remote.loadedAt) > 60000) {
+    allocLoading = true; allocTriedAt = Date.now();
+    Allocation.load(client).then(() => { if (view === 'dashboard') refreshDashboard(); }, error => console.warn(error.message)).finally(() => { allocLoading = false; });
+  }
+  if (client && (!Allocation.remote.loadedAt || Allocation.remote.missing)) return [];
+  Allocation.open(assets.map(a => ({ ...a, age: assetAgeYears(a) })), settingsDepts(), assetTypeOptions().map(o => o.value || o));
+  const staff = canManageAssets() && !isDepartmentScoped();
+  const own = supabase ? systemOptions.filter(o => o.option_type === 'departments' && userDepartmentIds.includes(String(o.id))).map(o => o.value) : [];
+  const mine = (...depts) => staff || depts.some(d => own.includes(d));
+  allocSets = {
+    'พร้อมจัดสรร': new Set(Allocation.stock().filter(a => a.ready).map(a => a.id)),
+    'จัดสรรแล้ว': new Set(Allocation.ledger.filter(e => e.act === 'grant' && !Allocation.after(e) && mine(e.from, e.to)).map(e => e.id)),
+  };
+  const inAssets = name => statusAssets.filter(a => allocSets[name].has(String(a.id))).length;
+  const asked = key => Allocation.requests.filter(r => mine(r.dept) && Allocation.status(r).key === key && (dashboardDept === 'ทั้งหมด' || r.dept === dashboardDept)).length;
+  return [
+    { name: 'พร้อมจัดสรร', icon: 'package-check', color: '#2f9e8f', count: inAssets('พร้อมจัดสรร'), unit: 'รายการ' },
+    { name: 'รอพิจารณา', icon: 'inbox', color: '#d99a2b', count: asked('request'), unit: 'คำขอ', go: 'request' },
+    { name: 'รอจัดสรร', icon: 'search-check', color: '#5b7fd1', count: asked('approved'), unit: 'คำขอ', go: 'approved' },
+    { name: 'จัดสรรแล้ว', icon: 'circle-check', color: '#2e8b57', count: inAssets('จัดสรรแล้ว'), unit: 'รายการ' },
+  ];
+}
 function pickMatches(pick, asset) {
   if (!pick) return true;
+  if (pick.type === 'status' && allocSets[pick.key]) return allocSets[pick.key].has(String(asset.id));
   if (pick.type === 'status') return USAGE_MATCHES[pick.key] ? usageGroup(asset) === pick.key : String(asset.status || '').trim() === pick.key;
   if (pick.type === 'bld') return assetBuilding(asset) === pick.key;
   const cat = catKey(asset.category);
@@ -1010,6 +1041,7 @@ function catTopItems(list) {
 }
 function buildDashboardCtx(assetPanel) {
   const base = assets.filter(inDashboardYear);
+  allocationRows([]); // เตรียมชุดรายการก่อนกรองข้ามกราฟ
   const pick = activePick();
   // Cross-filter: each chart shows the selection from the other charts, but not its own (so the picked item stays visible).
   const scoped = type => (pick && pick.type !== type ? base.filter(a => pickMatches(pick, a)) : base);
@@ -1025,7 +1057,7 @@ function buildDashboardCtx(assetPanel) {
   const radar = { allYears: rdAll, years: rdSel.sort((a, b) => a - b), rows: assets.filter(inDashboardDept).filter(inDashboardPick).map(a => ({ year: fiscalYear(a), cat: KNOWN_CARD_CATS.has(catKey(a.category)) ? catKey(a.category) : 'อื่น ๆ', usage: usageOf(a), img: Boolean(a.image_path || a.image_paths?.length), owner: Boolean(String(a.assignee || '').trim()), sn: Boolean(String(a.serial_number || '').trim()) })) };
   const ages = ageSummary(assets.filter(inDashboardDept).filter(inDashboardPick));
   const usage = Object.keys(USAGE_MATCHES).map(name => ({ name, icon: USAGE_ICONS[name], count: countIn(statusAssets, a => usageGroup(a) === name) }));
-  return { radar, ages, usage, buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: [...new Map(assetCategories.map(name => [catKey(name), name])).values()].map(name => { const inCat = catAssets.filter(asset => catKey(asset.category) === catKey(name)); return { name: catKey(name), count: inCat.length, icon: categoryIcon(name), items: catTopItems(inCat) }; }), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
+  return { radar, ages, usage, allocation: allocationRows(statusAssets), buildings: [...buildingCounts].map(([name, count]) => ({ name, count })), categoryCounts, total: catAssets.length, year: dashboardYear, icon, esc: escapeHtml, assetPanel, fiscalYears: fiscalYearSummary(dashboardYear === 'ทั้งหมด' ? null : Number(dashboardYear)), categories: [...new Map(assetCategories.map(name => [catKey(name), name])).values()].map(name => { const inCat = catAssets.filter(asset => catKey(asset.category) === catKey(name)); return { name: catKey(name), count: inCat.length, icon: categoryIcon(name), items: catTopItems(inCat) }; }), statuses: [...statusMetrics, { name: 'ใกล้ครบอายุ', icon: 'circle-dot', tone: 'violet', matches: ['ใกล้ครบอายุ'] }].filter((m, i, list) => list.findIndex(x => x.name === m.name) === i).map(metric => ({ name: metric.name, icon: metric.icon, tone: metric.tone, count: countIn(statusAssets, asset => metric.matches.includes(asset.status)) })) };
 }
 
 function pickChip() {
@@ -1061,6 +1093,8 @@ function bindDashboardFx() {
     const more = event.target.closest('[data-tip-more]');
     if (more) { dashPick = { type: 'cat', key: more.dataset.tipMore, label: `ครุภัณฑ์${more.dataset.tipMore}` }; hideDonutTip(); refreshDashboard(); document.querySelector('#content .asset-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (fxStyle !== 'c') return;
+    const go = event.target.closest('.hb [data-go]');
+    if (go) { openAllocationRequests(go.dataset.go); view = 'allocation'; activeNav = 'จัดสรรครุภัณฑ์'; renderApp(); return; }
     const el = event.target.closest('.cc-pastel [data-pick], .dn-slice[data-pick], .hb [data-pick], .dv-years [data-pick]');
     if (!el) return;
     const { pick: type, key } = el.dataset;
