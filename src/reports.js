@@ -118,7 +118,7 @@ let token = 0;
 
 export async function renderReport({ content, view, supabase, assets, categoryOf, results, canExport, visible, go, openHistory, icon, renderIcons, escapeHtml: esc }) {
   const def = DEFS[view]; const my = ++token;
-  const s = states[view] ||= { fy: fyOf(today()), month: '', cat: '', dept: '', q: '', tab: 'all', page: 1, size: 10, sample: null, sorter: columnSort() };
+  const s = states[view] ||= { fy: fyOf(today()), month: '', cat: '', dept: '', q: '', tab: 'all', page: 1, size: 10, sample: false, sorter: columnSort() };
   const tone = r => (results.find(([n]) => n === r) || [, 'is-other'])[1];
   const ctx = { supabase, assets, categoryOf, tone };
   let real = [], shown = [], printing = false;
@@ -169,8 +169,8 @@ export async function renderReport({ content, view, supabase, assets, categoryOf
     prettySelects(filters);
   };
   const paintBanner = () => {
-    const none = !(def.real ? def.real(real) : real.length); banner.hidden = false; banner.classList.toggle('is-sample', s.sample);
-    banner.innerHTML = s.sample ? `${icon('flask-conical', 18)}<span><b>กำลังแสดงข้อมูลตัวอย่าง</b> ไม่ใช่ข้อมูลของวิทยาลัย${none ? ` เพราะ${def.empty}` : ''}</span><button type="button" class="button secondary" data-rp="sample">ดูข้อมูลจริง</button>` : `${icon('database', 18)}<span>${none ? def.empty : 'กำลังแสดงข้อมูลจริง'}${def.logged ? ` · ระบบเริ่มเก็บประวัติเมื่อ ${thDate(LOG_START)}` : ''}</span><button type="button" class="button secondary" data-rp="sample">ดูข้อมูลตัวอย่าง</button>`;
+    const none = !(def.real ? def.real(real) : real.length); banner.hidden = !none && !s.sample && !def.logged; banner.classList.toggle('is-sample', s.sample);
+    banner.innerHTML = s.sample ? `${icon('flask-conical', 18)}<span><b>กำลังแสดงข้อมูลตัวอย่าง</b> ไม่ใช่ข้อมูลของวิทยาลัย${none ? ` เพราะ${def.empty}` : ''}</span><button type="button" class="button secondary" data-rp="sample">ดูข้อมูลจริง</button>` : `${icon('database', 18)}<span>${none ? def.empty : ''}${none && def.logged ? ' · ' : ''}${def.logged ? `ระบบเริ่มเก็บประวัติเมื่อ ${thDate(LOG_START)}` : ''}</span>${none ? '<button type="button" class="button secondary" data-rp="sample">ดูข้อมูลตัวอย่าง</button>' : ''}`;
   };
   const text = (c, r) => String((c.text ? c.text(r) : c.get(r)) ?? '') || '—';
   const paintBody = () => {
@@ -238,6 +238,5 @@ export async function renderReport({ content, view, supabase, assets, categoryOf
   renderIcons();
   try { real = await def.load(ctx, s); } catch (error) { if (my === token) { body.innerHTML = `<div class="empty-module">${icon('circle-alert', 26)}<strong>โหลดรายงานไม่ได้</strong><span>${esc(error.message || '')}</span></div>`; renderIcons(); } return; }
   if (my !== token || !page.isConnected) return;
-  if (s.sample === null) s.sample = !(def.real ? def.real(real) : real.length);
   paint();
 }
