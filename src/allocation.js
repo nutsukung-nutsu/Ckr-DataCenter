@@ -3,7 +3,7 @@ import { prettySelects } from './pretty-select.js';
 import './allocation.css';
 import * as S from './allocation-store.js';
 
-const state = { tab: 'pool', show: 'open', q: '', dept: '', role: 'staff', as: '', owner: '', poolQ: '', logQ: '', logDept: '', logYear: '', logState: '', logMore: 50 };
+const state = { tab: 'pool', show: 'open', q: '', dept: '', role: 'staff', as: '', owner: '', poolQ: '', picked: new Set(), logQ: '', logDept: '', logYear: '', logState: '', logMore: 50 };
 const STEPS = ['ส่งคำขอ', 'พิจารณา', 'จัดสรร'];
 const LEDGER = { grant: ['จัดสรร', 'arrow-right-left'], return: ['รับคืน', 'package-check'], offer: ['กำหนดให้จัดสรรได้', 'list-checks'], withdraw: ['ถอนออกจากรายการจัดสรร', 'undo-2'] };
 const EVENT_ICONS = { request: 'send', approve: 'circle-check', reject: 'x', hand: 'handshake', cancel: 'x' };
@@ -113,13 +113,31 @@ export function renderAllocation(ctx) {
     if (!owners.includes(state.owner)) state.owner = '';
     body.innerHTML = `<div class="al-bar"><div class="al-chips"><button data-owner="" aria-pressed="${!state.owner}">ทุกหน่วยงาน <b>${all.length}</b></button>${owners.map(o => `<button data-owner="${h(o)}" aria-pressed="${state.owner === o}">${h(o)} <b>${all.filter(a => a.department === o).length}</b></button>`).join('')}</div>
       <div class="al-find"><input id="al-pq" type="search" placeholder="ค้นหาเลขครุภัณฑ์ ชื่อ ประเภท" aria-label="ค้นหาครุภัณฑ์" value="${h(state.poolQ)}"></div></div><div class="al-pad" id="al-pool"></div>`;
+    // เครื่องที่ติ๊กไว้จัดสรรพร้อมกัน จำไว้ข้ามการกรองและค้นหา
+    const can = new Set(all.filter(a => canGrant && a.ready).map(a => a.id)); state.picked = new Set([...state.picked].filter(id => can.has(id)));
+    let shown = [];
+    const marks = () => {
+      const bar = body.querySelector('#al-sel'); if (!bar) return;
+      const n = state.picked.size; const on = shown.filter(id => state.picked.has(id)).length;
+      const every = bar.querySelector('#al-selall'); every.checked = shown.length > 0 && on === shown.length; every.indeterminate = on > 0 && on < shown.length;
+      bar.querySelector('#al-selall + span').textContent = `เลือกทั้งหมดที่แสดง (${shown.length})`;
+      bar.querySelector('b').textContent = n ? `เลือกแล้ว ${n} เครื่อง` : 'ติ๊กเลือกเครื่องเพื่อจัดสรรพร้อมกัน';
+      bar.querySelector('#al-selclear').hidden = !n; bar.querySelector('#al-selgo').disabled = !n; bar.classList.toggle('on', n > 0);
+      body.querySelectorAll('[data-pick]').forEach(x => { x.checked = state.picked.has(x.dataset.pick); x.closest('tr').classList.toggle('on', x.checked); });
+    };
     body.querySelectorAll('[data-owner]').forEach(b => b.addEventListener('click', () => { state.owner = b.dataset.owner; again(); }));
     const rows = () => {
       const q = state.poolQ.trim().toLocaleLowerCase(); const box = body.querySelector('#al-pool');
       const list = all.filter(a => (!state.owner || a.department === state.owner) && (!q || `${a.code} ${a.name} ${a.type}`.toLocaleLowerCase().includes(q))).sort((a, b) => a.department.localeCompare(b.department, 'th') || a.code.localeCompare(b.code));
-      box.innerHTML = list.length ? `<div class="al-scroll"><table class="al-table"><thead><tr><th>ครุภัณฑ์</th><th>ประเภท</th><th>หน่วยงานเจ้าของ</th><th>สถานะในทะเบียน</th><th>กำหนดโดย</th><th>จัดการ</th></tr></thead><tbody>${list.map(a => `<tr><td data-l="ครุภัณฑ์"><div class="al-cell">${thumb(a.id)}<button class="al-name" data-open="${h(a.id)}"><strong>${h(a.name)}</strong><small>${h(a.code)}</small></button></div></td><td data-l="ประเภท">${h(a.type)}</td><td data-l="หน่วยงานเจ้าของ">${h(a.department || '-')}</td><td class="n" data-l="สถานะในทะเบียน">${h(a.status || '-')}</td><td data-l="กำหนดโดย"><div>${h(a.offer.by || '-')}<small class="al-sub">${S.thDate(a.offer.on)}${a.ready ? '' : ' · ตอนนี้จัดสรรไม่ได้'}</small></div></td><td class="n"><div class="al-acts">${canGrant && a.ready ? `<button class="al-view go" data-grant="${h(a.id)}">${icon('arrow-right-left', 15)} จัดสรร</button>` : ''}${a.offer && offerDepts.includes(a.department) ? `<button class="al-link red" data-drop="${h(a.id)}">ยกเลิกกำหนด</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div>`
+      box.innerHTML = list.length ? `<div class="al-scroll"><table class="al-table"><thead><tr>${can.size ? '<th>เลือก</th>' : ''}<th>ครุภัณฑ์</th><th>ประเภท</th><th>หน่วยงานเจ้าของ</th><th>สถานะในทะเบียน</th><th>กำหนดโดย</th><th>จัดการ</th></tr></thead><tbody>${list.map(a => `<tr>${can.size ? `<td class="n" data-l="เลือก">${can.has(a.id) ? `<input type="checkbox" class="al-tick" data-pick="${h(a.id)}" aria-label="เลือก ${h(a.name)} ${h(a.code)}">` : '-'}</td>` : ''}<td data-l="ครุภัณฑ์"><div class="al-cell">${thumb(a.id)}<button class="al-name" data-open="${h(a.id)}"><strong>${h(a.name)}</strong><small>${h(a.code)}</small></button></div></td><td data-l="ประเภท">${h(a.type)}</td><td data-l="หน่วยงานเจ้าของ">${h(a.department || '-')}</td><td class="n" data-l="สถานะในทะเบียน">${h(a.status || '-')}</td><td data-l="กำหนดโดย"><div>${h(a.offer.by || '-')}<small class="al-sub">${S.thDate(a.offer.on)}${a.ready ? '' : ' · ตอนนี้จัดสรรไม่ได้'}</small></div></td><td class="n"><div class="al-acts">${canGrant && a.ready ? `<button class="al-view go" data-grant="${h(a.id)}">${icon('arrow-right-left', 15)} จัดสรร</button>` : ''}${a.offer && offerDepts.includes(a.department) ? `<button class="al-link red" data-drop="${h(a.id)}">ยกเลิกกำหนด</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div>`
         : `<div class="al-empty">${icon('package-open', 34)}<strong>${all.length ? 'ไม่พบครุภัณฑ์ที่ค้นหา' : 'ยังไม่มีครุภัณฑ์พร้อมจัดสรร'}</strong><span>${canOffer ? 'กด “กำหนดครุภัณฑ์” เพื่อเลือกจากทะเบียน' : 'ผู้ดูแลของหน่วยงานเป็นผู้กำหนด'}</span></div>`;
-      bindOpen(box); renderIcons();
+      shown = list.filter(a => can.has(a.id)).map(a => a.id);
+      if (can.size && list.length) box.insertAdjacentHTML('beforeend', `<div class="al-sel" id="al-sel"><label class="al-check"><input type="checkbox" id="al-selall"> <span></span></label><b></b><button type="button" class="al-link" id="al-selclear">ล้างที่เลือก</button><button type="button" class="button primary" id="al-selgo">${icon('arrow-right-left', 16)} จัดสรรที่เลือก</button></div>`);
+      bindOpen(box); renderIcons(); marks();
+      box.querySelector('#al-selall')?.addEventListener('change', e => { shown.forEach(id => state.picked[e.target.checked ? 'add' : 'delete'](id)); marks(); });
+      box.querySelector('#al-selclear')?.addEventListener('click', () => { state.picked.clear(); marks(); });
+      box.querySelector('#al-selgo')?.addEventListener('click', () => openGrant([...state.picked]));
+      box.querySelectorAll('[data-pick]').forEach(x => x.addEventListener('change', () => { state.picked[x.checked ? 'add' : 'delete'](x.dataset.pick); marks(); }));
       box.querySelectorAll('[data-drop]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await S.actions.withdraw(b.dataset.drop, ctx.userName); } catch (error) { again(); toast(error.message, true); return; } again(); toast('ยกเลิกการกำหนดแล้ว ข้อมูลในทะเบียนยังอยู่เหมือนเดิม'); }));
     };
     body.querySelector('#al-pool').addEventListener('click', e => { const b = e.target.closest('[data-grant]'); if (b) openGrant(b.dataset.grant); });
@@ -281,7 +299,7 @@ export function renderAllocation(ctx) {
     if (!canGrant) return;
     const pool = S.stock().filter(a => a.ready); const owners = ctx.departments;
     if (!pool.length) { toast('ยังไม่มีครุภัณฑ์ที่กำหนดไว้ กด “กำหนดครุภัณฑ์” ก่อน', true); return; }
-    let owner = first ? '' : owners.includes(state.owner) ? state.owner : ''; let type = ''; let kind = 'dept'; let q = ''; const chosen = new Set(first ? [first] : []);
+    const preset = [].concat(first || []); let owner = preset.length ? '' : owners.includes(state.owner) ? state.owner : ''; let type = ''; let kind = 'dept'; let q = ''; const chosen = new Set(preset);
     const choice = (value, ic, title, text) => `<label class="al-choice ok"><input type="radio" name="kind" value="${value}" ${kind === value ? 'checked' : ''}><i>${icon(ic, 19)}</i><span><strong>${title}</strong><small>${text}</small></span></label>`;
     const d = dialog({ title: 'จัดสรรครุภัณฑ์', sub: 'โดยงานเทคโนโลยีสารสนเทศและงานพัสดุ', ic: 'arrow-right-left', submit: 'ยืนยันจัดสรร', html: `<section class="af-section"><header class="al-pickhead"><h3 class="al-h3">ครุภัณฑ์ที่จะจัดสรร</h3><span class="al-pill s-done" id="gr-n"></span></header><div class="al-grid"><label>หน่วยงานเจ้าของ<select id="gr-owner"><option value="">ทุกหน่วยงาน</option>${options(owners, owner)}</select></label><label>ประเภทอุปกรณ์<select id="gr-type"><option value="">ทุกประเภท</option>${options([...new Set(pool.map(a => a.type))].sort((a, b) => a.localeCompare(b, 'th')))}</select></label><label class="wide">ค้นหา<input type="search" id="gr-q" placeholder="เลขครุภัณฑ์ ชื่อ ประเภท หรือหน่วยงาน"></label></div><ul class="al-assets pick" id="gr-list"></ul><div id="gr-more"></div><p class="al-hint">แสดงเฉพาะเครื่องที่กำหนดครุภัณฑ์สำหรับจัดสรรไว้แล้ว</p></section>
       <section class="af-section"><h3 class="al-h3">จัดสรรให้</h3><div class="al-choices">${choice('dept', 'building-2', 'หน่วยงาน', 'ใช้ร่วมกันในหน่วยงาน')}${choice('person', 'user-round', 'ผู้ใช้งาน', 'ระบุชื่อผู้รับผิดชอบเครื่อง')}</div>
@@ -307,7 +325,7 @@ export function renderAllocation(ctx) {
       const same = kind === 'dept' ? pool.filter(a => chosen.has(a.id) && a.department === v('to')) : []; if (same.length) return `${same.map(a => a.code).join(', ')} อยู่ที่${v('to')}อยู่แล้ว เอาออก หรือเลือกให้ผู้ใช้งานแทน`; // ให้คนในหน่วยงานเดิมได้
       const no = await S.actions.grant(chosen, ctx.userName, { to: v('to'), person: who, location: v('location'), date: v('date'), note: v('note') });
       await reload();
-      Object.assign(state, { tab: 'log', logQ: '', logDept: '', logYear: '', logState: '' }); finish(d, `จัดสรร ${chosen.size} เครื่องให้${who || v('to')}แล้ว เลขที่ ${no}`);
+      state.picked.clear(); Object.assign(state, { tab: 'log', logQ: '', logDept: '', logYear: '', logState: '' }); finish(d, `จัดสรร ${chosen.size} เครื่องให้${who || v('to')}แล้ว เลขที่ ${no}`);
     });
   }
 
