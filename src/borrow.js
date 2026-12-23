@@ -6,7 +6,7 @@ import * as S from './borrow-store.js';
 const { db } = S;
 const state = { tab: 'home', show: 'all', more: 24, dept: '', kind: '', q: '', loans: 'active', scope: 'all', picks: [], depts: [], browseAll: false, open: new Set() };
 const TABS = [['home', 'อุปกรณ์', 'layout-grid'], ['loans', 'ใบยืม', 'clipboard-list'], ['history', 'ประวัติทั้งหมด', 'history']];
-const EVENT_ICONS = { book: 'send', approve: 'circle-check', out: 'package-open', return: 'undo-2', extend: 'calendar-clock', cancel: 'x', notice: 'bell-ring', ask: 'calendar-clock', decline: 'x' };
+const EVENT_ICONS = { book: 'send', approve: 'circle-check', out: 'package-open', return: 'undo-2', extend: 'calendar-clock', cancel: 'x', notice: 'bell-ring', ask: 'calendar-clock', decline: 'x', record: 'file-pen-line' };
 const clampLoan = days => Math.min(366, Math.max(1, days));
 
 const fail = (ctx, error) => ctx.toast(error.message, true);
@@ -116,7 +116,7 @@ export function renderBorrow(ctx) {
     const day = e => e ? S.thStamp(e.at).split(' · ')[0] : '';
     const list = [
       { title: 'ส่งคำขอยืม', who: loan.borrower, when: day(last('book')), done: true },
-      { title: 'อนุมัติ', who: approved?.by || loan.owner || 'หน่วยงานเจ้าของ', when: day(approved), done: !!approved },
+      { title: 'อนุมัติ', who: approved?.by || loan.owner || 'หน่วยงานเจ้าของ', when: day(approved), done: !!approved || ['out', 'returned'].includes(loan.state) },
       { title: 'รับของ', who: out?.by || '', when: out ? day(out) : `นัด ${S.thDate(loan.start)}`, done: !!out && loan.state !== 'booked' },
       { title: 'คืนของ', who: back?.by || '', when: loan.state === 'returned' ? day(back) : `กำหนด ${S.thDate(S.dueOf(loan))}`, done: loan.state === 'returned' },
     ];
@@ -430,16 +430,42 @@ export function renderBorrow(ctx) {
     const mine = db.items; const owners = [...new Set(mine.map(i => i.department))].sort((a, b) => a.localeCompare(b, 'th'));
     const several = !canManage && state.depts.length > 1;
     let owner = several ? '' : item ? S.itemOf(item).department : owners.length === 1 ? owners[0] : owners.includes(state.dept) ? state.dept : !canManage && state.depts.length === 1 && owners.includes(state.depts[0]) ? state.depts[0] : ''; let due = S.addDays(start, 2);
+    // ผู้ดูแลระบบสูงสุดเลือกผู้ยืมและบันทึกย้อนหลังได้
+    const record = ctx.canRecord; let people = []; let mode = 'request'; let returned = ''; let typedReturn = false;
+    const ownDept = ctx.userDepartments[0] || '';
+    const whoField = record
+      ? `<label class="field"><span class="field-label">ผู้ยืม <b>*</b></span><input id="bf-who" type="text" list="bf-people" maxlength="200" autocomplete="off" value="${h(ctx.userName)}"><datalist id="bf-people"></datalist><small>เลือกจากรายชื่อผู้ใช้ หรือพิมพ์ชื่อเอง</small></label>`
+      : `<div class="field"><span class="field-label">ผู้ยืม</span><div class="bw-me">${icon('user-round', 17)} <b>${h(ctx.userName)}</b></div>${ctx.hasFullName ? '' : '<small>ใส่ชื่อ-นามสกุลจริงได้ที่ “ข้อมูลของฉัน” มุมขวาบน</small>'}</div>`;
+    const deptSelect = list => `<label class="field"><span class="field-label">หน่วยงานผู้ยืม <b>*</b></span><select id="bf-dept">${list}</select></label>`;
+    const deptField = record
+      ? deptSelect(`<option value="">เลือกหน่วยงาน</option>${[...new Set([...ctx.allDepartments, ...ctx.userDepartments])].map(x => `<option ${x === ownDept ? 'selected' : ''}>${h(x)}</option>`).join('')}`)
+      : ctx.userDepartments.length > 1 ? deptSelect(ctx.userDepartments.map(x => `<option>${h(x)}</option>`).join(''))
+        : `<div class="field"><span class="field-label">หน่วยงานผู้ยืม</span><div class="bw-me ${ownDept ? '' : 'missing'}">${icon('building-2', 17)} <b>${h(ownDept || 'บัญชีนี้ยังไม่ได้กำหนดหน่วยงาน')}</b></div>${ownDept ? '' : '<small>ให้ผู้ดูแลระบบกำหนดที่เมนู “จัดการผู้ใช้งาน”</small>'}</div>`;
+    // ของที่คืนแล้วเป็นประวัติจึงเลือกได้เสมอ ส่วนของที่ยังไม่คืนต้องว่างมาถึงวันนี้
+    const freeOf = i => mode === 'returned' ? i.qty : S.available(i, start, mode === 'out' && due < S.today() ? S.today() : due);
     const d = dialog({ title: 'บันทึกการยืม', sub: 'เลือกได้หลายรายการ แล้วส่งให้หน่วยงานเจ้าของอนุมัติ', ic: 'package-open', submit: 'ส่งคำขอยืม', html:
       `<section class="af-section bw-simple"><div class="bw-when"><label class="field"><span class="field-label">วันที่ยืม <b>*</b></span><input type="date" id="bf-start"></label><label class="field"><span class="field-label">วันที่คืน <b>*</b></span><input type="date" id="bf-due"></label><label class="field"><span class="field-label">จำนวนวัน</span><input type="number" id="bf-days" min="1" max="366"></label></div><p class="bw-range" id="bf-range"></p>
         <div class="bw-pickers"><label class="field"><span class="field-label">หน่วยงานเจ้าของ</span><select id="bf-owner"><option value="">ทุกหน่วยงาน</option>${owners.map(o => `<option ${o === owner ? 'selected' : ''}>${h(o)}</option>`).join('')}</select></label><label class="field"><span class="field-label">ค้นหาของที่ยืม</span><input id="bf-q" type="text" placeholder="ชื่อหรือเลขครุภัณฑ์"></label></div>
-        <div id="bf-items"></div><div id="bf-cart"></div>
-        <div class="bw-pickers"><div class="field"><span class="field-label">ผู้ยืม</span><div class="bw-me">${icon('user-round', 17)} <b>${h(ctx.userName)}</b></div>${ctx.hasFullName ? '' : '<small>ใส่ชื่อ-นามสกุลจริงได้ที่ “ข้อมูลของฉัน” มุมขวาบน</small>'}</div>${ctx.userDepartments.length > 1 ? `<label class="field"><span class="field-label">หน่วยงานผู้ยืม <b>*</b></span><select id="bf-dept">${ctx.userDepartments.map(x => `<option>${h(x)}</option>`).join('')}</select></label>` : `<div class="field"><span class="field-label">หน่วยงานผู้ยืม</span><div class="bw-me ${ctx.userDepartments.length ? '' : 'missing'}">${icon('building-2', 17)} <b>${h(ctx.userDepartments[0] || 'บัญชีนี้ยังไม่ได้กำหนดหน่วยงาน')}</b></div>${ctx.userDepartments.length ? '' : '<small>ให้ผู้ดูแลระบบกำหนดที่เมนู “จัดการผู้ใช้งาน”</small>'}</div>`}</div></section>` });
-    const paintDates = () => { d.$('#bf-start').value = start; d.$('#bf-due').value = due; d.$('#bf-days').value = S.span(start, due); d.$('#bf-range').textContent = `${S.thDate(start)} ถึง ${S.thDate(due)}`; paintItems(); };
+        <div id="bf-items"></div><div id="bf-cart"></div>${record ? '<div id="bf-record" class="bw-record" hidden></div>' : ''}
+        <div class="bw-pickers">${whoField}${deptField}</div></section>` });
+    const paintDates = () => { d.$('#bf-start').value = start; d.$('#bf-due').value = due; d.$('#bf-days').value = S.span(start, due); d.$('#bf-range').textContent = `${S.thDate(start)} ถึง ${S.thDate(due)}`; paintMode(); paintItems(); };
+    // วันยืมก่อนวันนี้ต้องเป็นของที่ยืมไปแล้ว วันนี้เลือกได้ว่าจะขออนุมัติหรือบันทึกเลย
+    function paintMode() {
+      if (!record) return;
+      const now = S.today();
+      const choices = start > now ? [['request', 'ส่งคำขอรออนุมัติ']] : [...(start === now ? [['request', 'ส่งคำขอรออนุมัติ']] : []), ['out', 'ยังไม่คืน'], ['returned', 'คืนแล้ว']];
+      if (!choices.some(([k]) => k === mode)) mode = start < now ? 'returned' : 'request';
+      if (mode === 'returned' && (!typedReturn || returned < start || returned > now)) returned = due < now ? due : now;
+      const box = d.$('#bf-record'); box.hidden = choices.length < 2;
+      box.innerHTML = `<div class="field"><span class="field-label">บันทึกเป็น</span><div class="bw-seg">${choices.map(([k, t]) => `<button type="button" data-mode="${k}" class="${k === mode ? 'active' : ''}" aria-pressed="${k === mode}">${t}</button>`).join('')}</div></div>${mode === 'returned' ? `<label class="field"><span class="field-label">วันที่คืนจริง <b>*</b></span><input type="date" id="bf-returned" min="${start}" max="${now}" value="${returned}"></label>` : ''}`;
+      box.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; paintMode(); paintItems(); }));
+      box.querySelector('#bf-returned')?.addEventListener('change', e => { returned = e.target.value; typedReturn = true; });
+      d.$('[type=submit]').textContent = mode === 'request' ? 'ส่งคำขอยืม' : 'บันทึกข้อมูลการยืม';
+    }
     function paintItems() {
       const chosen = db.items.filter(i => cart.has(i.id)); const box = d.$('#bf-items'); const top = box.querySelector('.bw-pick')?.scrollTop || 0;
       const from = [...new Set(chosen.map(i => i.department))];
-      const tag = i => `<span class="${cart.get(i.id) > S.available(i, start, due) ? 'over' : ''}">${h(i.name)}${i.kind === 'supply' ? ` × ${cart.get(i.id)}` : ''}<button type="button" data-x="${h(i.id)}" aria-label="นำ ${h(i.name)} ออก">${icon('x', 14)}</button></span>`;
+      const tag = i => `<span class="${cart.get(i.id) > freeOf(i) ? 'over' : ''}">${h(i.name)}${i.kind === 'supply' ? ` × ${cart.get(i.id)}` : ''}<button type="button" data-x="${h(i.id)}" aria-label="นำ ${h(i.name)} ออก">${icon('x', 14)}</button></span>`;
       d.$('#bf-cart').innerHTML = chosen.length ? `<div class="bw-cart"><b>เลือกแล้ว ${chosen.length} รายการ${from.length > 1 ? ` จาก ${from.length} หน่วยงาน` : ''}</b>${from.length > 1 ? `${from.map(name => `<div class="bw-cart-dep"><small>${h(name)}</small>${chosen.filter(i => i.department === name).map(tag).join('')}</div>`).join('')}<p class="bw-split">${icon('split', 15)} ระบบจะส่งคำขอแยกเป็น ${from.length} ใบ ให้แต่ละหน่วยงานอนุมัติของตัวเอง</p>` : chosen.map(tag).join('')}</div>` : '';
       d.$$('[data-x]').forEach(b => b.addEventListener('click', () => { cart.delete(b.dataset.x); paintItems(); }));
       paintList(box, top);
@@ -450,8 +476,8 @@ export function renderBorrow(ctx) {
       const first = i => state.depts.includes(i.department) ? 0 : 1;
       list.sort((a, b) => first(a) - first(b) || a.department.localeCompare(b.department, 'th') || (b.id === item) - (a.id === item));
       const grouped = new Set(list.map(i => i.department)).size > 1;
-      box.innerHTML = `<div class="bw-pick">${list.map((i, at) => { const head = grouped && list[at - 1]?.department !== i.department ? `<div class="bw-opt-head">${h(i.department)}</div>` : ''; const free = S.available(i, start, due); const n = cart.get(i.id); const over = n > free;
-        return `${head}<div class="bw-opt ${n ? 'on' : ''} ${over ? 'over' : ''} ${!free && !n ? 'none' : ''}"><label><input type="checkbox" data-c="${i.id}" ${n ? 'checked' : ''} ${!free && !n ? 'disabled' : ''}>${thumb(i)}<span><strong>${h(i.name)}</strong><small>${h([i.code, i.department].filter(Boolean).join(' · '))}</small></span></label><span class="bw-free">${free ? `ว่าง ${free} ${h(i.unit)}` : 'ไม่ว่างช่วงนี้'}</span>${n && i.kind === 'supply' ? `<span class="bw-qty"><button type="button" data-s="${i.id}" data-by="-1" aria-label="ลด">−</button><input type="number" min="1" max="${i.qty}" value="${n}" data-qty="${i.id}" aria-label="จำนวน ${h(i.name)}"><button type="button" data-s="${i.id}" data-by="1" aria-label="เพิ่ม">+</button></span>` : ''}</div>`; }).join('') || empty('ไม่พบของที่ค้นหา')}</div>`;
+      box.innerHTML = `<div class="bw-pick">${list.map((i, at) => { const head = grouped && list[at - 1]?.department !== i.department ? `<div class="bw-opt-head">${h(i.department)}</div>` : ''; const free = freeOf(i); const n = cart.get(i.id); const over = n > free;
+        return `${head}<div class="bw-opt ${n ? 'on' : ''} ${over ? 'over' : ''} ${!free && !n ? 'none' : ''}"><label><input type="checkbox" data-c="${i.id}" ${n ? 'checked' : ''} ${!free && !n ? 'disabled' : ''}>${thumb(i)}<span><strong>${h(i.name)}</strong><small>${h([i.code, i.department].filter(Boolean).join(' · '))}</small></span></label><span class="bw-free">${mode === 'returned' ? '' : free ? `ว่าง ${free} ${h(i.unit)}` : 'ไม่ว่างช่วงนี้'}</span>${n && i.kind === 'supply' ? `<span class="bw-qty"><button type="button" data-s="${i.id}" data-by="-1" aria-label="ลด">−</button><input type="number" min="1" max="${i.qty}" value="${n}" data-qty="${i.id}" aria-label="จำนวน ${h(i.name)}"><button type="button" data-s="${i.id}" data-by="1" aria-label="เพิ่ม">+</button></span>` : ''}</div>`; }).join('') || empty('ไม่พบของที่ค้นหา')}</div>`;
       box.querySelector('.bw-pick').scrollTop = top;
       d.$$('[data-c]').forEach(c => c.addEventListener('change', () => { if (c.checked) cart.set(c.dataset.c, 1); else cart.delete(c.dataset.c); paintItems(); }));
       const setQty = (id, v) => { cart.set(id, Math.min(S.itemOf(id).qty, Math.max(1, Math.floor(v) || 1))); paintItems(); };
@@ -464,14 +490,33 @@ export function renderBorrow(ctx) {
     d.$('#bf-owner').addEventListener('change', e => { owner = e.target.value; paintItems(); });
     d.$('#bf-q').addEventListener('input', e => { q = e.target.value.trim().toLocaleLowerCase(); paintItems(); });
     d.onSubmit(async () => {
-      const dept = d.$('#bf-dept')?.value || ctx.userDepartments[0];
+      const dept = d.$('#bf-dept')?.value || (record ? '' : ownDept);
+      const who = record ? d.$('#bf-who').value.trim() : ctx.userName;
+      // ยืมให้ตัวเองตามปกติใช้ทางเดิม กรณีอื่นเป็นการบันทึกของผู้ดูแลระบบสูงสุด
+      const own = !record || (mode === 'request' && who === ctx.userName && ctx.userDepartments.includes(dept));
       if (!cart.size) throw new Error('เลือกของที่ยืมอย่างน้อย 1 รายการ');
-      if (start < S.today()) throw new Error('วันที่ยืมต้องไม่ก่อนวันนี้');
-      if (!dept) throw new Error('บัญชีนี้ยังไม่ได้กำหนดหน่วยงาน ให้ผู้ดูแลระบบกำหนดก่อนจึงจะยืมได้');
-      const made = await S.actions.request({ borrower: ctx.userName, borrower_id: ctx.userId, borrower_dept: dept, phone: '', purpose: '', start, due, lines: [...cart].map(([id, qty]) => ({ item: id, qty })) }, ctx.userName);
-      d.close(); draw(); toast(made.length > 1 ? `ส่งคำขอยืมแล้ว ${made.length} ใบ แยกตามหน่วยงานเจ้าของ` : `ส่งคำขอยืม ${made[0]} แล้ว`);
+      if (!record && start < S.today()) throw new Error('วันที่ยืมต้องไม่ก่อนวันนี้');
+      if (!who) throw new Error('ระบุชื่อผู้ยืม');
+      if (!dept) throw new Error(record ? 'เลือกหน่วยงานผู้ยืม' : 'บัญชีนี้ยังไม่ได้กำหนดหน่วยงาน ให้ผู้ดูแลระบบกำหนดก่อนจึงจะยืมได้');
+      if (mode === 'returned' && (!returned || returned < start || returned > S.today())) throw new Error('วันที่คืนจริงต้องอยู่ระหว่างวันยืมถึงวันนี้');
+      const person = who === ctx.userName ? { id: ctx.userId } : people.find(p => p.name === who);
+      const data = { borrower: who, borrower_id: person?.id || '', borrower_dept: dept, phone: '', purpose: '', start, due, lines: [...cart].map(([id, qty]) => ({ item: id, qty })) };
+      const made = own ? await S.actions.request(data, ctx.userName) : await S.actions.record({ ...data, state: mode, returned: mode === 'returned' ? returned : '' }, ctx.userName);
+      const verb = mode === 'request' ? 'ส่งคำขอยืม' : 'บันทึกการยืม';
+      d.close(); draw(); toast(made.length > 1 ? `${verb}แล้ว ${made.length} ใบ แยกตามหน่วยงานเจ้าของ` : `${verb} ${made[0]} แล้ว`);
     });
     paintDates();
+    d.$('#bf-who')?.addEventListener('focus', e => { if (e.target.value === ctx.userName) e.target.value = ''; });
+    d.$('#bf-who')?.addEventListener('blur', e => { if (!e.target.value.trim()) e.target.value = ctx.userName; });
+    if (record) ctx.listPeople().then(list => {
+      people = list;
+      d.$('#bf-people').innerHTML = list.map(p => `<option value="${h(p.name)}">${h(p.depts[0] || '')}</option>`).join('');
+      // เลือกชื่อแล้วเติมหน่วยงานของคนนั้นให้
+      d.$('#bf-who').addEventListener('input', e => {
+        const person = people.find(p => p.name === e.target.value.trim()); const select = d.$('#bf-dept');
+        if (person?.depts[0]) { select.value = person.depts[0]; select.dispatchEvent(new Event('change', { bubbles: true })); }
+      });
+    }).catch(error => toast(`โหลดรายชื่อผู้ใช้ไม่สำเร็จ: ${error.message}`, true));
   }
 
   // ชื่อท้ายเหตุการณ์คือใครในขั้นนั้น
@@ -485,7 +530,7 @@ export function renderBorrow(ctx) {
     const d = dialog({ title: `ใบยืม ${loan.no}`, sub: [loan.borrower, loan.borrower_dept].filter(Boolean).join(' · '), ic: 'clipboard-list', foot: actions, html:
       `<section class="af-section"><div class="bw-sum"><div>${pill(loan)}<p>${h([loan.purpose, loan.phone && `โทร. ${loan.phone}`].filter(Boolean).join(' · ') || `ของ${loan.owner || 'หน่วยงานเจ้าของ'}`)}</p></div><strong><em>รวมระยะเวลาการยืมทั้งสิ้น</em>${total}<small> วัน</small></strong></div>${steps(loan)}<div class="bw-loan-dates"><span>ยืม ${S.thDate(loan.start)}</span><span>กำหนดคืน ${S.thDate(S.dueOf(loan))}</span></div>${notices(loan, '', true)}</section>
        <section class="af-section"><h3 class="bw-h3">รายการที่ยืม ${loan.lines.length} รายการ</h3><ul class="bw-lines">${loan.lines.map(x => `<li><span><strong>${h(x.name)}</strong><small>${h(x.code)}</small></span><span>${x.qty} ${h(x.unit)}</span><span class="bw-pill ${S.left(x) ? 's-out' : condition(x) === 'ปกติ' ? 's-returned' : 's-overdue'}">${S.left(x) ? (x.returns.length ? `ค้าง ${S.left(x)}` : loan.state === 'out' ? 'ยังไม่คืน' : loan.state === 'request' ? 'รออนุมัติ' : 'รอส่งมอบ') : `คืนแล้ว · ${condition(x)}`}</span></li>`).join('')}</ul></section>
-       <section class="af-section"><h3 class="bw-h3">ลำดับเหตุการณ์</h3><ol class="bw-events">${loan.events.map((e, n) => `<li class="e-${e.type}"><i>${icon(EVENT_ICONS[e.type], 15)}</i><div><strong>${n + 1}. ${h(eventText(e))}</strong><small>${S.thStamp(e.at)}</small><small class="bw-actor">${actorRole(e)}: <b>${h(e.by)}</b></small></div></li>`).join('')}</ol></section>` });
+       <section class="af-section"><h3 class="bw-h3">ลำดับเหตุการณ์</h3><ol class="bw-events">${loan.events.map((e, n) => `<li class="e-${e.type}"><i>${icon(EVENT_ICONS[e.type], 15)}</i><div><strong>${n + 1}. ${h(eventText(e))}</strong><small>${e.dateOnly ? S.thStamp(e.at).split(' · ')[0] : S.thStamp(e.at)}</small>${e.by ? `<small class="bw-actor">${actorRole(e)}: <b>${h(e.by)}</b></small>` : ''}</div></li>`).join('')}</ol></section>` });
     bindNotices(d.modal, () => d.close());
     d.$$('[data-a]').forEach(b => b.addEventListener('click', () => {
       d.close();
