@@ -1,4 +1,5 @@
-// คำขอจัดสรรครุภัณฑ์ (รุ่นตัวอย่าง): เก็บในเบราว์เซอร์นี้เท่านั้น ไม่เขียนฐานข้อมูลและไม่แก้ทะเบียน
+// ข้อมูลจัดสรรครุภัณฑ์ เก็บในฐานข้อมูล Supabase (migration 202612230004) การบันทึกทุกอย่างผ่านฟังก์ชันในฐานข้อมูล
+// โหมดตัวอย่าง (ไม่ได้ต่อ Supabase) เก็บข้อมูลสมมติใน localStorage ของเบราว์เซอร์นี้
 const KEY = 'bcn-ckr-allocation-preview-4';
 const READY = ['พร้อมใช้งาน', 'เครื่องสำรอง'];
 const UNUSABLE = ['ซ่อมบำรุง', 'รอซ่อม', 'ส่งซ่อม', 'รอแทงจำหน่าย', 'รอจำหน่าย', 'แทงจำหน่ายแล้ว', 'แทงจำหน่าย', 'จำหน่ายแล้ว', 'อยู่ระหว่างยืม-คืน'];
@@ -11,6 +12,7 @@ export let ledger = [];
 let offers = {}; // ครุภัณฑ์ที่หน่วยงานเจ้าของกำหนดให้จัดสรรได้: id -> { by, on }
 let assets = [];
 let loaded = false;
+export const remote = { client: null, loadedAt: 0, missing: false };
 
 const iso = date => { const d = new Date(date.getTime() - date.getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 10); };
 export const today = () => iso(new Date());
@@ -24,7 +26,8 @@ const sum = (list, get) => list.reduce((total, item) => total + get(item), 0);
 
 // ครุภัณฑ์ตามทะเบียน ทับด้วยผลการจัดสรรที่ทำในหน้านี้
 export function stock() {
-  const moved = new Map(ledger.filter(e => ['grant', 'return'].includes(e.act)).map(e => [e.id, e])); // รายการหลังทับรายการก่อน
+  // ของจริงแก้ลงทะเบียนแล้ว โหมดตัวอย่างไม่แก้ทะเบียน จึงเอาผลจากประวัติมาทับ (รายการหลังทับรายการก่อน)
+  const moved = new Map(remote.client ? [] : ledger.filter(e => ['grant', 'return'].includes(e.act)).map(e => [e.id, e]));
   return assets.map(a => {
     const id = String(a.id); const to = moved.get(id);
     const row = { id, code: a.asset_code || '-', name: a.name || '-', type: typeOf(a), department: to?.to || a.department || '', location: to?.location || a.location || '', person: to ? to.person : a.assignee || '', status: to ? to.status || IN_USE : a.status, age: a.age };
@@ -136,9 +139,58 @@ function seed(departments, types) {
   save();
 }
 export function open(list, departments, types) {
-  assets = list; if (loaded || !list.length) return;
+  assets = list; if (remote.client || remote.missing || loaded || !list.length) return;
   loaded = true;
   try { ({ requests, offers, ledger } = JSON.parse(localStorage.getItem(KEY)) || { requests: [], offers: {}, ledger: [] }); } catch { requests = []; offers = {}; ledger = []; }
   if (!requests.length) seed(departments, types);
 }
 export function reset(departments, types) { localStorage.removeItem(KEY); seed(departments, types); }
+
+// ---------- ฐานข้อมูล ----------
+const requestRow = r => ({ id: r.id, no: r.no, dept: r.dept, who: r.who, needBy: r.need_by, urgent: r.urgent, reason: r.reason, note: r.note, lines: r.lines, events: r.events, createdOn: r.created_on, approvedOn: r.approved_on || undefined, givenOn: r.given_on || undefined, closed: r.closed || undefined, stoppedAt: r.stopped_at ?? undefined });
+const ledgerRow = e => ({ rid: e.id, act: e.act, no: e.no || '', id: String(e.asset_id), code: e.code, name: e.name, type: e.type || NO_TYPE, from: e.from_dept, fromPerson: e.from_person, fromLocation: e.from_location, fromStatus: e.from_status, to: e.to_dept, person: e.person, location: e.location, status: e.status, date: e.moved_on || iso(new Date(e.at)), note: e.note, by: e.by_name || '-', at: e.at });
+const all = async (client, table, order) => {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await client.from(table).select('*').order(order).range(from, from + 999);
+    if (error) throw error;
+    rows.push(...data); if (data.length < 1000) return rows;
+  }
+};
+export async function load(client) {
+  try {
+    const [r, l, o] = await Promise.all([all(client, 'allocation_requests', 'no'), all(client, 'allocation_ledger', 'id'), all(client, 'allocation_offers', 'asset_id')]);
+    requests = r.map(requestRow); ledger = l.map(ledgerRow); offers = Object.fromEntries(o.map(x => [String(x.asset_id), { by: x.by_name, on: x.offered_on }]));
+    Object.assign(remote, { client, missing: false, loadedAt: Date.now() });
+  } catch (error) {
+    if (!['42P01', 'PGRST205'].includes(error.code)) throw new Error(`โหลดข้อมูลจัดสรรไม่สำเร็จ: ${error.message}`);
+    requests = []; ledger = []; offers = {};
+    Object.assign(remote, { client: null, missing: true, loadedAt: Date.now() });
+  }
+}
+const call = async (name, args) => {
+  const { data, error } = await remote.client.rpc(name, args);
+  await load(remote.client); // โหลดใหม่ทั้งตอนสำเร็จและตอนถูกปฏิเสธ เพราะสถานะอาจเปลี่ยนจากเครื่องอื่น
+  if (error) throw new Error(error.message);
+  return data;
+};
+const CHANGED = 'ข้อมูลเครื่องเปลี่ยนไป ปิดหน้าต่างแล้วลองใหม่';
+export const actions = {
+  async create(data) { return remote.client ? call('allocation_create', { p_dept: data.dept, p_need_by: data.needBy, p_urgent: data.urgent, p_reason: data.reason, p_lines: data.lines }) : create(data).no; },
+  async decide(r, who, amounts, note) { if (remote.client) await call('allocation_decide', { p_id: r.id, p_qty: amounts, p_note: note }); else decide(r, who, amounts, note); },
+  async fulfil(r, who, picks, details) {
+    if (remote.client) await call('allocation_fulfil', { p_id: r.id, p_picks: picks, p_receiver: details.receiver, p_location: details.location, p_on: details.date });
+    else if (!fulfil(r, who, picks, details)) throw new Error(CHANGED);
+  },
+  async grant(ids, who, d) {
+    if (remote.client) return call('allocation_grant', { p_ids: [...ids], p_to: d.to, p_person: d.person, p_location: d.location, p_on: d.date, p_note: d.note });
+    const no = grant(ids, who, d); if (!no) throw new Error(CHANGED); return no;
+  },
+  async takeBack(e, who, d) {
+    if (remote.client) await call('allocation_return', { p_grant: e.rid, p_to: d.to, p_location: d.location, p_status: d.status, p_on: d.date, p_note: d.note });
+    else if (!takeBack(e, who, d)) throw new Error('เครื่องนี้รับคืนหรือจัดสรรต่อไปแล้ว ปิดหน้าต่างแล้วลองใหม่');
+  },
+  async stop(r, who, kind, reason) { if (remote.client) await call('allocation_stop', { p_id: r.id, p_kind: kind, p_reason: reason }); else stop(r, who, kind, reason); },
+  async offer(dept, ids, who) { return remote.client ? call('allocation_offer', { p_dept: dept, p_ids: [...ids] }) : offer(dept, ids, who); },
+  async withdraw(id, who) { if (remote.client) await call('allocation_withdraw', { p_asset: id }); else withdraw(id, who); },
+};
