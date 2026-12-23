@@ -335,3 +335,13 @@ button.bw-day{cursor:pointer}button.bw-day:hover{filter:brightness(.95)}
 .bw-gallery button.on{border-color:var(--teal-700)}.bw-gallery img{width:100%;height:100%;object-fit:cover}
 .bw-shots .bw-shot-add svg{position:static;transform:none;margin:0}.bw-shots .bw-shot-add strong{margin:0;font-weight:600}
 .bw-dialog .bw-shots label.bw-shot-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;margin:0;padding:0 6px;height:100px}
+
+/* การ์ดครุภัณฑ์กับวัสดุอุปกรณ์สูงเท่ากัน: บรรทัดสรุปเผื่อไว้สองบรรทัดเสมอ */
+.bw-card .bw-brief{min-height:40px;justify-content:flex-end}
+.bw-card.open .bw-brief{display:none}
+.bw-info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.bw-info div{padding:9px 12px;border:1px solid #e2eeef;border-radius:10px;background:#f8fbfb;min-width:0}
+.bw-info span{display:block;color:#5d7b82;font-size:12px}.bw-info strong{color:#123f47;font-size:14.5px;overflow-wrap:anywhere}
+@media(max-width:600px){.bw-info{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bw-dialog .bw-events small{display:block}
+.bw-card .bw-sum-state small{font-size:inherit;font-weight:700}
