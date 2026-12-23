@@ -1136,6 +1136,8 @@ function openAssetModal(existing = null) {
   if (!editing && !canManageAssets()) return toast('ผู้ใช้งานทั่วไปเพิ่มครุภัณฑ์ไม่ได้', true);
   const modal = document.createElement('div'); modal.className = 'modal-backdrop';
   const fieldLabel = (_name, text) => '<label class="field-label">' + text + '</label>';
+  // Adding a new asset requires these; editing old records stays as before.
+  const must = editing ? '' : ' <b>*</b>';
   const selectOptions = (values, placeholder) => '<option value="">' + placeholder + '</option>' + otherLast(values).map(item => '<option value="' + escapeHtml(item) + '">' + escapeHtml(item) + '</option>').join('');
   const categories = selectOptions(assetCategories, 'เลือกหมวดหมู่ครุภัณฑ์');
   const statuses = selectOptions(statusMetrics.map(item => item.name), 'เลือกสถานะ');
@@ -1152,15 +1154,15 @@ function openAssetModal(existing = null) {
     '<section class="af-section"><div class="af-section-title"><span class="af-step">1</span><div><h3>ข้อมูลครุภัณฑ์</h3><p>เลขทะเบียน ชื่อ หมวดหมู่ และหมายเลขเครื่อง</p></div></div><div class="form-grid af-grid">' +
     '<div class="field">' + fieldLabel('barcode', 'เลขครุภัณฑ์', 'blue') + '<input name="asset_code" placeholder="เช่น 7440-001-001/1" /></div>' +
     (can('manageGfmis', userRole, Boolean(supabase)) ? '<div class="field">' + fieldLabel('landmark', 'เลข GFMIS', 'amber') + '<input name="gfmis_code" inputmode="numeric" placeholder="เลขสินทรัพย์ในระบบ GFMIS" autocomplete="off" /></div>' : '') +
-    '<div class="field">' + fieldLabel('package', 'ชื่อผลิตภัณฑ์', 'violet') + '<input name="name" placeholder="ชื่อผลิตภัณฑ์" /></div>' +
-    '<div class="field">' + fieldLabel('tags', 'หมวดหมู่ครุภัณฑ์', 'amber') + searchableSelect('category', categories, 'เลือกหมวดหมู่ครุภัณฑ์') + '</div>' +
-    '<div class="field">' + fieldLabel('cpu', 'ประเภทอุปกรณ์', 'violet') + searchableSelect('asset_type', assetTypes, 'เลือกหมวดหมู่ก่อน', true) + '<small class="field-hint asset-type-hint">ประเภทอุปกรณ์จะแสดงตามหมวดหมู่ที่เลือก</small></div>' +
+    '<div class="field">' + fieldLabel('package', 'ชื่อผลิตภัณฑ์' + must, 'violet') + '<input name="name" placeholder="ชื่อผลิตภัณฑ์" /></div>' +
+    '<div class="field">' + fieldLabel('tags', 'หมวดหมู่ครุภัณฑ์' + must, 'amber') + searchableSelect('category', categories, 'เลือกหมวดหมู่ครุภัณฑ์') + '</div>' +
+    '<div class="field">' + fieldLabel('cpu', 'ประเภทอุปกรณ์' + must, 'violet') + searchableSelect('asset_type', assetTypes, 'เลือกหมวดหมู่ก่อน', true) + '<small class="field-hint asset-type-hint">ประเภทอุปกรณ์จะแสดงตามหมวดหมู่ที่เลือก</small></div>' +
     '<div class="field">' + fieldLabel('hard-drive', 'หมายเลขเครื่อง (S/N)') + '<input name="serial_number" placeholder="เช่น SN-1234567890" autocomplete="off" /></div>' +
     '<div class="field">' + fieldLabel('calendar-range', 'ปีงบประมาณ', 'violet') + '<input name="fiscal_year" type="number" min="2500" max="3000" placeholder="เช่น 2569" /></div>' +
     '<div class="field">' + fieldLabel('calendar-days', 'วันที่ได้รับ', 'blue') + '<input name="received_date" type="date" /></div>' +
     '<div class="field">' + fieldLabel('hourglass', 'อายุการใช้งาน (ปี)', 'amber') + '<output id="asset-age-years" class="af-readonly"></output></div>' +
     '<div class="field">' + fieldLabel('timer', 'ใช้งานมาแล้ว', 'teal') + '<output id="asset-used-for" class="af-readonly"></output></div>' +
-    '<div class="field">' + fieldLabel('shield-check', 'สถานะ', 'mint') + searchableSelect('status', statuses, 'เลือกสถานะ') + '</div>' +
+    '<div class="field">' + fieldLabel('shield-check', 'สถานะ' + must, 'mint') + searchableSelect('status', statuses, 'เลือกสถานะ') + '</div>' +
     '</div>' +
     '<fieldset class="printer-supplies" id="printer-supplies" hidden disabled><legend>ข้อมูลวัสดุสิ้นเปลืองเครื่องพิมพ์ <span>จำเป็นสำหรับเครื่องพิมพ์</span></legend><div class="form-grid">' +
     '<div class="field">' + fieldLabel('droplet', 'หมึก (รุ่น/รหัสตลับหมึก) *') + '<input name="ink_model" maxlength="200" placeholder="เช่น HP 107A (W1107A), Brother TN-2460" /><small class="field-hint">ถ้าใช้หลายสี ใส่ทั้งหมดคั่นด้วยจุลภาค</small></div>' +
@@ -1362,6 +1364,18 @@ function openAssetModal(existing = null) {
   form.onsubmit = async event => {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(form));
+    if (!editing) {
+      // A disabled ประเภทอุปกรณ์ with a หมวด picked means that หมวด has no types and this user cannot add one.
+      const required = [['name', 'ชื่อผลิตภัณฑ์'], ['category', 'หมวดหมู่ครุภัณฑ์'], ['asset_type', 'ประเภทอุปกรณ์'], ['status', 'สถานะ']];
+      const missing = required.filter(([field]) => !String(values[field] || '').trim() && !(field === 'asset_type' && values.category && form.elements.asset_type.disabled));
+      if (missing.length) {
+        toast('กรุณากรอก ' + missing.map(([, label]) => label).join(', '), true);
+        const first = form.elements[missing[0][0]];
+        const target = first.closest('.searchable-select')?.querySelector('.searchable-select-trigger') || first;
+        target.scrollIntoView({ block: 'center' }); target.focus();
+        return;
+      }
+    }
     const files = selectedImages.map((file, index) => file ? { file, index } : null).filter(Boolean);
     const record = { asset_code: String(values.asset_code || '').trim() || null, name: String(values.name || '').trim() || null, category: values.category || 'อื่น ๆ',
       received_date: values.received_date || null, purchase_date: values.received_date || null, fiscal_year: Number(values.fiscal_year) || null,
