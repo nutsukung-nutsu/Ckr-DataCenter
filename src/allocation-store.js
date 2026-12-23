@@ -1,11 +1,13 @@
 // คำขอจัดสรรครุภัณฑ์ (รุ่นตัวอย่าง): เก็บในเบราว์เซอร์นี้เท่านั้น ไม่เขียนฐานข้อมูลและไม่แก้ทะเบียน
-const KEY = 'bcn-ckr-allocation-preview-2';
+const KEY = 'bcn-ckr-allocation-preview-3';
 const READY = ['พร้อมใช้งาน', 'เครื่องสำรอง'];
 const UNUSABLE = ['ซ่อมบำรุง', 'รอซ่อม', 'ส่งซ่อม', 'รอแทงจำหน่าย', 'รอจำหน่าย', 'แทงจำหน่ายแล้ว', 'แทงจำหน่าย', 'จำหน่ายแล้ว', 'อยู่ระหว่างยืม-คืน'];
 export const NO_TYPE = 'ไม่ระบุประเภท';
 export const IN_USE = 'กำลังใช้งาน';
 
 export let requests = [];
+// สมุดประวัติ เพิ่มได้อย่างเดียว act = grant (จัดสรรแล้ว) offer (กำหนดให้จัดสรรได้) withdraw (ถอนออก)
+export let ledger = [];
 let offers = {}; // ครุภัณฑ์ที่หน่วยงานเจ้าของกำหนดให้จัดสรรได้: id -> { by, on }
 let assets = [];
 let loaded = false;
@@ -14,33 +16,44 @@ const iso = date => { const d = new Date(date.getTime() - date.getTimezoneOffset
 export const today = () => iso(new Date());
 export const addDays = days => { const d = new Date(); d.setDate(d.getDate() + days); return iso(d); };
 export const thDate = value => new Date(`${String(value).slice(0, 10)}T00:00:00`).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
-export const save = () => localStorage.setItem(KEY, JSON.stringify({ requests, offers }));
+export const thTime = value => new Date(value).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+export const save = () => localStorage.setItem(KEY, JSON.stringify({ requests, offers, ledger }));
 
 export const typeOf = asset => String(asset.asset_type || '').trim() || NO_TYPE;
 const sum = (list, get) => list.reduce((total, item) => total + get(item), 0);
 
 // ครุภัณฑ์ตามทะเบียน ทับด้วยผลการส่งมอบที่ทำในหน้านี้
 export function stock() {
-  const moved = new Map(); const held = new Map();
-  requests.forEach(r => r.lines.forEach(l => l.picks.forEach(p => (p.handed ? moved.set(p.id, r) : r.closed || held.set(p.id, r)))));
+  const moved = new Map(ledger.filter(e => e.act === 'grant').map(e => [e.id, e])); const held = new Map(); // รายการหลังทับรายการก่อน
+  requests.forEach(r => r.closed || r.lines.forEach(l => l.picks.forEach(p => p.handed || held.set(p.id, r))));
   return assets.map(a => {
     const id = String(a.id); const to = moved.get(id);
-    const row = { id, code: a.asset_code || '-', name: a.name || '-', type: typeOf(a), department: to?.dept || a.department || '', location: to?.handover?.location || a.location || '', status: to ? IN_USE : a.status, age: a.age, heldBy: held.get(id) || null };
-    const usable = !UNUSABLE.includes(row.status); const offer = to ? null : offers[id] || null;
+    const row = { id, code: a.asset_code || '-', name: a.name || '-', type: typeOf(a), department: to?.to || a.department || '', location: to?.location || a.location || '', person: to ? to.person : a.assignee || '', status: to ? IN_USE : a.status, age: a.age, heldBy: held.get(id) || null };
+    const usable = !UNUSABLE.includes(row.status); const offer = offers[id] || null;
     return { ...row, usable, offer, ready: Boolean(offer) && usable && !row.heldBy };
   });
 }
+
+const write = (act, a, by, more = {}) => ledger.push({ act, id: a.id, code: a.code, name: a.name, type: a.type, from: a.department, by, at: new Date().toISOString(), ...more });
+function hand(list, by, details) { list.forEach(a => { write('grant', a, by, { fromPerson: a.person, fromStatus: a.status, ...details }); delete offers[a.id]; }); }
+
+// หน่วยงานเจ้าของจัดสรรเองโดยไม่ต้องมีคำขอ person ว่าง = ใช้ร่วมกันในหน่วยงาน
+export function grant(ids, by, { to, person, location, date, note }) {
+  const list = stock().filter(a => ids.has(a.id)); if (list.length !== ids.size || list.some(a => !a.ready)) return null;
+  const no = numbered('จต', ledger.map(e => e.no)); hand(list, by, { no, to, person, location, date, note }); save(); return no;
+}
+export const trail = id => ledger.filter(e => e.id === id).sort((a, b) => b.at.localeCompare(a.at));
 
 // ids คือเครื่องทั้งหมดของหน่วยงานที่ติ๊กไว้ เครื่องที่จองให้คำขอแล้วเอาออกไม่ได้
 export function offer(dept, ids, who) {
   let added = 0; let removed = 0;
   stock().filter(a => a.department === dept).forEach(a => {
-    if (ids.has(a.id) && !a.offer) { offers[a.id] = { by: who, on: today() }; added += 1; }
-    if (!ids.has(a.id) && a.offer && !a.heldBy) { delete offers[a.id]; removed += 1; }
+    if (ids.has(a.id) && !a.offer) { offers[a.id] = { by: who, on: today() }; write('offer', a, who); added += 1; }
+    if (!ids.has(a.id) && a.offer && !a.heldBy) { delete offers[a.id]; write('withdraw', a, who); removed += 1; }
   });
   save(); return { added, removed };
 }
-export function withdraw(id) { delete offers[id]; save(); }
+export function withdraw(id, who) { const a = stock().find(x => x.id === id); if (!a?.offer || a.heldBy) return; delete offers[id]; write('withdraw', a, who); save(); }
 
 export const asked = r => sum(r.lines, l => l.qty);
 export const approved = r => sum(r.lines, l => l.approved ?? 0);
@@ -58,7 +71,9 @@ export function status(r) {
 }
 
 const log = (r, kind, who, text, at = new Date().toISOString()) => r.events.push({ kind, who, text, at });
-const nextNo = () => { const d = new Date(); const fy = d.getFullYear() + 543 + (d.getMonth() >= 9 ? 1 : 0); const last = Math.max(0, ...requests.map(r => +r.no.split('-')[2])); return `จส-${fy}-${String(last + 1).padStart(4, '0')}`; };
+export const fiscal = value => { const [y, m] = String(value).split('-').map(Number); return y + 543 + (m >= 10 ? 1 : 0); };
+function numbered(prefix, used) { const head = `${prefix}-${fiscal(today())}-`; return head + String(Math.max(0, ...used.filter(no => no?.startsWith(head)).map(no => +no.slice(head.length))) + 1).padStart(4, '0'); }
+const nextNo = () => numbered('จส', requests.map(r => r.no));
 
 export function create({ dept, who, needBy, urgent, reason, lines }) {
   const r = { no: nextNo(), dept, who, needBy, urgent, reason, createdOn: today(), events: [], lines: lines.map(l => ({ ...l, approved: null, picks: [] })) };
@@ -77,7 +92,8 @@ export function allocate(r, who, picks) {
   log(r, 'pick', who, now ? `จัดสรร ${now} เครื่อง${waiting(r) ? ` ยังขาดอีก ${waiting(r)} เครื่อง` : ''}` : 'ยกเลิกเครื่องที่เลือกไว้'); save();
 }
 export function handOver(r, who, { receiver, location, date }) {
-  const count = picked(r) - handed(r);
+  const ids = new Set(r.lines.flatMap(l => l.picks.filter(p => !p.handed).map(p => p.id))); const count = ids.size;
+  hand(stock().filter(a => ids.has(a.id)), who, { no: r.no, to: r.dept, person: receiver, location, date, note: r.reason });
   r.lines.forEach(l => l.picks.forEach(p => { p.handed = p.handed || date; })); r.handover = { receiver, location, date };
   log(r, 'hand', who, `ส่งมอบ ${count} เครื่องให้ ${receiver} ที่ ${location}`); save();
 }
@@ -97,7 +113,7 @@ export const toPick = pickOf;
 
 // คำขอสมมติ สร้างจากหน่วยงานและประเภทที่มีจริงในทะเบียน
 function seed(departments, types) {
-  requests = []; offers = {};
+  requests = []; offers = {}; ledger = [];
   assets.filter(a => READY.includes(a.status) && a.department).forEach(a => { offers[String(a.id)] = { by: 'ผู้ดูแลหน่วยงาน (ตัวอย่าง)', on: addDays(-10) }; });
   const pool = stock(); const count = t => pool.filter(a => a.type === t && a.ready).length;
   const known = [...new Set([...types, ...pool.map(a => a.type)])].filter(t => t !== NO_TYPE).sort((a, b) => count(b) - count(a));
@@ -116,13 +132,16 @@ function seed(departments, types) {
   const short = make(1, 5, 10, false, 'เปิดห้องปฏิบัติการใหม่', [{ type: type(1), qty: count(type(1)) + 2, spec: '' }]); decide(short, staff, [count(type(1)) + 2], '');
   make(0, 1, 5, true, 'เครื่องเดิมเปิดไม่ติด กระทบงานประจำวัน', [{ type: type(0), qty: 2, spec: '' }, { type: type(2), qty: 1, spec: 'พิมพ์สองหน้าได้' }]);
   make(1, 0, 14, false, 'เพิ่มจุดบริการนักศึกษา', [{ type: type(2), qty: 1, spec: '' }]);
+  const own = stock().find(a => a.ready && a.department !== dept(4));
+  if (own) grant(new Set([own.id]), 'ผู้ดูแลหน่วยงาน (ตัวอย่าง)', { to: dept(4), person: '', location: 'ห้องสำนักงาน', date: addDays(-4), note: 'ให้ใช้ร่วมกันในหน่วยงาน' });
+  ledger.forEach(e => { e.at = new Date(`${e.date}T10:30:00`).toISOString(); });
   requests.forEach(r => { r.events.forEach((e, i) => { const d = new Date(`${r.createdOn}T09:${10 + i * 7}:00`); d.setDate(d.getDate() + Math.min(i, 3)); e.at = (d > new Date() ? new Date() : d).toISOString(); }); if (r.approvedOn) r.approvedOn = iso(new Date(r.events[1].at)); });
   save();
 }
 export function open(list, departments, types) {
   assets = list; if (loaded || !list.length) return;
   loaded = true;
-  try { ({ requests, offers } = JSON.parse(localStorage.getItem(KEY)) || { requests: [], offers: {} }); } catch { requests = []; offers = {}; }
+  try { ({ requests, offers, ledger } = JSON.parse(localStorage.getItem(KEY)) || { requests: [], offers: {}, ledger: [] }); } catch { requests = []; offers = {}; ledger = []; }
   if (!requests.length) seed(departments, types);
 }
 export function reset(departments, types) { localStorage.removeItem(KEY); seed(departments, types); }
