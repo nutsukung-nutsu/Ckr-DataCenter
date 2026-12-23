@@ -36,6 +36,7 @@ export function renderAllocation(ctx) {
   // เจ้าหน้าที่ลองดูในฐานะหน่วยงานใดก็ได้ ส่วนบัญชีหน่วยงานเห็นเฉพาะของตัวเอง
   const own = ctx.isStaff ? [state.as || S.requests.find(r => S.status(r).key === 'request')?.dept || ctx.departments[0]].filter(Boolean) : ctx.ownDepartments;
   const offerDepts = !ctx.canOffer ? [] : staff ? ctx.departments : own; const canOffer = offerDepts.length > 0;
+  const canRequest = ctx.canRequest; // ผู้ใช้งานทั่วไปขออุปกรณ์ไม่ได้
   const canGrant = staff; // จัดสรรได้เฉพาะงานไอที งานพัสดุ และผู้ดูแลระบบ หน่วยงานอื่นกำหนดครุภัณฑ์และส่งคำขอได้
   const visible = () => S.requests.filter(r => staff || own.includes(r.dept));
   const again = () => renderAllocation(ctx);
@@ -55,7 +56,7 @@ export function renderAllocation(ctx) {
   const noPlace = v => (ctx.buildings.length && !v('building') ? 'เลือกอาคาร' : ctx.floors.length && !v('floor') ? 'เลือกชั้น' : '');
   const placeText = x => [x.location, x.floor && (/^ชั้น/.test(x.floor) ? x.floor : `ชั้น ${x.floor}`), x.building].filter(Boolean).join(' · ');
 
-  content.innerHTML = `<div class="page-heading"><div><h1>ระบบบริหารจัดการและจัดสรรครุภัณฑ์ วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช</h1><p>งานเทคโนโลยีสารสนเทศและงานพัสดุจัดสรรจากทะเบียนครุภัณฑ์ หน่วยงานอื่นส่งคำขอได้</p></div><div class="heading-actions">${canOffer ? `<button class="button secondary" id="al-offer">${icon('list-checks', 17)} กำหนดครุภัณฑ์</button>` : ''}<button class="button ${canGrant ? 'secondary' : 'primary'}" id="al-new">${icon('plus', 17)} ขออุปกรณ์</button>${canGrant ? `<button class="button primary" id="al-grant">${icon('arrow-right-left', 17)} จัดสรรครุภัณฑ์</button>` : ''}</div></div>
+  content.innerHTML = `<div class="page-heading"><div><h1>ระบบบริหารจัดการและจัดสรรครุภัณฑ์ วิทยาลัยพยาบาลบรมราชชนนี จักรีรัช</h1><p>งานเทคโนโลยีสารสนเทศและงานพัสดุจัดสรรจากทะเบียนครุภัณฑ์ ${canRequest ? 'หน่วยงานอื่นส่งคำขอได้' : 'ผู้ใช้งานทั่วไปดูรายการได้อย่างเดียว'}</p></div><div class="heading-actions">${canOffer ? `<button class="button secondary" id="al-offer">${icon('list-checks', 17)} กำหนดครุภัณฑ์</button>` : ''}${canRequest ? `<button class="button ${canGrant ? 'secondary' : 'primary'}" id="al-new">${icon('plus', 17)} ขออุปกรณ์</button>` : ''}${canGrant ? `<button class="button primary" id="al-grant">${icon('arrow-right-left', 17)} จัดสรรครุภัณฑ์</button>` : ''}</div></div>
     ${real ? '' : `<div class="al-preview">${icon('flask-conical', 17)}<span><b>โหมดตัวอย่าง</b> คำขอและการจัดสรรเป็นข้อมูลสมมติ เก็บในเบราว์เซอร์นี้เท่านั้น</span>
       ${ctx.isStaff ? `<div class="al-seg" role="group" aria-label="มุมมอง"><button data-role="staff" aria-pressed="${staff}">มุมมองงานไอที / พัสดุ</button><button data-role="dept" aria-pressed="${!staff}">มุมมองหน่วยงานอื่น</button></div>` : ''}<button class="al-reset" id="al-reset">เริ่มข้อมูลใหม่</button></div>`}
     ${!real && ctx.isStaff && !staff ? `<label class="al-as">ดูในฐานะ<select id="al-as">${options(ctx.departments, own[0])}</select></label>` : ''}
@@ -63,7 +64,7 @@ export function renderAllocation(ctx) {
     <section class="panel al-panel">${tabs.length > 1 ? `<div class="al-tabs" role="tablist">${tabs.map(([key, label, ic]) => `<button role="tab" aria-selected="${state.tab === key}" data-tab="${key}">${icon(ic, 17)}<span>${label}</span></button>`).join('')}</div>` : ''}<div id="al-body"></div></section>`;
   prettySelects(content);
   const $ = selector => content.querySelector(selector);
-  $('#al-new').addEventListener('click', openRequest); $('#al-offer')?.addEventListener('click', () => openOffer()); $('#al-grant')?.addEventListener('click', () => openGrant());
+  $('#al-new')?.addEventListener('click', openRequest); $('#al-offer')?.addEventListener('click', () => openOffer()); $('#al-grant')?.addEventListener('click', () => openGrant());
   $('#al-reset')?.addEventListener('click', () => { S.reset(ctx.departments, ctx.types); again(); toast('สร้างข้อมูลตัวอย่างใหม่แล้ว'); });
   $('#al-as')?.addEventListener('change', e => { state.as = e.target.value; again(); });
   content.querySelectorAll('[data-role]').forEach(b => b.addEventListener('click', () => { state.role = b.dataset.role; again(); }));
