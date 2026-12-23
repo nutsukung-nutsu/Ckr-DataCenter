@@ -17,10 +17,13 @@ const money = n => Math.round(n * 100) / 100;
 // เกณฑ์ขั้นต่ำต่อหน่วยตามปีงบประมาณที่ได้มา (ว 43 ลงวันที่ 29 ม.ค. 2562) ก่อนปี 2540 ไม่คิดค่าเสื่อม
 export const minCost = fy => (fy >= 2563 ? 10000 : fy >= 2546 ? 5000 : fy >= 2540 ? 30000 : Infinity);
 
+// วันที่เริ่มนับ: ใช้วันที่ได้รับก่อน ถ้าไม่มีแต่รู้ปีงบประมาณ ประมาณจากวันแรกของปีงบประมาณนั้น (1 ต.ค.)
+export const validFy = fy => { const n = Number(fy); return Number.isInteger(n) && n >= 2500 && n <= 2600 ? n : 0; };
 export function depreciation(asset, category, asOf) {
-  const cost = Number(asset.price) || 0; const got = String(asset.received_date || asset.purchase_date || '').slice(0, 10);
-  const life = Number(asset.useful_life_years) || lifeOf(category); const base = { a: asset, category, cost, got, life, year: 0, total: 0, net: cost };
-  if (!cost || !got) return { ...base, state: 'missing', lack: [!cost && 'ราคาทุน', !got && 'วันที่ได้รับ'].filter(Boolean).join(' และ ') };
+  const cost = Number(asset.price) || 0; const exact = String(asset.received_date || asset.purchase_date || '').slice(0, 10); const fy = validFy(asset.fiscal_year);
+  const got = exact || (fy ? fyStart(fy) : ''); const byYear = !exact && fy ? fy : 0;
+  const life = Number(asset.useful_life_years) || lifeOf(category); const base = { a: asset, category, cost, got, byYear, life, year: 0, total: 0, net: cost };
+  if (!cost || !got) return { ...base, state: 'missing', lack: [!cost && 'ราคาทุน', !got && 'วันที่ได้รับหรือปีงบประมาณ'].filter(Boolean).join(' และ ') };
   if (got > asOf) return { ...base, state: 'future' };
   if (cost < minCost(fyOf(got))) return { ...base, state: 'small' };
   const start = monthIndex(got) + (Number(got.slice(8)) > 15 ? 1 : 0); const months = life * 12;

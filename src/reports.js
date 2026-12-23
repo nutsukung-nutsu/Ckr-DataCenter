@@ -44,7 +44,7 @@ async function statusEvents(supabase) {
 
 const DEFS = {
   'report-depreciation': {
-    title: 'รายงานค่าเสื่อมราคาครุภัณฑ์', sub: 'คำนวณแบบเส้นตรงจากราคาทุน วันที่ได้รับ และอายุการใช้งานของแต่ละหมวด', noMonth: true, real: rows => rows.some(r => r.cost > 0),
+    title: 'รายงานค่าเสื่อมราคาครุภัณฑ์', sub: 'คำนวณแบบเส้นตรงจากราคาทุน วันที่ได้รับหรือปีงบประมาณ และอายุการใช้งานของแต่ละหมวด', noMonth: true, real: rows => rows.some(r => r.cost > 0),
     empty: 'ยังไม่มีครุภัณฑ์ที่บันทึกราคาทุน',
     load: (ctx, s) => { const end = fyEnd(s.fy); const asOf = end < today() ? end : today(); s.asOf = asOf; return ctx.assets.filter(a => !DISPOSED.includes(a.status)).map(a => depreciation(a, ctx.categoryOf(a.category), asOf)).filter(r => r.state !== 'future'); },
     sample: (ctx, s) => DEFS['report-depreciation'].load({ ...ctx, assets: sampleAssets() }, s),
@@ -57,10 +57,10 @@ const DEFS = {
       return h.columns('ค่าเสื่อมราคาแต่ละปีงบประมาณ', years, 'บาท') + h.split('มูลค่าสุทธิและค่าเสื่อมสะสมตามหมวด', cats);
     },
     tabs: [['all', 'ทั้งหมด', () => true], ['active', 'กำลังคิดค่าเสื่อม', r => r.state === 'active'], ['full', 'คิดครบแล้ว', r => r.state === 'full'], ['small', 'ต่ำกว่าเกณฑ์', r => r.state === 'small'], ['missing', 'ข้อมูลไม่ครบ', r => r.state === 'missing']],
-    columns: [...assetCols, { label: 'วันที่ได้รับ', get: r => r.got, text: r => (r.got ? thDate(r.got) : '') }, { label: 'ราคาทุน (บาท)', get: r => r.cost || null, text: r => (r.cost ? baht(r.cost) : ''), cls: 'rp-r' }, { label: 'อายุ (ปี)', get: r => r.life, cls: 'ir-num' }, ...[['ค่าเสื่อมปีนี้', 'year'], ['ค่าเสื่อมสะสม', 'total'], ['มูลค่าสุทธิ', 'net']].map(([label, k]) => ({ label, get: r => (r.until ? r[k] : null), text: r => (r.until ? baht(r[k]) : ''), cls: 'rp-r' })),
+    columns: [...assetCols, { label: 'วันที่ได้รับ', get: r => r.got, text: r => (r.byYear ? `ปีงบ ${r.byYear}` : r.got ? thDate(r.got) : '') }, { label: 'ราคาทุน (บาท)', get: r => r.cost || null, text: r => (r.cost ? baht(r.cost) : ''), cls: 'rp-r' }, { label: 'อายุ (ปี)', get: r => r.life, cls: 'ir-num' }, ...[['ค่าเสื่อมปีนี้', 'year'], ['ค่าเสื่อมสะสม', 'total'], ['มูลค่าสุทธิ', 'net']].map(([label, k]) => ({ label, get: r => (r.until ? r[k] : null), text: r => (r.until ? baht(r[k]) : ''), cls: 'rp-r' })),
       { label: 'สถานะ', get: r => ({ active: 'กำลังคิดค่าเสื่อม', full: 'คิดครบแล้ว', small: 'ต่ำกว่าเกณฑ์', missing: `ยังไม่มี${r.lack}` })[r.state], tone: r => ({ active: 'is-other', full: 'is-ok', small: 'is-none', missing: 'is-warn' })[r.state] }],
     guide: true, detail: 'ดูค่าเสื่อมรายปี', hasDetail: r => Boolean(r.until),
-    note: () => `วิธีเส้นตรง คงมูลค่าไว้ 1 บาท · ได้รับวันที่ 1–15 คิดเต็มเดือนนั้น หลังจากนั้นเริ่มเดือนถัดไป · ปีงบประมาณ 2563 เป็นต้นไป ต่ำกว่า 10,000 บาทไม่คิดค่าเสื่อม · ไม่รวมรายการที่แทงจำหน่ายแล้ว · อายุที่ใช้: ${Object.entries(LIFE_YEARS).map(([c, y]) => `${c} ${y} ปี`).join(', ')}, หมวดอื่น ${lifeOf('')} ปี`,
+    note: () => `วิธีเส้นตรง คงมูลค่าไว้ 1 บาท · ได้รับวันที่ 1–15 คิดเต็มเดือนนั้น หลังจากนั้นเริ่มเดือนถัดไป · ไม่มีวันที่ได้รับ คิดจาก 1 ต.ค. ของปีงบประมาณที่บันทึก · ปีงบประมาณ 2563 เป็นต้นไป ต่ำกว่า 10,000 บาทไม่คิดค่าเสื่อม · ไม่รวมรายการที่แทงจำหน่ายแล้ว · อายุที่ใช้: ${Object.entries(LIFE_YEARS).map(([c, y]) => `${c} ${y} ปี`).join(', ')}, หมวดอื่น ${lifeOf('')} ปี`,
   },
   'report-inspections': {
     title: 'ประวัติการตรวจสอบครุภัณฑ์', sub: 'ทุกครั้งที่บันทึกการตรวจสอบ พร้อมผลตรวจและผู้ตรวจ', empty: 'ยังไม่มีการบันทึกการตรวจสอบ',
@@ -202,7 +202,7 @@ export async function renderReport({ content, view, supabase, assets, categoryOf
   };
   const openGuide = () => popup({ ic: 'book-open', title: 'คู่มือค่าเสื่อมราคา', sub: 'หลักเกณฑ์ที่ระบบใช้คำนวณ และเอกสารอ้างอิง', html: guideHtml(icon) });
   const openSchedule = r => popup({ ic: 'trending-down', title: 'ค่าเสื่อมรายปี', sub: `${esc(r.a.name || '—')} · ${esc(r.a.asset_code || '—')}`, foot: guideButton,
-    html: `<dl class="rp-facts"><div><dt>ราคาทุน</dt><dd>${baht(r.cost)} บาท</dd></div><div><dt>วันที่ได้รับ</dt><dd>${thDate(r.got)}</dd></div><div><dt>อายุการใช้งาน</dt><dd>${r.life} ปี</dd></div><div><dt>ค่าเสื่อมต่อเดือน</dt><dd>${baht((r.cost - 1) / r.months)} บาท</dd></div></dl><div class="ir-table-wrap"><table class="ir-table"><thead><tr><th>ปีงบประมาณ</th><th>ค่าเสื่อมประจำปี</th><th>ค่าเสื่อมสะสม</th><th>มูลค่าสุทธิ</th></tr></thead><tbody>${schedule(r).map(y => `<tr class="${y.fy === s.fy ? 'rp-now' : ''}"><td class="ir-num">${y.fy}</td><td class="rp-r">${baht(y.year)}</td><td class="rp-r">${baht(y.total)}</td><td class="rp-r">${baht(y.net)}</td></tr>`).join('')}</tbody></table></div>` });
+    html: `<dl class="rp-facts"><div><dt>ราคาทุน</dt><dd>${baht(r.cost)} บาท</dd></div><div><dt>${r.byYear ? 'เริ่มนับจากปีงบประมาณ' : 'วันที่ได้รับ'}</dt><dd>${thDate(r.got)}</dd></div><div><dt>อายุการใช้งาน</dt><dd>${r.life} ปี</dd></div><div><dt>ค่าเสื่อมต่อเดือน</dt><dd>${baht((r.cost - 1) / r.months)} บาท</dd></div></dl><div class="ir-table-wrap"><table class="ir-table"><thead><tr><th>ปีงบประมาณ</th><th>ค่าเสื่อมประจำปี</th><th>ค่าเสื่อมสะสม</th><th>มูลค่าสุทธิ</th></tr></thead><tbody>${schedule(r).map(y => `<tr class="${y.fy === s.fy ? 'rp-now' : ''}"><td class="ir-num">${y.fy}</td><td class="rp-r">${baht(y.year)}</td><td class="rp-r">${baht(y.total)}</td><td class="rp-r">${baht(y.net)}</td></tr>`).join('')}</tbody></table></div>` });
   const csv = () => {
     const safe = v => `"${String(v).replace(/^([=+@]|-(?!$))/, "'$1").replace(/"/g, '""')}"`;
     const lines = [['ลำดับ', ...def.columns.map(c => c.label)], ...shown.map((r, i) => [i + 1, ...def.columns.map(c => { const v = text(c, r); return v === '—' ? '' : v; })])];

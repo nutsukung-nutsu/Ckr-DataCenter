@@ -54,3 +54,5 @@
   .af .ac-years th { white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) { .af .ac-track i { transition: none; } }
+.af .ac-est { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; padding: 9px 12px; border-radius: 10px; background: #eaf3fc; color: #1f5688; font-size: 13px; line-height: 1.5; }
+.af .ac-est svg { flex: none; margin-top: 2px; }
