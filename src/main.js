@@ -1985,13 +1985,8 @@ function allocationOf(a) {
 function allocationBoxHtml(a) {
   const e = allocationOf(a); if (!e) return '';
   const v = value => escapeHtml(value || '—');
-  const variant = ['a', 'b', 'c'].find(k => k === new URLSearchParams(location.search).get('al')) || 'a';
-  const date = thaiLongDate(e.date), place = [e.location, e.floor ? `ชั้น ${e.floor}` : '', e.building].filter(Boolean).join(' · ');
   const from = e.from === e.to ? 'ภายในหน่วยงาน' : e.from;
-  const head = `<h3>${icon('package-check', 17)} ข้อมูลการจัดสรร</h3>`;
-  if (variant === 'b') return `<div class="axd-al axd-al-b"><header>${head}<span>เลขที่ ${v(e.no)}</span></header><div class="axd-al-flow"><p><span>จาก</span><strong>${v(from)}</strong></p>${icon('arrow-right', 20)}<p><span>จัดสรรให้</span><strong>${v(e.to)}</strong>${e.person ? `<small>${v(e.person)}</small>` : ''}</p></div><ul><li>${icon('calendar-check', 16)}<span>ได้รับการจัดสรรเมื่อ <b>${v(date)}</b></span></li><li>${icon('map-pin', 16)}<span>${v(place)}</span></li></ul><div class="axd-al-note"><span>หมายเหตุ</span>${v(e.note)}</div></div>`;
-  if (variant === 'c') return `<div class="axd-al axd-al-c"><div class="axd-al-date"><span>จัดสรรเมื่อ</span><b>${new Date(`${e.date}T00:00:00`).getDate()}</b><span>${new Date(`${e.date}T00:00:00`).toLocaleDateString('th-TH', { month: 'short', year: 'numeric' })}</span></div><div class="axd-al-main">${head}<p><strong>${v(e.to)}</strong>${e.person ? ` · ${v(e.person)}` : ''}</p><p>${icon('map-pin', 15)} ${v(place)}</p><p>${icon('sticky-note', 15)} หมายเหตุ: ${v(e.note)}</p><small>เลขที่ ${v(e.no)} · ${e.from === e.to ? from : `จาก ${v(from)}`}</small></div></div>`;
-  return `<div class="axd-al axd-al-a">${head}<div>${[['วันที่ได้รับการจัดสรร', date], ['เลขที่จัดสรร', e.no], ['หน่วยงาน', e.to], ['ผู้ใช้งาน', e.person], ['อาคาร', e.building], ['ชั้น', e.floor], ['สถานที่', e.location], ['จัดสรรจาก', from]].map(([k, x]) => `<p><span>${k}</span><strong>${v(x)}</strong></p>`).join('')}<p class="wide"><span>หมายเหตุ</span><strong>${v(e.note)}</strong></p></div></div>`;
+  return `<div class="axd-al"><h3>${icon('package-check', 17)} ข้อมูลการจัดสรร</h3><div>${[['วันที่ได้รับการจัดสรร', thaiLongDate(e.date)], ['เลขที่จัดสรร', e.no], ['สถานที่', e.location], ['หน่วยงาน', e.to], ['ชั้น', e.floor], ['อาคาร', e.building], ['ผู้ใช้งาน', e.person], ['จัดสรรจาก', from]].map(([k, x]) => `<p><span>${k}</span><strong>${v(x)}</strong></p>`).join('')}<p class="wide"><span>หมายเหตุ</span><strong>${v(e.note)}</strong></p></div></div>`;
 }
 // หน้าที่เปิดก่อนข้อมูลจัดสรรมาถึง: โหลดแล้วเติมกล่องทีหลัง
 function fillAllocationBox(root, a) {
