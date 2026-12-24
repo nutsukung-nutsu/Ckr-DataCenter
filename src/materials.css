@@ -125,5 +125,56 @@
 .ms-machine:hover,.ms-machine:focus-visible{background:#eaf6f6}
 .ms-machine svg{flex:none}.ms-machine span{flex:1;min-width:0}.ms-machine strong{display:block;color:#123f47;font-size:14px}.ms-machine small{display:block;color:#5d7a83;font-size:12.5px}
 .ms-machine em{color:#36585f;font-size:13px;font-style:normal;white-space:nowrap}
-.materials-modal textarea[name=compatible_models]{width:100%;min-height:84px;resize:vertical;line-height:1.55}
+.mp-note{display:flex;align-items:center;gap:7px;margin:0 0 8px;padding:8px 12px;border-radius:10px;background:#e0f3f2;color:#0b5f6b;font-size:13.5px}.mp-note[hidden],.mp-list[hidden]{display:none}
+.mp-note.none{background:#eef3f4;color:#48666f}.mp-note svg{flex:none}.mp-note span{flex:1}
+.mp-note button{border:0;border-radius:8px;padding:5px 12px;background:#0f7f89;color:#fff;font:600 13px 'Sarabun',sans-serif;cursor:pointer}
+.mp-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0 0 8px;padding:0;list-style:none}
+.mp-list li{display:flex;align-items:center;gap:8px;min-height:44px;padding:5px 5px 5px 11px;border:1px solid #d5e4e7;border-radius:10px;background:#fff;color:#23474f;font-size:13.5px;line-height:1.3}
+.mp-list li.auto{border-color:#a5dbd5;background:#f0faf8}.mp-list li>svg{flex:none;color:#5d8992}.mp-list li span{flex:1;min-width:0;overflow-wrap:anywhere}.mp-list li small{display:block;color:#48666f;font-size:12px}
+.mp-list li button{display:grid;place-items:center;flex:none;width:28px;height:28px;border:0;border-radius:7px;background:none;color:#5d7a83;cursor:pointer}.mp-list li button:hover,.mp-list li button:focus-visible{background:#fde8e4;color:#a83220}
+.mp-add{display:flex;gap:8px}.mp-add input{flex:1;min-width:0}.mp-add .button{height:auto;min-height:44px;white-space:nowrap}
+@media(max-width:760px){.mp-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.ms-models{grid-template-columns:repeat(2,minmax(0,1fr))}.ms-models li{padding:7px 9px;gap:7px;font-size:13.5px}.ms-fit{padding:2px 12px 12px}.ms-rename{flex-wrap:wrap}.ms-rename input{flex:1 1 100%}.ms-rename .button{flex:1}.ms-actions{flex-wrap:wrap}}
+
+/* กดภาพในรายการเพื่อดูข้อมูลวัสดุ */
+.ms-thumb-open{flex:none;padding:0;border:0;border-radius:11px;background:none;cursor:pointer}
+.ms-thumb-open:hover .ms-thumb,.ms-thumb-open:focus-visible .ms-thumb{border-color:#1595a2;box-shadow:0 0 0 3px #d9f1f2}
+
+/* ฟอร์มวัสดุ: หน่วยงานที่มีเครื่องใช้หมึกหรือดรัมรุ่นนี้ */
+.mp-use{margin-top:12px;padding:12px 14px;border-radius:12px;background:#f1f8f8}
+.mp-use h4{margin:0 0 8px;color:#0f3f49;font-size:14.5px}.mp-use h4 small{margin-left:5px;color:#48666f;font-size:13px;font-weight:500}
+.mp-use ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0;padding:0;list-style:none}
+.mp-use li{display:flex;align-items:center;gap:9px;padding:8px 11px;border-radius:10px;background:#fff;color:#0b5f6b;font-size:13.5px}
+.mp-use li svg{flex:none}.mp-use li span{flex:1;min-width:0}.mp-use li small{display:block;color:#48666f;font-size:12.5px}.mp-use li b{white-space:nowrap;font-size:13px}
+.ms-machine small.ms-differs{color:#8f4f05}
+@media(max-width:760px){.mp-use ul{grid-template-columns:1fr}}
+.materials-modal.af .form-grid.af-grid{max-height:none!important;overflow:visible}
+.af .field .mp-use h4 small{display:inline;margin:0 0 0 5px;font-size:13px}.af .field .mp-use li small,.af .field .mp-list li small{margin-top:1px;line-height:1.35}
+
+/* วันที่รับและวันหมดอายุ */
+.ml-tabs{display:flex;gap:6px;margin-bottom:14px;padding:5px;border-radius:14px;background:#e3f0f1;width:max-content;max-width:100%}
+.ml-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;height:42px;padding:0 18px;border:0;border-radius:10px;background:none;color:#285b65;font:600 14.5px 'Sarabun',sans-serif;cursor:pointer}
+.ml-tabs button[aria-selected=true]{background:#fff;color:#0b5f6b;box-shadow:0 2px 8px rgba(11,76,87,.14)}
+.ml-tabs b{min-width:22px;padding:1px 7px;border-radius:99px;background:#c4472f;color:#fff;font-size:12.5px;text-align:center}
+.ms-layout.ml-on{grid-template-columns:minmax(0,1fr)}.ms-layout.ml-on .ms-sidebar{display:none}
+.ml-alert{display:flex;align-items:center;gap:4px;margin-top:5px;font-size:12.5px;font-weight:600;white-space:nowrap}.ml-alert.expired{color:#a83220}.ml-alert.soon{color:#8f4f05}
+.ml-list{display:grid;gap:7px}
+.ml-lot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto auto;align-items:center;gap:12px;padding:10px 13px;border:1px solid #dfeaec;border-radius:11px}
+.ml-lot small{display:block;color:#5d7a83;font-size:12.5px}.ml-lot strong{color:#123f47;font-size:14.5px}.ml-lot .stock-action{height:32px;padding:0 10px;font-size:13px}
+.ml-dates[hidden]{display:none}.ml-dates .form-grid.af-grid{padding-top:0}
+.materials-modal .field .ml-read{display:block;margin-top:5px;color:#48666f;font-size:12.5px;line-height:1.4}
+.ml-quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}.ml-quick button{height:32px;padding:0 13px;border:1px solid #c5dfe1;border-radius:99px;background:#fff;color:#0b5f6b;font:600 13px 'Sarabun',sans-serif;cursor:pointer}.ml-quick button:hover,.ml-quick button:focus-visible{background:#e0f3f2}
+.materials-modal .ml-next{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:6px 0 4px;padding:9px 13px;border-radius:10px;background:#f1f8f8;color:#285b65;font-size:13.5px}.ml-next svg{flex:none}.ml-next span:first-of-type{flex:1}
+@media(max-width:760px){.ml-tabs{width:100%}.ml-tabs button{flex:1;padding:0 8px;font-size:13.5px}.ml-lot{grid-template-columns:1fr 1fr}.ml-lot .ms-badge{justify-self:start}.ml-lot .stock-action{justify-content:center}}
+
+/* ช่องจัดการ: ไอคอนล้วน */
+.ms-act{position:relative;display:inline-flex}
+.ms-actions .ms-act .stock-action{display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid transparent;border-radius:11px;background:#eaf4f5;color:#0b5f6b;transition:background .15s,color .15s,transform .15s}
+.ms-actions .ms-act .stock-action.receive{background:#dff4ea;color:#14694a}.ms-actions .ms-act .stock-action.issue{background:#fdefd9;color:#8f4f05}.ms-actions .ms-act .stock-action.edit{background:#e6edfb;color:#2a4f9c}
+.ms-actions .ms-act .stock-action:not(:disabled):hover,.ms-actions .ms-act .stock-action:focus-visible{background:#0f7f89;color:#fff;transform:translateY(-1px)}
+.ms-actions .ms-act .stock-action.receive:not(:disabled):hover,.ms-actions .ms-act .stock-action.receive:focus-visible{background:#168257}.ms-actions .ms-act .stock-action.issue:not(:disabled):hover,.ms-actions .ms-act .stock-action.issue:focus-visible{background:#a95f08}.ms-actions .ms-act .stock-action.edit:not(:disabled):hover,.ms-actions .ms-act .stock-action.edit:focus-visible{background:#355fb8}
+.ms-actions .ms-act .stock-action:disabled{background:#eef2f3;color:#7b9097;opacity:.6}
+.ms-tip{position:absolute;bottom:calc(100% + 7px);left:50%;z-index:6;padding:4px 10px;border-radius:7px;background:#0d3b44;color:#fff;font-size:12.5px;white-space:nowrap;opacity:0;visibility:hidden;transform:translate(-50%,3px);transition:opacity .12s,transform .12s;pointer-events:none}
+.ms-tip:after{content:'';position:absolute;top:100%;left:50%;margin-left:-5px;border:5px solid transparent;border-top-color:#0d3b44}
+.ms-act:hover .ms-tip,.ms-act:focus-within .ms-tip{opacity:1;visibility:visible;transform:translate(-50%,0)}
+@media(max-width:760px){.ms-actions .ms-act{flex:0 0 auto}.ms-actions .ms-act .stock-action{width:46px;height:44px}}
