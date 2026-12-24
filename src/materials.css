@@ -148,3 +148,5 @@
 .mp-use li svg{flex:none}.mp-use li span{flex:1;min-width:0}.mp-use li small{display:block;color:#48666f;font-size:12.5px}.mp-use li b{white-space:nowrap;font-size:13px}
 .ms-machine small.ms-differs{color:#8f4f05}
 @media(max-width:760px){.mp-use ul{grid-template-columns:1fr}}
+.materials-modal.af .form-grid.af-grid{max-height:none!important;overflow:visible}
+.af .field .mp-use h4 small{display:inline;margin:0 0 0 5px;font-size:13px}.af .field .mp-use li small,.af .field .mp-list li small{margin-top:1px;line-height:1.35}
