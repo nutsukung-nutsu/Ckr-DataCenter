@@ -17,9 +17,9 @@ export const openAllocationRequests = show => Object.assign(state, { tab: 'reque
 export function renderAllocation(ctx) {
   const { content, icon, renderIcons, escapeHtml: h, toast } = ctx;
   if (ctx.supabase && !S.remote.loadedAt) {
-    content.innerHTML = '<div class="al-plain">กำลังโหลดข้อมูลจัดสรร…</div>';
+    content.innerHTML = '<div class="al-plain page-loading">กำลังโหลดข้อมูลจัดสรร…</div>';
     const mark = content.firstElementChild;
-    S.load(ctx.supabase).then(() => { if (mark.isConnected) renderAllocation(ctx); }, error => { if (mark.isConnected) mark.textContent = error.message; });
+    S.load(ctx.supabase).then(() => { if (mark.isConnected) renderAllocation(ctx); }, error => { if (mark.isConnected) { mark.className = 'al-plain'; mark.textContent = error.message; } });
     return;
   }
   if (S.remote.missing) {

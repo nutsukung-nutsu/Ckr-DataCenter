@@ -257,7 +257,7 @@ export async function renderMaterialsPage(context) {
   const addOption = () => (mode === 'sample' && context.supabase ? null : context.addOption); // หน้าตัวอย่างไม่บันทึกลงหน้าตั้งค่าจริง
   const seesAll = !context.supabase || ['super_admin', 'supply_staff', 'it_staff', 'asset_manager'].includes(context.userRole);
   draft = null;
-  content.innerHTML = '<div class="materials-loading">กำลังโหลดคลังวัสดุ…</div>';
+  if (!content.childElementCount) content.innerHTML = '<div class="materials-loading">กำลังโหลดคลังวัสดุ…</div>';
   const loadError = await fetchMaterials(context);
   if (!content.isConnected) return;
   if (loadError) toast(`โหลดข้อมูลคลังวัสดุไม่ครบ: ${loadError.message}`, true);
