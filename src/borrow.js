@@ -23,9 +23,9 @@ export function renderBorrow(ctx) {
   prettySelects(ctx.content);
   S.remote.changed = async () => { ctx.assets = await ctx.reloadAssets(); };
   if (ctx.supabase && !S.remote.loadedAt) {
-    ctx.content.innerHTML = '<div id="bw-loading" class="bw-plain">กำลังโหลดข้อมูลยืม-คืน…</div>';
+    ctx.content.innerHTML = '<div id="bw-loading" class="bw-plain page-loading">กำลังโหลดข้อมูลยืม-คืน…</div>';
     const mark = ctx.content.firstElementChild;
-    S.load(ctx.supabase).then(() => { if (mark.isConnected) renderBorrow(ctx); }, error => { if (mark.isConnected) mark.textContent = error.message; });
+    S.load(ctx.supabase).then(() => { if (mark.isConnected) renderBorrow(ctx); }, error => { if (mark.isConnected) { mark.className = 'bw-plain'; mark.textContent = error.message; } });
     return;
   }
   const { content, icon, renderIcons, escapeHtml: h, toast, canManage, canEditDepartment } = ctx;

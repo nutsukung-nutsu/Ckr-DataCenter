@@ -194,7 +194,7 @@ table{white-space:nowrap}thead{background:#f4f9fa}th{height:42px;color:#597987;f
   .settings-tabs{overflow-x:auto;justify-content:flex-start}.settings-tab{flex:0 0 auto}.catalog-option{align-items:flex-start;flex-wrap:wrap}.catalog-option-actions{margin-left:auto}.catalog-edit-form{flex-wrap:wrap}.catalog-edit-form input{flex-basis:100%}.catalog-edit-form button{flex:1}.department-inline-card .department-assignee-form{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:360px){.sidebar .nav-item,.app-shell.sidebar-collapsed .sidebar .nav-item{height:40px;padding:0 8px;font-size:12px}.sidebar .nav-item svg{width:16px;height:16px}.content{padding-right:8px;padding-left:8px}.service-health{padding:12px}.service-health-item{gap:7px;padding:9px}.catalog-card{padding:12px}}
-@keyframes menu-content-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}.content.menu-enter{animation:menu-content-enter .24s ease-out both}.department-assignee-group .catalog-edit-form input[name=assigneeType]{flex:1.15}@media(prefers-reduced-motion:reduce){.content.menu-enter{animation:none}}
+.department-assignee-group .catalog-edit-form input[name=assigneeType]{flex:1.15}
 .searchable-select{position:relative;width:100%;margin-top:7px}.searchable-select>select{display:none}.searchable-select-trigger{width:100%;height:44px;padding:0 13px;display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid #dce8ea;border-radius:10px;background:#fff;color:#35566a;text-align:left;font:400 15px 'Sarabun',sans-serif}.searchable-select-trigger:hover,.searchable-select-trigger[aria-expanded=true]{border-color:#5bb9b1;box-shadow:0 0 0 3px rgba(61,177,164,.1)}.searchable-select-trigger:disabled{background:#f5f8f8;color:#93a4aa;cursor:not-allowed}.searchable-select-menu{position:absolute;z-index:25;top:calc(100% + 4px);left:0;right:0;padding:8px;border:1px solid #d4e5e7;border-radius:10px;background:#fff;box-shadow:0 12px 28px rgba(25,71,88,.16)}.searchable-select-menu[hidden]{display:none}.searchable-select-search{width:100%;height:38px;padding:0 10px;border:1px solid #dce8ea;border-radius:7px;color:#27485b;font:400 14px 'Sarabun',sans-serif;outline:none}.searchable-select-search:focus{border-color:#26a997;box-shadow:0 0 0 3px #e4f6f2}.searchable-select-options{max-height:190px;overflow:auto;margin-top:6px}.searchable-select-options button{display:block;width:100%;min-height:36px;padding:6px 9px;border:0;border-radius:6px;background:#fff;color:#35566a;text-align:left;font:400 14px 'Sarabun',sans-serif}.searchable-select-options button:hover,.searchable-select-options button[aria-selected=true]{background:#eaf7f5;color:#168b84}.searchable-select-empty{display:block;padding:10px;color:#8299a2;font-size:13px}.assignee-picker-field .searchable-select{margin-top:7px}
 
 /* Navy and blue command-center theme based on the supplied reference. */
@@ -246,17 +246,9 @@ table{white-space:nowrap}thead{background:#f4f9fa}th{height:42px;color:#597987;f
 @media(max-width:760px){.sidebar{background:linear-gradient(180deg,#10377f,#08245f)}.dashboard-premium-category .metric-card{min-height:112px}}
 .sidebar-collapsed .sidebar{background:linear-gradient(180deg,#10377f 0%,#0d2d70 58%,#08245f 100%);border-right-color:#0b2865}.sidebar-collapsed .nav-item.active{background:linear-gradient(100deg,#2f7cf0,#2370e5)}
 
-/* Calm motion language for navigation, data cards, charts, and dialogs. */
+/* Calm motion language for data cards and dialogs. Pages have no entrance animation: they are redrawn often and would flicker. */
 @keyframes ckr-enter-up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @keyframes ckr-dialog-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
-@keyframes ckr-chart-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@keyframes ckr-chart-rise{from{transform:scaleY(.12)}to{transform:scaleY(1)}}
-.page-heading{animation:ckr-enter-up .38s cubic-bezier(.2,.75,.25,1) both}
-.welcome-banner{animation:ckr-dialog-in .48s cubic-bezier(.2,.75,.25,1) both}
-.metric-grid .metric-card{animation:ckr-enter-up .42s cubic-bezier(.2,.75,.25,1) both}
-.metric-grid .metric-card:nth-child(2){animation-delay:.035s}.metric-grid .metric-card:nth-child(3){animation-delay:.07s}.metric-grid .metric-card:nth-child(4){animation-delay:.105s}.metric-grid .metric-card:nth-child(5){animation-delay:.14s}.metric-grid .metric-card:nth-child(6){animation-delay:.175s}
-.analytics-grid .chart-panel,.settings-grid .catalog-card{animation:ckr-enter-up .45s cubic-bezier(.2,.75,.25,1) both}
-.analytics-grid .chart-panel:nth-child(2),.settings-grid .catalog-card:nth-child(2){animation-delay:.055s}.analytics-grid .chart-panel:nth-child(3),.settings-grid .catalog-card:nth-child(3){animation-delay:.11s}.analytics-grid .chart-panel:nth-child(4),.settings-grid .catalog-card:nth-child(4){animation-delay:.165s}
 .metric-card,.chart-panel,.catalog-card,.asset-panel{transition:transform .22s cubic-bezier(.2,.75,.25,1),box-shadow .22s,border-color .22s}
 .metric-card:hover,.chart-panel:hover,.catalog-card:hover,.asset-panel:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(17,49,107,.12)}
 .nav-item svg,.nav-subitem .nav-subicon,.button svg,.icon-button svg{transition:transform .2s cubic-bezier(.2,.75,.25,1)}
@@ -267,8 +259,6 @@ table{white-space:nowrap}thead{background:#f4f9fa}th{height:42px;color:#597987;f
 .modal-backdrop{animation:ckr-backdrop-in .2s ease both}
 @keyframes ckr-backdrop-in{from{opacity:0}to{opacity:1}}
 .modal-backdrop>.asset-modal,.modal-backdrop>.materials-modal,.modal-backdrop>.transaction-modal{animation:ckr-dialog-in .24s cubic-bezier(.2,.75,.25,1) both;transform-origin:center}
-.chart-bar-track i{transform-origin:left center;animation:ckr-chart-grow .65s cubic-bezier(.2,.75,.25,1) both}
-.fiscal-track i{transform-origin:center bottom;animation:ckr-chart-rise .58s cubic-bezier(.2,.75,.25,1) both}
 .department-assignee-group[open]>.catalog-option-list,.department-assignee-group[open]>.department-assignee-form{animation:ckr-enter-up .2s ease both}
 .catalog-option,.asset-panel tbody tr{transition:background-color .18s,transform .18s,box-shadow .18s}
 .catalog-option:hover{transform:translateX(2px);box-shadow:0 4px 12px rgba(17,49,107,.06)}
@@ -295,8 +285,6 @@ table{white-space:nowrap}thead{background:#f4f9fa}th{height:42px;color:#597987;f
 .materials-stats .material-stat.warning{background:linear-gradient(135deg,#9a69eb,#7041cf)!important}
 .materials-stats .material-stat.danger{background:linear-gradient(135deg,#ff9b4a,#e86948)!important}
 .materials-table-panel .asset-panel-head h3{color:#fff!important}.materials-table-panel .asset-panel-head p{color:#d3e2ff!important}
-@keyframes ckr-card-rise{from{transform:translateY(9px)}to{transform:translateY(0)}}
-.metric-grid .metric-card,.materials-stats .material-stat{animation-name:ckr-card-rise}
 .metric-grid.category-metrics:not(.dashboard-premium-category) .metric-card:nth-child(1):before{background:linear-gradient(90deg,#3888f2,#1762d3)}
 .metric-grid.category-metrics:not(.dashboard-premium-category) .metric-card:nth-child(2):before{background:linear-gradient(90deg,#32bd88,#14966d)}
 .metric-grid.category-metrics:not(.dashboard-premium-category) .metric-card:nth-child(3):before{background:linear-gradient(90deg,#9a69eb,#7041cf)}

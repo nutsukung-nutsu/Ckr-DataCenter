@@ -17,6 +17,7 @@ import './asset-form.css';
 import './asset-table.css';
 import './settings-categories.css';
 import './wide-layout.css';
+import { takePage, showPage } from './page-swap.js';
 import { csvPreview } from './csv-preview.js';
 import { renderInspectionReport } from './inspection-report.js';
 import { REPORTS, isReport, renderReport, reportTabs, signatures, printLandscape } from './reports.js';
@@ -100,7 +101,8 @@ function ageSummary(list) {
 const fxStyle = 'c'; // in-place animated updates + click charts to cross-filter (user picked option C)
 let dashPick = null; // { type: 'cat' | 'status' | 'bld', key, label }
 const thumbUrls = new Map(); // storage path -> { url, at }
-let animateMenuChange = false;
+let menuChanged = false;
+let shownView = '';
 let openDropdown = '';
 let mobileMenuOpen = false;
 const thaiDateLabel = (date = new Date()) => date.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -745,24 +747,24 @@ function renderApp() {
   if (scanTargetId() && session) { renderScan(); return; }
   const name = headerDisplayName();
   const firstChar = (name[0] || 'ผ').toUpperCase();
+  // เปลี่ยนเมนูให้เริ่มที่บนสุด วาดหน้าเดิมซ้ำให้อยู่ตำแหน่งเดิม
+  const scrollY = menuChanged || view !== shownView ? 0 : window.scrollY;
+  const oldPage = takePage(); const oldLogo = document.querySelector('.header-logo');
+  menuChanged = false; shownView = view;
   document.querySelector('#app').innerHTML = `
     <div class="app-shell topnav-shell ${mobileMenuOpen ? 'mobile-menu-open' : ''}"><header class="app-header"><div class="header-main"><div class="header-brand"><img class="header-logo" src="/ckr-logo.jpg" alt="ตราวิทยาลัยพยาบาลบรมราชชนนี จักรีรัช" /><div class="header-title"><strong>คลังข้อมูลวิทยาลัยพยาบาลบรมราชชนนี จักรีรัช</strong><small>BCN Chakriraj Data Repository (CKR DATA CENTER)</small></div></div><div class="header-actions"><div class="header-clock" aria-live="off">${icon('calendar-days', 20)}<div><strong id="header-date">${escapeHtml(thaiDateLabel())}</strong><small id="header-time">${escapeHtml(thaiTimeLabel())}</small></div></div><button class="header-icon" id="notifications" type="button" aria-label="การแจ้งเตือน" title="การแจ้งเตือน">${icon('bell', 18)}<span class="notification-dot"></span></button><button type="button" id="profile-button" class="header-user" title="ข้อมูลของฉัน · ${escapeHtml(session?.user?.email || name)}" aria-label="ข้อมูลของฉัน"><div class="avatar small" id="header-user-avatar">${escapeHtml(firstChar)}</div><span id="header-user-name">${escapeHtml(name)}</span></button><button class="header-icon" id="logout-button" type="button" title="ออกจากระบบ" aria-label="ออกจากระบบ ${escapeHtml(name)}">${icon('log-out', 17)}</button><button class="header-icon header-menu-toggle" id="mobile-menu-toggle" type="button" aria-label="${mobileMenuOpen ? 'ปิดเมนู' : 'เปิดเมนู'}" aria-expanded="${mobileMenuOpen}" aria-controls="top-nav">${icon(mobileMenuOpen ? 'x' : 'menu', 20)}</button></div></div><nav class="top-nav" id="top-nav" aria-label="เมนูหลัก"><button data-view="dashboard" class="nav-item nav-home ${view === 'dashboard' ? 'active' : ''}" aria-label="หน้าแรกแดชบอร์ด">${icon('house', 18)}<span>หน้าแรกแดชบอร์ด</span></button>${navDropdown('registry', 'ทะเบียนครุภัณฑ์', view === 'assets' || view === 'qr-labels', `<button data-category="ทั้งหมด" class="nav-subitem nav-group-title ${view === 'assets' && categoryFilter === 'ทั้งหมด' ? 'active' : ''}"><span>ครุภัณฑ์ทั้งหมด</span><small>${assets.length}</small></button>${navCategoryList()}${menuVisible('qr-labels') ? `<button data-module="qr-labels" data-label="QR Code / พิมพ์สติ๊กเกอร์" class="nav-subitem nav-group-title ${view === 'qr-labels' ? 'active' : ''}"><span>QR Code / พิมพ์สติ๊กเกอร์</span></button>` : ''}`)}${['materials', 'allocation', 'borrow-return', 'annual-inventory'].some(menuVisible) ? navDropdown('operations', 'งานบริการและตรวจนับ', ['materials', 'allocation', 'borrow-return'].includes(view) || (view === 'annual-inventory' && !menuVisible('reports')), `${menuVisible('materials') ? `<div class="nav-group-label">คลังวัสดุ</div><div class="nav-sublist"><button data-view="materials" class="nav-subitem nav-dash ${view === 'materials' ? 'active' : ''}"><span>คลังวัสดุและเบิกจ่าย</span></button></div>` : ''}${menuVisible('allocation') || menuVisible('borrow-return') || menuVisible('annual-inventory') ? `<div class="nav-group-label">งานครุภัณฑ์</div><div class="nav-sublist">${menuVisible('allocation') ? `<button data-view="allocation" class="nav-subitem nav-dash ${view === 'allocation' ? 'active' : ''}"><span>การจัดสรรครุภัณฑ์</span></button>` : ''}${menuVisible('borrow-return') ? `<button data-view="borrow-return" class="nav-subitem nav-dash ${view === 'borrow-return' ? 'active' : ''}"><span>การยืม-คืนครุภัณฑ์</span></button>` : ''}${menuVisible('annual-inventory') ? `<button data-view="annual-inventory" class="nav-subitem nav-dash ${view === 'annual-inventory' ? 'active' : ''}"><span>ตรวจนับประจำปี</span></button>` : ''}</div>` : ''}`) : ''}${menuVisible('reports') ? navDropdown('reports', 'รายงานและเอกสาร', isReport(view), REPORTS.filter(r => menuVisible(r.view)).map(r => `<button data-view="${r.view}" class="nav-subitem nav-group-title ${view === r.view ? 'active' : ''}"><span>${r.label}</span></button>`).join('')) : ''}${canManageUsers() ? navDropdown('admin', 'ผู้ดูแลระบบ', view === 'settings' || view === 'users', `<button data-view="settings" class="nav-subitem nav-group-title ${view === 'settings' ? 'active' : ''}"><span>ตั้งค่าระบบ</span></button><button data-view="users" class="nav-subitem nav-group-title ${view === 'users' ? 'active' : ''}"><span>จัดการผู้ใช้</span></button>`) : menuVisible('settings') ? `<button data-view="settings" class="nav-item ${view === 'settings' ? 'active' : ''}"><span>ตั้งค่าระบบ</span></button>` : ''}</nav></header>
     <main class="main-panel"><div class="crumbs page-crumbs"><span>ภาพรวม</span>${icon('chevron-right', 14)}<strong>${escapeHtml(activeNav)}</strong></div><div class="content" id="content"></div></main></div>`;
-  const goToView = (nextView, label) => { animateMenuChange = view !== nextView; view = nextView; activeNav = label; if (view === 'assets' || view === 'dashboard') categoryFilter = 'ทั้งหมด'; openDropdown = ''; mobileMenuOpen = false; renderApp(); };
+  const goToView = (nextView, label) => { menuChanged = view !== nextView; view = nextView; activeNav = label; if (view === 'assets' || view === 'dashboard') categoryFilter = 'ทั้งหมด'; openDropdown = ''; mobileMenuOpen = false; renderApp(); };
   document.querySelectorAll('.nav-item[data-view]').forEach(button => { button.title = button.querySelector('span')?.textContent || ''; button.addEventListener('click', () => goToView(button.dataset.view, button.querySelector('span').textContent)); });
   document.querySelectorAll('.nav-dropdown > .nav-parent').forEach(button => button.addEventListener('click', event => { event.stopPropagation(); const key = button.dataset.dropdown; const willOpen = openDropdown !== key; closeDropdowns(); if (!willOpen) return; openDropdown = key; button.parentElement.classList.add('open'); button.setAttribute('aria-expanded', 'true'); }));
-  document.querySelectorAll('.nav-subitem').forEach(button => button.addEventListener('click', () => { if (button.dataset.view) { goToView(button.dataset.view, button.querySelector('span').textContent); return; } if (button.dataset.module) { animateMenuChange = view !== button.dataset.module; view = button.dataset.module; categoryFilter = 'ทั้งหมด'; activeNav = button.dataset.label; } else { animateMenuChange = view !== 'assets' || categoryFilter !== button.dataset.category; view = 'assets'; categoryFilter = button.dataset.category; activeNav = categoryFilter === 'ทั้งหมด' ? 'ทะเบียนครุภัณฑ์' : 'ทะเบียนครุภัณฑ์ · ครุภัณฑ์' + categoryFilter; } openDropdown = ''; mobileMenuOpen = false; renderApp(); }));
+  document.querySelectorAll('.nav-subitem').forEach(button => button.addEventListener('click', () => { if (button.dataset.view) { goToView(button.dataset.view, button.querySelector('span').textContent); return; } if (button.dataset.module) { menuChanged = view !== button.dataset.module; view = button.dataset.module; categoryFilter = 'ทั้งหมด'; activeNav = button.dataset.label; } else { menuChanged = view !== 'assets' || categoryFilter !== button.dataset.category; view = 'assets'; categoryFilter = button.dataset.category; activeNav = categoryFilter === 'ทั้งหมด' ? 'ทะเบียนครุภัณฑ์' : 'ทะเบียนครุภัณฑ์ · ครุภัณฑ์' + categoryFilter; } openDropdown = ''; mobileMenuOpen = false; renderApp(); }));
   document.querySelector('#logout-button').addEventListener('click', signOut);
-  document.querySelector('#profile-button').addEventListener('click', () => { animateMenuChange = view !== 'profile'; view = 'profile'; activeNav = 'ข้อมูลของฉัน'; openDropdown = ''; mobileMenuOpen = false; renderApp(); });
+  document.querySelector('#profile-button').addEventListener('click', () => { menuChanged = view !== 'profile'; view = 'profile'; activeNav = 'ข้อมูลของฉัน'; openDropdown = ''; mobileMenuOpen = false; renderApp(); });
   document.querySelector('#mobile-menu-toggle').addEventListener('click', () => { mobileMenuOpen = !mobileMenuOpen; renderApp(); });
   document.querySelector('#notifications').addEventListener('click', () => toast('ไม่มีการแจ้งเตือนใหม่'));
+  if (oldLogo) document.querySelector('.header-logo').replaceWith(oldLogo); // ภาพเดิม ไม่ต้องถอดรหัสใหม่
   renderContent();
-  if (animateMenuChange) {
-    const content = document.querySelector('#content');
-    content.classList.remove('menu-enter'); void content.offsetWidth; content.classList.add('menu-enter');
-    content.addEventListener('animationend', () => content.classList.remove('menu-enter'), { once: true });
-    animateMenuChange = false;
-  }
+  showPage(oldPage, scrollY);
   renderIcons();
 }
 
