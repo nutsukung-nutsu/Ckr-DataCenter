@@ -77,8 +77,17 @@
 .ms-move{display:flex;align-items:center;gap:11px;padding:10px 2px;border-top:1px solid #e9f1f2}
 .ms-move>div{flex:1;min-width:0}.ms-move strong{display:block;color:#0f3f49;font-size:14px}.ms-move div small{display:block;color:#5d7a83;font-size:12.5px}
 .ms-move>b{white-space:nowrap;font-size:15px}.ms-move>b.incoming{color:#14694a}.ms-move>b.outgoing{color:#a35a06}.ms-move>b small{font-size:12.5px;font-weight:400}
-.ms-detail-top{display:flex;align-items:center;gap:14px;margin-bottom:10px}.ms-detail-top>div{flex:1}
-.ms-detail-top .ms-thumb{width:72px;height:72px}
+/* ส่วนบนของรายละเอียด: ภาพใหญ่คู่กับยอดและข้อมูลหลัก */
+.ms-hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;margin-bottom:18px}
+.ms-photo{position:relative;display:grid;place-items:center;width:100%;height:100%;min-height:340px;padding:0;overflow:hidden;border:1px solid #d6e9ea;border-radius:16px;background:#fff;color:#11808f;font:inherit}
+button.ms-photo{cursor:zoom-in}button.ms-photo:hover,button.ms-photo:focus-visible{border-color:#1595a2;box-shadow:0 0 0 3px #d9f1f2;outline:0}
+.ms-photo .material-thumb{position:absolute;inset:14px;width:calc(100% - 28px);height:calc(100% - 28px);max-width:none;max-height:none;object-fit:contain}
+.ms-photo-zoom{position:absolute;right:12px;bottom:12px;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:9px;background:rgba(9,58,67,.82);color:#fff;font-size:13px}
+.ms-photo.empty{align-content:center;gap:12px;border-style:dashed;background:#f3f9fa}.ms-photo.empty>span{color:#4b6d76;font-size:14px}
+.ms-hero-info{display:flex;flex-direction:column}.ms-hero-info .axd-row{flex:1;align-items:center}.ms-hero-info .axd-row:last-child{border-bottom:0}
+.ms-hero-stock{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:1px solid #dcebed}
+.ms-hero-stock .ms-stock{flex:1;gap:8px}.ms-hero-stock .ms-stock strong{font-size:32px;line-height:1.1}.ms-hero-stock .ms-stock strong small{font-size:16px}.ms-hero-stock .ms-bar{width:100%;max-width:220px;height:8px}.ms-hero-stock .ms-bar u{height:10px}
+@media(max-width:760px){.ms-hero{grid-template-columns:1fr;gap:16px}.ms-photo{min-height:270px}}
 .ms-sub{margin:18px 0 6px;color:#0f3f49;font-size:15.5px}
 .transaction-modal .modal-head p.ms-warn{display:flex;align-items:center;gap:5px;color:#7a3fa0;font-weight:600;font-size:13px}
 
