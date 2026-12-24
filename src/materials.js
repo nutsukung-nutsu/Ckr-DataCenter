@@ -1,4 +1,5 @@
 // คลังวัสดุ: เลือกหมวด/ประเภททางซ้าย รายการทางขวา มีโหมดนับยอดสำหรับกรอกทีละหลายรายการ
+import { artFor } from './material-art.js';
 import { photosOf, photoImg, joinPhotos, shrinkPhoto, galleryHtml, bindGallery, photoField } from './material-photos.js';
 import './materials.css';
 import { columnSort } from './column-sort.js';
@@ -199,13 +200,16 @@ export async function renderMaterialsPage(context) {
   }
 
   function thumb(item) {
-    const [photo] = photosOf(item); const picture = photo ? photoImg(photo, h) : icon(typeIcon(typeOf(item)), 18);
+    const [photo] = photosOf(item); const art = photo ? '' : artFor(item); const picture = photo ? photoImg(photo, h) : art ? `<img class="material-thumb" src="${art}" alt="" />` : icon(typeIcon(typeOf(item)), 18);
     const colour = colourOf(item.name);
     return `<span class="ms-thumb">${picture}${colour ? `<i class="ms-dot" style="background:${colour}"></i>` : ''}</span>`;
   }
   // ภาพใหญ่ในหน้ารายละเอียด กดเพื่อดูเต็มจอ
   function photoHtml(item, manage) {
-    if (!photosOf(item).length) return `<div class="ms-photo empty">${icon(typeIcon(typeOf(item)), 64)}<span>ยังไม่มีภาพ</span>${manage ? `<button type="button" class="button secondary" data-edit>${icon('image-plus', 16)} เพิ่มภาพ</button>` : ''}</div>`;
+    const add = manage ? `<button type="button" class="button secondary" data-edit>${icon('image-plus', 16)} เพิ่มภาพจริง</button>` : '';
+    const art = photosOf(item).length ? '' : artFor(item);
+    if (art) return `<div class="ms-photo ms-drawn"><img class="material-thumb" src="${art}" alt="" /><span>ภาพวาดเริ่มต้น ไม่ใช่ภาพสินค้าจริง</span>${add}</div>`;
+    if (!photosOf(item).length) return `<div class="ms-photo empty">${icon(typeIcon(typeOf(item)), 64)}<span>ยังไม่มีภาพ</span>${add}</div>`;
     return galleryHtml(item, { icon, h });
   }
   function nameCell(item, open = true) {
