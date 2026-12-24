@@ -1985,8 +1985,9 @@ function allocationOf(a) {
 function allocationBoxHtml(a) {
   const e = allocationOf(a); if (!e) return '';
   const v = value => escapeHtml(value || '—');
-  const from = e.from === e.to ? 'ภายในหน่วยงาน' : e.from;
-  return `<div class="axd-al"><h3>${icon('package-check', 17)} ข้อมูลการจัดสรร</h3><div>${[['วันที่ได้รับการจัดสรร', thaiLongDate(e.date)], ['เลขที่จัดสรร', e.no], ['สถานที่', e.location], ['หน่วยงาน', e.to], ['ชั้น', e.floor], ['อาคาร', e.building], ['ผู้ใช้งาน', e.person], ['จัดสรรจาก', from]].map(([k, x]) => `<p><span>${k}</span><strong>${v(x)}</strong></p>`).join('')}<p class="wide"><span>หมายเหตุ</span><strong>${v(e.note)}</strong></p></div></div>`;
+  const place = [e.location, e.floor ? `ชั้น ${e.floor}` : '', e.building].filter(Boolean).join(' · ');
+  const day = new Date(`${e.date}T00:00:00`);
+  return `<div class="axd-al"><div class="axd-al-date"><span>จัดสรรเมื่อ</span><b>${day.getDate()}</b><span>${day.toLocaleDateString('th-TH', { month: 'short', year: 'numeric' })}</span></div><div class="axd-al-main"><h3>${icon('package-check', 17)} ข้อมูลการจัดสรร</h3><p><strong>${v(e.to)}</strong>${e.person ? ` · ${v(e.person)}` : ''}</p><p>${icon('map-pin', 15)} ${v(place)}</p><p>${icon('sticky-note', 15)} หมายเหตุ: ${v(e.note)}</p><small>เลขที่ ${v(e.no)} · ${e.from === e.to ? 'ภายในหน่วยงาน' : `จาก ${v(e.from)}`}</small></div></div>`;
 }
 // หน้าที่เปิดก่อนข้อมูลจัดสรรมาถึง: โหลดแล้วเติมกล่องทีหลัง
 function fillAllocationBox(root, a) {
