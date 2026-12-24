@@ -166,3 +166,15 @@
 .ml-quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}.ml-quick button{height:32px;padding:0 13px;border:1px solid #c5dfe1;border-radius:99px;background:#fff;color:#0b5f6b;font:600 13px 'Sarabun',sans-serif;cursor:pointer}.ml-quick button:hover,.ml-quick button:focus-visible{background:#e0f3f2}
 .materials-modal .ml-next{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:6px 0 4px;padding:9px 13px;border-radius:10px;background:#f1f8f8;color:#285b65;font-size:13.5px}.ml-next svg{flex:none}.ml-next span:first-of-type{flex:1}
 @media(max-width:760px){.ml-tabs{width:100%}.ml-tabs button{flex:1;padding:0 8px;font-size:13.5px}.ml-lot{grid-template-columns:1fr 1fr}.ml-lot .ms-badge{justify-self:start}.ml-lot .stock-action{justify-content:center}}
+
+/* ช่องจัดการ: ไอคอนล้วน */
+.ms-act{position:relative;display:inline-flex}
+.ms-actions .ms-act .stock-action{display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid transparent;border-radius:11px;background:#eaf4f5;color:#0b5f6b;transition:background .15s,color .15s,transform .15s}
+.ms-actions .ms-act .stock-action.receive{background:#dff4ea;color:#14694a}.ms-actions .ms-act .stock-action.issue{background:#fdefd9;color:#8f4f05}.ms-actions .ms-act .stock-action.edit{background:#e6edfb;color:#2a4f9c}
+.ms-actions .ms-act .stock-action:not(:disabled):hover,.ms-actions .ms-act .stock-action:focus-visible{background:#0f7f89;color:#fff;transform:translateY(-1px)}
+.ms-actions .ms-act .stock-action.receive:not(:disabled):hover,.ms-actions .ms-act .stock-action.receive:focus-visible{background:#168257}.ms-actions .ms-act .stock-action.issue:not(:disabled):hover,.ms-actions .ms-act .stock-action.issue:focus-visible{background:#a95f08}.ms-actions .ms-act .stock-action.edit:not(:disabled):hover,.ms-actions .ms-act .stock-action.edit:focus-visible{background:#355fb8}
+.ms-actions .ms-act .stock-action:disabled{background:#eef2f3;color:#7b9097;opacity:.6}
+.ms-tip{position:absolute;bottom:calc(100% + 7px);left:50%;z-index:6;padding:4px 10px;border-radius:7px;background:#0d3b44;color:#fff;font-size:12.5px;white-space:nowrap;opacity:0;visibility:hidden;transform:translate(-50%,3px);transition:opacity .12s,transform .12s;pointer-events:none}
+.ms-tip:after{content:'';position:absolute;top:100%;left:50%;margin-left:-5px;border:5px solid transparent;border-top-color:#0d3b44}
+.ms-act:hover .ms-tip,.ms-act:focus-within .ms-tip{opacity:1;visibility:visible;transform:translate(-50%,0)}
+@media(max-width:760px){.ms-actions .ms-act{flex:0 0 auto}.ms-actions .ms-act .stock-action{width:46px;height:44px}}
