@@ -48,18 +48,19 @@ export function suggestModels(itemName, assets) {
   return result;
 }
 
-// เครื่องที่ใช้วัสดุนี้: ดูช่องหมึกและดรัมในทะเบียนก่อน ถ้าทะเบียนยังไม่ได้กรอก จึงเทียบจากชื่อรุ่น
+// เครื่องที่ใช้วัสดุนี้: ทะเบียนบันทึกว่าใช้รหัสนี้ หรือเป็นรุ่นที่ระบุไว้ว่าใช้ได้
 export function machinesFor(item, assets) {
   const codes = supplyCodes(item.name); const names = modelList(item.compatible_models);
   const found = assets.filter(asset => {
-    if (asset.ink_model || asset.drum_model) return usesCode(asset, codes);
-    return names.some(name => fits(asset, name));
+    return usesCode(asset, codes) || names.some(name => fits(asset, name));
   });
   const active = found.filter(asset => !RETIRED.includes(asset.status));
   const groups = new Map();
   active.forEach(asset => { const name = asset.department || 'ไม่ระบุหน่วยงาน'; groups.set(name, [...(groups.get(name) || []), asset]); });
+  // รุ่นตรงกัน แต่ทะเบียนบันทึกหมึกหรือดรัมเป็นรหัสอื่น ให้ผู้ใช้ตรวจ
+  const differs = asset => codes.size > 0 && supplyCodes(`${asset.ink_model || ''} | ${asset.drum_model || ''}`).size > 0 && !usesCode(asset, codes);
   return {
-    active, retired: found.filter(asset => RETIRED.includes(asset.status)),
+    differs, active, retired: found.filter(asset => RETIRED.includes(asset.status)),
     departments: [...groups].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'th')),
     models: names.map(name => ({ name, owned: active.filter(asset => fits(asset, name)).length })).sort((a, b) => (b.owned > 0) - (a.owned > 0)),
   };

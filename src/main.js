@@ -2214,7 +2214,16 @@ async function initializeSession(nextSession) {
   userRole = data.role; userDepartmentIds = (data.department_ids || []).map(String); userFullName = data.full_name || ''; await Promise.all([loadAssets(), loadSystemOptions(), loadMenuVisibility(supabase)]); renderApp();
 }
 
-async function loadAssets() { if (!supabase || !session?.user) return; await loadBorrow(supabase).catch(() => {}); const { data, error } = await supabase.from('it_assets').select('*').order('created_at', { ascending: false }).limit(500); if (!error && data) assets = data; else if (error) toast(`โหลดข้อมูลไม่ได้: ${error.message}`, true); }
+// อ่านทีละ 500 รายการจนครบ เพราะ Supabase จำกัดจำนวนแถวต่อครั้ง
+async function fetchAllAssets() {
+  const size = 500; const all = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await supabase.from('it_assets').select('*').order('created_at', { ascending: false }).order('id').range(from, from + size - 1);
+    if (error) return { data: null, error };
+    all.push(...data); if (data.length < size) return { data: all, error: null };
+  }
+}
+async function loadAssets() { if (!supabase || !session?.user) return; await loadBorrow(supabase).catch(() => {}); const { data, error } = await fetchAllAssets(); if (!error && data) assets = data; else if (error) toast(`โหลดข้อมูลไม่ได้: ${error.message}`, true); }
 async function signOut() { if (supabase) await supabase.auth.signOut(); session = null; userRole = null; userFullName = ''; assets = loadDemoAssets(); systemOptions = loadDemoSystemOptions(); applySystemOptions(); view = 'dashboard'; renderLogin(); }
 let toastTimer; function toast(message, error = false) { let el = document.querySelector('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.append(el); } el.className = `toast ${error ? 'toast-error' : ''}`; el.innerHTML = `${icon(error ? 'circle-alert' : 'circle-check', 17)}<span>${escapeHtml(message)}</span>`; renderIcons(); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.remove(), 3000); }
 

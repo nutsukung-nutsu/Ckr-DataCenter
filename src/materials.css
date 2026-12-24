@@ -139,3 +139,12 @@
 /* กดภาพในรายการเพื่อดูข้อมูลวัสดุ */
 .ms-thumb-open{flex:none;padding:0;border:0;border-radius:11px;background:none;cursor:pointer}
 .ms-thumb-open:hover .ms-thumb,.ms-thumb-open:focus-visible .ms-thumb{border-color:#1595a2;box-shadow:0 0 0 3px #d9f1f2}
+
+/* ฟอร์มวัสดุ: หน่วยงานที่มีเครื่องใช้หมึกหรือดรัมรุ่นนี้ */
+.mp-use{margin-top:12px;padding:12px 14px;border-radius:12px;background:#f1f8f8}
+.mp-use h4{margin:0 0 8px;color:#0f3f49;font-size:14.5px}.mp-use h4 small{margin-left:5px;color:#48666f;font-size:13px;font-weight:500}
+.mp-use ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0;padding:0;list-style:none}
+.mp-use li{display:flex;align-items:center;gap:9px;padding:8px 11px;border-radius:10px;background:#fff;color:#0b5f6b;font-size:13.5px}
+.mp-use li svg{flex:none}.mp-use li span{flex:1;min-width:0}.mp-use li small{display:block;color:#48666f;font-size:12.5px}.mp-use li b{white-space:nowrap;font-size:13px}
+.ms-machine small.ms-differs{color:#8f4f05}
+@media(max-width:760px){.mp-use ul{grid-template-columns:1fr}}
