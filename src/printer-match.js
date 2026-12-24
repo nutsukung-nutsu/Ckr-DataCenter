@@ -45,6 +45,6 @@ export function machinesFor(item, assets) {
   return {
     active, retired: found.filter(asset => RETIRED.includes(asset.status)),
     departments: [...groups].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'th')),
-    models: names.map(name => ({ name, owned: active.some(asset => fits(asset, name)) })),
+    models: names.map(name => ({ name, owned: active.filter(asset => fits(asset, name)).length })).sort((a, b) => (b.owned > 0) - (a.owned > 0)),
   };
 }

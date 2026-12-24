@@ -114,9 +114,10 @@
 .ms-rename .button{height:42px;border:0;background:#fff;color:#0b5f6b;font-weight:700}.ms-rename .button.ghost{background:rgba(255,255,255,.18);color:#fff}
 .ms-fit{margin:14px 0;padding:2px 16px 14px;border-radius:14px;background:#f1f8f8}
 .ms-fit .ms-sub small{margin-left:6px;color:#48666f;font-size:13.5px;font-weight:500;white-space:nowrap;display:inline-block}
-.ms-models{display:flex;flex-wrap:wrap;gap:7px;margin:0;padding:0;list-style:none}
-.ms-models li{display:flex;align-items:center;gap:5px;padding:4px 11px;border-radius:99px;background:#fff;color:#36585f;font-size:13.5px}
-.ms-models li.owned{background:#d5f0e3;color:#125c41;font-weight:600}
+.ms-models{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.ms-models li{display:flex;align-items:center;gap:9px;min-height:48px;padding:7px 12px;border-radius:11px;background:#fff;color:#36585f;font-size:14px;line-height:1.35}
+.ms-models li svg{flex:none;color:#7d99a1}.ms-models li span{min-width:0;overflow-wrap:anywhere}.ms-models li small{display:block;font-size:12.5px;font-weight:500}
+.ms-models li.owned{background:#d5f0e3;color:#125c41;font-weight:600}.ms-models li.owned svg{color:#1c8a5f}
 .ms-hint{display:flex;align-items:center;gap:5px;margin:8px 0 0;color:#4d6a73;font-size:13px}
 .ms-dept{margin-top:8px;border-radius:11px;background:#fff;overflow:hidden}
 .ms-dept h4{display:flex;align-items:center;gap:8px;margin:0;padding:10px 13px;color:#0b5f6b;font-size:14.5px}.ms-dept h4 span{flex:1}.ms-dept h4 b{font-size:13.5px;white-space:nowrap}
@@ -125,4 +126,4 @@
 .ms-machine svg{flex:none}.ms-machine span{flex:1;min-width:0}.ms-machine strong{display:block;color:#123f47;font-size:14px}.ms-machine small{display:block;color:#5d7a83;font-size:12.5px}
 .ms-machine em{color:#36585f;font-size:13px;font-style:normal;white-space:nowrap}
 .materials-modal textarea[name=compatible_models]{width:100%;min-height:84px;resize:vertical;line-height:1.55}
-@media(max-width:760px){.ms-fit{padding:2px 12px 12px}.ms-rename{flex-wrap:wrap}.ms-rename input{flex:1 1 100%}.ms-rename .button{flex:1}.ms-actions{flex-wrap:wrap}}
+@media(max-width:760px){.ms-models{grid-template-columns:repeat(2,minmax(0,1fr))}.ms-models li{padding:7px 9px;gap:7px;font-size:13.5px}.ms-fit{padding:2px 12px 12px}.ms-rename{flex-wrap:wrap}.ms-rename input{flex:1 1 100%}.ms-rename .button{flex:1}.ms-actions{flex-wrap:wrap}}
