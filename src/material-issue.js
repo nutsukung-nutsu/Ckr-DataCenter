@@ -31,7 +31,7 @@ const stateBadge = (slip, store, icon) => {
 const closedText = slip => `${slip.status === 'cancelled' ? 'ยกเลิก' : 'รับ'}เมื่อ ${thaiDate(new Date(slip.closed_at).toLocaleDateString('sv-SE'))}`;
 export const inSlipStore = (slip, store) => slip.store === store || (slip.kind === 'allocate' && slip.department === store);
 
-function dialog(html) {
+export function dialog(html) {
   const modal = document.createElement('div'); modal.className = 'modal-backdrop'; modal.innerHTML = html; document.body.append(modal);
   const close = () => { modal.remove(); document.removeEventListener('keydown', onKey); };
   const onKey = event => { if (event.key === 'Escape' && [...document.querySelectorAll('.modal-backdrop')].at(-1) === modal && !event.defaultPrevented) close(); };
