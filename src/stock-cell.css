@@ -1,0 +1,5 @@
+.sc{--tone:#1a8a60;--ink:#14694a;display:inline-flex;align-items:center;gap:11px;white-space:nowrap}.sc.low{--tone:#dc8b1e;--ink:#8f4f05}.sc.out{--ink:#a5321b}
+.sc-ring{position:relative;display:grid;place-items:center;flex:none;width:56px;height:56px}.sc-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.sc-ring circle{fill:none;stroke:#dfeaec;stroke-width:5}.sc-ring .fill{stroke:var(--tone);stroke-linecap:round}.sc.out .fill{display:none}.sc.out .sc-ring circle{stroke:#f3c4b9}
+.sc-ring strong{position:relative;color:var(--ink);font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}.sc-ring strong.long{font-size:13px}
+.sc-text{display:grid;gap:2px;line-height:1.5}.sc-text b{color:#0f3f49;font-size:15px;font-weight:600}.sc-text small{color:#4f6870;font-size:13px}
