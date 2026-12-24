@@ -4,6 +4,7 @@ begin;
 alter table public.inventory_materials
   add column if not exists material_type text,
   add column if not exists reserved_for text,
+  add column if not exists compatible_models text, -- เครื่องพิมพ์ที่ใช้หมึกหรือดรัมนี้ได้ คั่นด้วยจุลภาค
   add column if not exists counted_at timestamptz; -- ว่าง = ยังไม่เคยลงยอด (ต่างจากวัสดุที่หมด)
 
 create index if not exists inventory_materials_type_idx on public.inventory_materials(category, material_type);
