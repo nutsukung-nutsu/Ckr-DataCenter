@@ -12,12 +12,14 @@ import { isPrinterSupply, machinesFor } from './printer-match.js';
 import { modelPicker } from './model-picker.js';
 import { EXPIRY, addYears, bindDateFields, byExpiry, consumeLots, dateError, dateFieldsHtml, expiryKey, isDated, leftText, lotsOf, thaiDate, today } from './material-lots.js';
 import { openIssue, openSlip, printSlip, slipNumber, slipsHtml, fiscalYear } from './material-issue.js';
+import { notOpened, rowsForStores, sameInAllStores, sharedPart, splitRows, stockPart } from './material-shared.js';
 import { categoryLook, typeIcon } from './material-icons.js';
 
-const DEMO_KEY = 'bcn-ckr-demo-materials-v2';
-const MOVEMENT_KEY = 'bcn-ckr-demo-material-movements-v2';
-const LOT_KEY = 'bcn-ckr-demo-material-lots-v1';
-const SLIP_KEY = 'bcn-ckr-demo-material-slips-v1';
+const DEMO_KEY = 'bcn-ckr-demo-material-list-v3';
+const STOCK_KEY = 'bcn-ckr-demo-material-stock-v3';
+const MOVEMENT_KEY = 'bcn-ckr-demo-material-movements-v3';
+const LOT_KEY = 'bcn-ckr-demo-material-lots-v3';
+const SLIP_KEY = 'bcn-ckr-demo-material-slips-v3';
 const LIVE_HOST = 'ckr-datacenter.pages.dev';
 const ALL = 'ทั้งหมด';
 const OTHER = 'ไม่ระบุประเภท';
@@ -27,6 +29,8 @@ let lots = []; // รอบรับเข้าที่มีวันที�
 let lotsReady = true; // ฐานข้อมูลมีตารางของ migration 202612240003 แล้ว
 let slips = []; // ใบเบิก
 let storesReady = false; // แยกคลังตามหน่วยงานและมีใบเบิก (migration 202612240004)
+let shared = false; // ทุกคลังใช้รายการและภาพจากรายการกลาง (migration 202612240005)
+let viewAsStore = false; // หน้าตัวอย่าง: ลองดูแบบผู้ลงข้อมูลหน่วยงานของคลังที่เปิดอยู่
 let store = ''; // คลังของหน่วยงานที่เปิดอยู่
 const chosen = new Set(); // รหัสวัสดุที่เลือกไว้เพื่อเบิก
 const inStore = () => (storesReady ? materials.filter(item => item.department === store) : materials);
@@ -62,7 +66,7 @@ function sampleData() {
 function sampleLots(rows) {
   const ages = [[-700, 1], [-300, 1], [-320, 1], [-60, 2], [-15, 3], [-200, 0]]; const now = new Date();
   return rows.filter(item => isDated(item.category) && item.quantity > 0).flatMap((item, index) => {
-    const lot = (quantity, [ago, years], part) => { const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ago); const received_on = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`; return { id: `lot-${item.sku}-${part}`, material_id: item.id, received_on, expires_on: years ? addYears(received_on, years) : null, quantity, remaining: quantity }; };
+    const lot = (quantity, [ago, years], part) => { const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ago); const received_on = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`; return { id: `lot-${item.id}-${part}`, material_id: item.id, received_on, expires_on: years ? addYears(received_on, years) : null, quantity, remaining: quantity }; };
     if (index % 6 === 5) return []; // บางรายการยังไม่ระบุวันที่
     const first = item.quantity >= 9 ? Math.floor(item.quantity / 3) : item.quantity; const list = [lot(first, ages[index % ages.length], 1)];
     if (first < item.quantity) list.push(lot(item.quantity - first, ages[(index + 3) % ages.length], 2));
@@ -83,7 +87,9 @@ async function loadMaterialImages(context) {
   }));
 }
 function saveLocal() {
-  localStorage.setItem(DEMO_KEY, JSON.stringify(materials));
+  const { list, stock } = splitRows(materials);
+  localStorage.setItem(DEMO_KEY, JSON.stringify(list));
+  localStorage.setItem(STOCK_KEY, JSON.stringify(stock));
   localStorage.setItem(MOVEMENT_KEY, JSON.stringify(movements));
   localStorage.setItem(LOT_KEY, JSON.stringify(lots));
   localStorage.setItem(SLIP_KEY, JSON.stringify(slips));
@@ -92,12 +98,21 @@ const amount = value => new Intl.NumberFormat('th-TH', { maximumFractionDigits: 
 const stamp = value => value ? `${new Date(value).toLocaleDateString('th-TH', { dateStyle: 'medium' })} เวลา ${new Date(value).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` : '—';
 // Supply staff manage every store; department staff and IT only the store of a department assigned to them.
 const OWN_STORE_ROLES = ['it_staff', 'dept_staff'];
-const canManage = ({ supabase, userRole, userDepartments }) => can('manageMaterials', userRole, Boolean(supabase))
+const canManage = ({ supabase, userRole, userDepartments }) => viewAsStore || can('manageMaterials', userRole, Boolean(supabase))
   && (!supabase || !OWN_STORE_ROLES.includes(userRole) || (storesReady && Boolean(store) && (userDepartments || []).includes(store)));
+// The shared list (names, photos, details) belongs to administrators, IT and supply staff only.
+const canEditList = context => (shared ? !viewAsStore && can('manageMaterialList', context.userRole, Boolean(context.supabase)) : canManage(context));
 // คลังสมมุติในหน้าตัวอย่าง: วัสดุคอมพิวเตอร์อยู่กับไอที ที่เหลืออยู่กับพัสดุหรือหน่วยงานที่สงวนไว้ให้
 const IT = 'งานเทคโนโลยีสารสนเทศ';
 const sampleStore = item => (isDated(item.category) || Number(item.sku?.slice(4)) % 4 === 1 ? IT : item.reserved_for || 'งานพัสดุ');
 const inThisStore = () => (storesReady ? { department: store } : {}); // วัสดุใหม่เป็นของคลังที่เปิดอยู่
+// ยอดสมมุติ: ไอทีและพัสดุมีของตามไฟล์ หน่วยงานอื่นมีบางรายการ
+function sampleStock(rows, departments) {
+  const main = rows.filter(row => row.counted_at).map(row => ({ list_id: row.id, department: sampleStore(row), ...stockPart(row) }));
+  const others = departments.filter(name => ![IT, 'งานพัสดุ'].includes(name)).flatMap((department, turn) => rows.filter((row, index) => index % 9 === turn % 9 && (!row.reserved_for || row.reserved_for === department))
+    .map((row, index) => ({ list_id: row.id, department, quantity: [6, 3, 12, 0, 8][(index + turn) % 5], minimum_quantity: 3, location: 'ตู้วัสดุ', counted_at: row.created_at })));
+  return [...main, ...others.filter(row => !main.some(held => held.list_id === row.list_id && held.department === row.department))];
+}
 const usesDb = context => mode === 'db' && Boolean(context.supabase && context.session?.user);
 const typeOf = item => item.material_type || item.ink_type || OTHER;
 const uniqueTh = values => [...new Set(values.filter(Boolean))].sort((a, b) => (a === 'อื่น ๆ') - (b === 'อื่น ๆ') || a.localeCompare(b, 'th'));
@@ -113,10 +128,10 @@ const usedTypes = (category, list) => { const present = new Set(list.map(typeOf)
 // จำนวนวัสดุที่ใช้ตัวเลือกแต่ละค่า และการเปลี่ยนชื่อตามหน้าตั้งค่าระบบ
 const OPTION_COLUMNS = { material_categories: 'category', material_types: 'material_type', material_units: 'unit', material_locations: 'location' };
 export async function loadMaterialsOnce(context) { await fetchMaterials(context); }
-export const materialUseCount = (type, value) => materials.filter(item => item[OPTION_COLUMNS[type]] === value).length;
+export const materialUseCount = (type, value) => new Set(materials.filter(item => item[OPTION_COLUMNS[type]] === value).map(item => item.list_id || item.id)).size;
 export async function renameInMaterials(context, type, previous, next) {
   const column = OPTION_COLUMNS[type]; await fetchMaterials(context);
-  if (usesDb(context)) { const { error } = await context.supabase.from('inventory_materials').update({ [column]: next }).eq(column, previous); if (error) return error.message; }
+  if (usesDb(context)) { const { error } = await context.supabase.from(shared && column !== 'location' ? 'inventory_material_list' : 'inventory_materials').update({ [column]: next }).eq(column, previous); if (error) return error.message; }
   materials.forEach(item => { if (item[column] === previous) item[column] = next; });
   if (!usesDb(context)) saveLocal();
   if (type === 'material_categories' && picked.category === previous) picked.category = next;
@@ -153,7 +168,7 @@ const placeOf = asset => [String(asset.location || '').trim(), withPrefix('ช�
 const colourOf = name => COLOURS.find(([pattern]) => pattern.test(name))?.[1];
 async function fetchMaterials(context) {
   const { supabase, session } = context;
-  mode = 'db'; ready = true; lotsReady = true; storesReady = false; lots = []; slips = [];
+  mode = 'db'; ready = true; lotsReady = true; storesReady = false; shared = false; lots = []; slips = [];
   if (supabase && session?.user) {
     const probe = await supabase.from('inventory_materials').select('id,material_type,reserved_for,counted_at,compatible_models').limit(1);
     ready = probe.error?.code !== '42703';
@@ -162,16 +177,19 @@ async function fetchMaterials(context) {
     lotsReady = !['42P01', 'PGRST205'].includes(lotResult.error?.code); lots = lotResult.data || [];
     const slipResult = await supabase.from('inventory_issue_slips').select('*').order('created_at', { ascending: false }).limit(1000);
     storesReady = !['42P01', 'PGRST205'].includes(slipResult.error?.code); slips = slipResult.data || [];
-    if (!(ready && lotsReady && storesReady) && location.hostname !== LIVE_HOST) mode = 'sample';
+    const listResult = await allRows(() => supabase.from('inventory_material_list').select('*').order('sku'));
+    shared = !['42P01', 'PGRST205'].includes(listResult.error?.code);
+    if (!(ready && lotsReady && storesReady && shared) && location.hostname !== LIVE_HOST) mode = 'sample';
+    else if (shared) return fetchShared(context, listResult);
   } else mode = 'sample';
   if (mode === 'sample') {
-    ready = true; lotsReady = true; storesReady = true;
-    materials = readLocal(DEMO_KEY); movements = readLocal(MOVEMENT_KEY);
-    if (!materials || !movements) { const sample = sampleData(); materials = sample.rows; movements = sample.moves; lots = sampleLots(materials); saveLocal(); }
-    lots = readLocal(LOT_KEY); if (!lots) { lots = sampleLots(materials); saveLocal(); }
-    // ข้อมูลตัวอย่างที่บันทึกไว้ก่อนมีช่องนี้
-    slips = readLocal(SLIP_KEY) || [];
-    materials.forEach(item => { if (item.department === undefined) item.department = sampleStore(item); if (item.compatible_models === undefined) item.compatible_models = MATERIAL_SEED.find(([sku]) => sku === item.sku)?.[6] || null; });
+    ready = true; lotsReady = true; storesReady = true; shared = true;
+    let list = readLocal(DEMO_KEY); let stock = readLocal(STOCK_KEY); movements = readLocal(MOVEMENT_KEY); lots = readLocal(LOT_KEY);
+    const names = knownDepartments(context); const fresh = !list || !stock || !movements || !lots; let seedMoves;
+    if (fresh) { const sample = sampleData(); list = sample.rows; stock = sampleStock(sample.rows, names); seedMoves = sample.moves; }
+    materials = rowsForStores(list, stock, [...new Set([IT, 'งานพัสดุ', ...names, ...stock.map(row => row.department)])]);
+    if (fresh) { movements = seedMoves.map(move => ({ ...move, material_id: `${move.material_id}@${sampleStore(list.find(row => row.id === move.material_id))}` })); lots = sampleLots(materials); }
+    slips = (!fresh && readLocal(SLIP_KEY)) || []; if (fresh) saveLocal();
     return null;
   }
   const [materialResult, movementResult] = await Promise.all([
@@ -182,6 +200,39 @@ async function fetchMaterials(context) {
   materials = materialResult.data || [];
   movements = movementResult.error ? [] : movementResult.data || [];
   return movementResult.error;
+}
+const knownDepartments = context => [...new Set([...(context.catalogs?.departments || []), ...(context.userDepartments || [])])];
+// Supabase ส่งให้ครั้งละไม่เกิน 1,000 แถว
+async function allRows(query) {
+  const data = [];
+  for (let from = 0; ; from += 1000) {
+    const page = await query().range(from, from + 999); if (page.error) return page;
+    data.push(...page.data); if (page.data.length < 1000) return { data, error: null };
+  }
+}
+async function fetchShared({ supabase, ...context }, listResult) {
+  if (listResult.error) return listResult.error;
+  const [stockResult, movementResult] = await Promise.all([
+    allRows(() => supabase.from('inventory_materials').select('id,list_id,department,quantity,minimum_quantity,location,counted_at').order('id')),
+    supabase.from('inventory_movements').select('*').order('created_at', { ascending: false }).limit(300),
+  ]);
+  if (stockResult.error) return stockResult.error;
+  const departments = [...new Set([...knownDepartments(context), ...stockResult.data.map(row => row.department)])];
+  materials = rowsForStores(listResult.data, stockResult.data, departments.length ? departments : ['']);
+  movements = movementResult.data || [];
+  return movementResult.error;
+}
+// รหัสแถวในฐานข้อมูลของวัสดุในคลังนี้ สร้างแถวให้เมื่อคลังใช้วัสดุนี้เป็นครั้งแรก
+async function openedId(context, item) {
+  if (!notOpened(item)) return { id: item.id };
+  const { data, error } = await context.supabase.rpc('open_store_material', { p_list_id: item.list_id, p_department: item.department });
+  return { id: data, error };
+}
+// บันทึกขั้นต่ำ สถานที่ และยอดตั้งต้นของคลังที่เปิดอยู่
+async function saveStoreValues(context, item, values) {
+  const { id, error } = await openedId(context, item); if (error) return { error };
+  const saved = await context.supabase.from('inventory_materials').update(values).eq('id', id).select('id').single();
+  return { id, error: saved.error };
 }
 // ฐานข้อมูลที่ยังไม่ได้รัน migration จะไม่มีคอลัมน์ใหม่
 const forDb = record => { if (ready) return record; const { material_type: _t, reserved_for: _r, compatible_models: _c, ...rest } = record; return rest; };
@@ -198,6 +249,7 @@ export async function renderMaterialsPage(context) {
   const h = context.escapeHtml; const tools = { icon, h, renderIcons, toast, thumb, loadImages: () => loadMaterialImages(context) };
   // ชื่อระบบตามด้วยหน่วยงานของผู้ที่เข้าใช้งาน (กำหนดในหน้าผู้ใช้งาน)
   const ownDepartments = context.userDepartments || [];
+  const addOption = () => (mode === 'sample' && context.supabase ? null : context.addOption); // หน้าตัวอย่างไม่บันทึกลงหน้าตั้งค่าจริง
   const seesAll = !context.supabase || ['super_admin', 'supply_staff', 'it_staff', 'asset_manager'].includes(context.userRole);
   draft = null;
   content.innerHTML = '<div class="materials-loading">กำลังโหลดคลังวัสดุ…</div>';
@@ -209,21 +261,23 @@ export async function renderMaterialsPage(context) {
 
   // หน่วยงานเห็นเฉพาะคลังของตนเอง ผู้ดูแลเลือกดูได้ทุกคลัง
   function storeList() {
+    if (viewAsStore) return [store];
     const own = ownDepartments; const rest = seesAll || !own.length ? inOrder(context.catalogs?.departments, materials.map(item => item.department)) : [];
     return [...new Set([...own, ...rest])];
   }
   function pickStore() {
     if (!storesReady) { store = ''; return; }
     const list = storeList(); if (list.includes(store)) return;
-    const stocked = name => materials.some(item => item.department === name);
+    const stocked = name => materials.some(item => item.department === name && statusOf(item) !== 'none');
     store = list.find(name => ownDepartments.includes(name) && (stocked(name) || !seesAll)) || (list.includes(IT) && stocked(IT) ? IT : list.find(stocked)) || list[0] || ''; chosen.clear();
   }
   function scoped() {
     return inStore().filter(item => (picked.category === ALL || item.category === picked.category) && (!picked.type || typeOf(item) === picked.type));
   }
   function visibleRows() {
+    const base = shared && !draft ? scoped().sort((a, b) => (statusOf(a) === 'none') - (statusOf(b) === 'none')) : scoped(); // รายการที่มียอดในคลังนี้ขึ้นก่อน
     const words = query.trim().split(/\s+/).map(squash).filter(Boolean); const whole = squash(query);
-    return scoped().filter(item => {
+    return base.filter(item => {
       if (status && statusOf(item) !== status) return false;
       if (!whole) return true;
       const text = squash([item.sku, item.name, item.category, typeOf(item), item.location, item.reserved_for, item.compatible_models].join(' '));
@@ -300,9 +354,9 @@ export async function renderMaterialsPage(context) {
 
   function tableHtml(rows) {
     if (!rows.length) return `<div class="ms-empty">${icon('package-open', 28)}<span>${inStore().length ? 'ไม่พบวัสดุที่ตรงกับเงื่อนไข' : `คลัง${h(store)}ยังไม่มีวัสดุ กดเพิ่มวัสดุหรือนำเข้า CSV เพื่อเริ่มใช้งาน`}</span></div>`;
-    if (draft) return `<table class="ms-table ms-count"><thead><tr><th>วัสดุ</th><th>ยอดเดิม</th><th>นับได้</th><th>หน่วยนับ</th><th>ขั้นต่ำ</th><th>สถานที่จัดเก็บ</th></tr></thead><tbody>${rows.map(item => { const d = draft.get(String(item.id)) || {}; const input = (field, value, extra = '') => `<input data-id="${h(item.id)}" data-field="${field}" value="${h(value)}" ${extra}>`; const label = text => `aria-label="${text} ${h(item.name)}"`; return `<tr class="${d.counted !== undefined || d.unit !== undefined || d.minimum !== undefined || d.location !== undefined ? 'changed' : ''}"><td>${nameCell(item, false)}</td><td data-label="ยอดเดิม">${statusOf(item) === 'none' ? '<span class="ms-nostock">—</span>' : amount(item.quantity)}</td><td data-label="นับได้">${input('counted', d.counted ?? '', `type="number" min="0" step="any" inputmode="decimal" placeholder="จำนวน" ${label('นับได้')}`)}</td><td data-label="หน่วยนับ"><select data-id="${h(item.id)}" data-field="unit" data-find="ค้นหาหน่วยนับ" ${label('หน่วยนับ')}>${optionsHtml(h, unitNames(), d.unit ?? item.unit)}</select></td><td data-label="ขั้นต่ำ">${input('minimum', d.minimum ?? Number(item.minimum_quantity), `type="number" min="0" step="any" inputmode="decimal" ${label('ขั้นต่ำ')}`)}</td><td data-label="สถานที่จัดเก็บ"><select data-id="${h(item.id)}" data-field="location" data-find="ค้นหาสถานที่จัดเก็บ" ${label('สถานที่จัดเก็บ')}><option value="">ยังไม่ระบุ</option>${optionsHtml(h, locationNames(), d.location ?? item.location ?? '')}</select></td></tr>`; }).join('')}</tbody></table>`;
+    if (draft) return `<table class="ms-table ms-count"><thead><tr><th>วัสดุ</th><th>ยอดเดิม</th><th>นับได้</th><th>หน่วยนับ</th><th>ขั้นต่ำ</th><th>สถานที่จัดเก็บ</th></tr></thead><tbody>${rows.map(item => { const d = draft.get(String(item.id)) || {}; const input = (field, value, extra = '') => `<input data-id="${h(item.id)}" data-field="${field}" value="${h(value)}" ${extra}>`; const label = text => `aria-label="${text} ${h(item.name)}"`; return `<tr class="${d.counted !== undefined || d.unit !== undefined || d.minimum !== undefined || d.location !== undefined ? 'changed' : ''}"><td>${nameCell(item, false)}</td><td data-label="ยอดเดิม">${statusOf(item) === 'none' ? '<span class="ms-nostock">—</span>' : amount(item.quantity)}</td><td data-label="นับได้">${input('counted', d.counted ?? '', `type="number" min="0" step="any" inputmode="decimal" placeholder="จำนวน" ${label('นับได้')}`)}</td><td data-label="หน่วยนับ">${shared ? h(item.unit) : `<select data-id="${h(item.id)}" data-field="unit" data-find="ค้นหาหน่วยนับ" ${label('หน่วยนับ')}>${optionsHtml(h, unitNames(), d.unit ?? item.unit)}</select>`}</td><td data-label="ขั้นต่ำ">${input('minimum', d.minimum ?? Number(item.minimum_quantity), `type="number" min="0" step="any" inputmode="decimal" ${label('ขั้นต่ำ')}`)}</td><td data-label="สถานที่จัดเก็บ"><select data-id="${h(item.id)}" data-field="location" data-find="ค้นหาสถานที่จัดเก็บ" ${label('สถานที่จัดเก็บ')}><option value="">ยังไม่ระบุ</option>${optionsHtml(h, locationNames(), d.location ?? item.location ?? '')}</select></td></tr>`; }).join('')}</tbody></table>`;
     const manage = canManage(context); const picks = storesReady && manage;
-    return `<table class="ms-table"><thead><tr>${picks ? '<th class="mi-pick"><label class="mi-tick"><input type="checkbox" id="pick-page" aria-label="เลือกทุกรายการในหน้านี้" /></label></th>' : ''}${COLUMNS.map(column => `<th>${column?.label || 'จัดการ'}</th>`).join('')}</tr></thead><tbody>${rows.map(item => `<tr class="${chosen.has(String(item.id)) ? 'picked' : ''}">${picks ? `<td class="mi-pick"><label class="mi-tick"><input type="checkbox" data-pick="${h(item.id)}" aria-label="เลือก ${h(item.name)}" ${chosen.has(String(item.id)) ? 'checked' : ''} ${Number(item.quantity) > 0 ? '' : 'disabled title="ไม่มียอดให้เบิก"'} /></label></td>` : ''}<td>${nameCell(item)}</td><td data-label="ประเภท">${h(typeOf(item))}</td><td data-label="คงเหลือ">${stockCell(item)}</td><td data-label="สถานที่จัดเก็บ">${h(item.location || '—')}</td><td data-label="สถานะ">${badge(item)}${expiryAlert(item)}</td><td><div class="ms-actions">${manage ? actionIcon('receive', 'package-plus', 'รับเข้า', item, `data-movement="receive" data-id="${h(item.id)}"`) + actionIcon('issue', 'package-minus', Number(item.quantity) > 0 ? 'เบิก' : 'ไม่มียอดให้เบิก', item, `data-movement="issue" data-id="${h(item.id)}" ${Number(item.quantity) > 0 ? '' : 'disabled'}`) : ''}${actionIcon('view', 'eye', 'ดูข้อมูล', item, `data-open="${h(item.id)}"`)}${manage ? actionIcon('edit', 'pencil', 'แก้ไข', item, `data-edit-item="${h(item.id)}"`) : ''}</div></td></tr>`).join('')}</tbody></table>`;
+    return `<table class="ms-table"><thead><tr>${picks ? '<th class="mi-pick"><label class="mi-tick"><input type="checkbox" id="pick-page" aria-label="เลือกทุกรายการในหน้านี้" /></label></th>' : ''}${COLUMNS.map(column => `<th>${column?.label || 'จัดการ'}</th>`).join('')}</tr></thead><tbody>${rows.map(item => `<tr class="${chosen.has(String(item.id)) ? 'picked' : ''}">${picks ? `<td class="mi-pick"><label class="mi-tick"><input type="checkbox" data-pick="${h(item.id)}" aria-label="เลือก ${h(item.name)}" ${chosen.has(String(item.id)) ? 'checked' : ''} ${Number(item.quantity) > 0 ? '' : 'disabled title="ไม่มียอดให้เบิก"'} /></label></td>` : ''}<td>${nameCell(item)}</td><td data-label="ประเภท">${h(typeOf(item))}</td><td data-label="คงเหลือ">${stockCell(item)}</td><td data-label="สถานที่จัดเก็บ">${h(item.location || '—')}</td><td data-label="สถานะ">${badge(item)}${expiryAlert(item)}</td><td><div class="ms-actions">${manage ? actionIcon('receive', 'package-plus', 'รับเข้า', item, `data-movement="receive" data-id="${h(item.id)}"`) + actionIcon('issue', 'package-minus', Number(item.quantity) > 0 ? 'เบิก' : 'ไม่มียอดให้เบิก', item, `data-movement="issue" data-id="${h(item.id)}" ${Number(item.quantity) > 0 ? '' : 'disabled'}`) : ''}${actionIcon('view', 'eye', 'ดูข้อมูล', item, `data-open="${h(item.id)}"`)}${canEditList(context) ? actionIcon('edit', 'pencil', 'แก้ไข', item, `data-edit-item="${h(item.id)}"`) : ''}</div></td></tr>`).join('')}</tbody></table>`;
   }
 
   function movementHtml(list, withName = true) { return list.map(move => {
@@ -314,13 +368,14 @@ export async function renderMaterialsPage(context) {
   function renderPage() {
     if (!content.isConnected) return;
     const manage = canManage(context);
-    content.innerHTML = `<div class="page-heading materials-heading"><div><span class="section-kicker">MATERIALS CONTROL</span><h1>${h(['ระบบบริหารจัดการคลังวัสดุ', storesReady ? store : ownDepartments.join(' / ')].filter(Boolean).join(' '))}</h1><p>วัสดุคอมพิวเตอร์และวัสดุสำนักงาน แยกตามประเภท พร้อมยอดคงเหลือ การรับเข้า และการเบิกจ่าย</p></div><div class="heading-actions">${manage && !draft ? `${ready ? `<button class="button secondary" id="start-count">${icon('clipboard-check', 16)} นับยอด</button>` : ''}<button class="button secondary" id="import-materials">${icon('file-up', 16)} นำเข้า CSV</button><button class="button primary" id="add-material">${icon('plus', 17)} เพิ่มวัสดุ</button>` : ''}<input id="materials-file" type="file" accept=".csv,text/csv" hidden /></div></div>
-      ${mode === 'sample' ? `<div class="ms-sample">${icon('info', 17)}<span><b>หน้าตัวอย่าง</b> ชื่อวัสดุ ${MATERIAL_SEED.length} รายการมาจากไฟล์ Excel ส่วนยอดคงเหลือ ขั้นต่ำ และประวัติเป็นตัวเลขสมมุติ ลองกดได้ ไม่กระทบข้อมูลจริง</span><button type="button" id="reset-sample">เริ่มใหม่</button></div>` : ''}
-      ${storesReady && !draft ? `<div class="mi-store"><span>${icon('warehouse', 19)} คลังของหน่วยงาน</span>${storeList().length > 1 ? `<select id="pick-store" data-find="ค้นหาหน่วยงาน" aria-label="เลือกคลังของหน่วยงาน">${optionsHtml(h, storeList(), store, { icon: () => 'landmark', count: name => materials.filter(item => item.department === name).length })}</select>` : `<strong>${h(store)}</strong>`}<small>${inStore().length} รายการในคลัง</small></div>` : ''}
+    content.innerHTML = `<div class="page-heading materials-heading"><div><span class="section-kicker">MATERIALS CONTROL</span><h1>${h(['ระบบบริหารจัดการคลังวัสดุ', storesReady ? store : ownDepartments.join(' / ')].filter(Boolean).join(' '))}</h1><p>วัสดุคอมพิวเตอร์และวัสดุสำนักงาน แยกตามประเภท พร้อมยอดคงเหลือ การรับเข้า และการเบิกจ่าย</p></div><div class="heading-actions">${manage && !draft ? `${ready ? `<button class="button secondary" id="start-count">${icon('clipboard-check', 16)} นับยอด</button>` : ''}` : ''}${canEditList(context) && !draft ? `<button class="button secondary" id="import-materials">${icon('file-up', 16)} นำเข้า CSV</button><button class="button primary" id="add-material">${icon('plus', 17)} เพิ่มวัสดุ</button>` : ''}<input id="materials-file" type="file" accept=".csv,text/csv" hidden /></div></div>
+      ${mode === 'sample' ? `<div class="ms-sample">${icon('info', 17)}<span><b>หน้าตัวอย่าง</b> ชื่อวัสดุ ${MATERIAL_SEED.length} รายการมาจากไฟล์ Excel ส่วนยอดคงเหลือ ขั้นต่ำ และประวัติเป็นตัวเลขสมมุติ ลองกดได้ ไม่กระทบข้อมูลจริง</span><span class="mc-view" role="group" aria-label="ลองดูตามสิทธิ์"><button type="button" data-view="" aria-pressed="${!viewAsStore}">ผู้ดูแลรายการ</button><button type="button" data-view="store" aria-pressed="${viewAsStore}">หน่วยงาน</button></span><button type="button" id="reset-sample">เริ่มใหม่</button></div>` : ''}
+      ${storesReady && !draft ? `<div class="mi-store"><span>${icon('warehouse', 19)} คลังของหน่วยงาน</span>${storeList().length > 1 ? `<select id="pick-store" data-find="ค้นหาหน่วยงาน" aria-label="เลือกคลังของหน่วยงาน">${optionsHtml(h, storeList(), store, { icon: () => 'landmark', count: name => materials.filter(item => item.department === name && (!shared || statusOf(item) !== 'none')).length })}</select>` : `<strong>${h(store)}</strong>`}<small>${shared ? `มียอดในคลัง ${inStore().filter(item => statusOf(item) !== 'none').length} จากรายการกลาง ${inStore().length} รายการ` : `${inStore().length} รายการในคลัง`}</small></div>` : ''}
+      ${shared && !draft && canManage(context) && !canEditList(context) ? `<div class="mc-note">${icon('lock', 16)}<span><b>ชื่อและภาพวัสดุใช้ร่วมกันทุกหน่วยงาน</b> กำหนดโดยผู้ดูแลระบบ เจ้าหน้าที่ไอที และเจ้าหน้าที่พัสดุ หน่วยงานรับเข้า เบิก และนับยอดของตนเองได้</span></div>` : ''}
       ${lotsReady && !draft ? '<div class="ml-tabs" role="tablist" aria-label="มุมมองคลังวัสดุ"></div>' : ''}
       <section class="ms-stats" aria-label="สรุปคลังวัสดุ"></section>
       <section class="ms-layout"><div class="ms-sidebar"></div>
-        <div class="panel asset-panel ms-panel"><div class="ms-head"><div><h3></h3><p></p></div><div class="materials-tools"><button type="button" id="download-template" class="button secondary">${icon('download', 15)} แบบฟอร์ม CSV</button><button type="button" id="export-materials" class="button secondary">${icon('file-down', 15)} ส่งออก</button></div></div>
+        <div class="panel asset-panel ms-panel"><div class="ms-head"><div><h3></h3><p></p></div><div class="materials-tools">${!shared || canEditList(context) ? `<button type="button" id="download-template" class="button secondary">${icon('download', 15)} แบบฟอร์ม CSV</button>` : ''}<button type="button" id="export-materials" class="button secondary">${icon('file-down', 15)} ส่งออก</button></div></div>
           <div class="ms-toolbar"><label class="search-box">${icon('search', 16)}<input id="material-search" type="search" placeholder="ค้นหาชื่อ รุ่น รหัส เช่น CE285A" value="${h(query)}" /></label><button type="button" class="filter-button" id="refresh-materials">${icon('rotate-cw', 15)} รีเฟรช</button></div>
           <div class="table-scroll ms-scroll"></div><div class="table-bottom"></div></div></section>
       ${storesReady && canManage(context) && !draft ? '<div class="mi-bar" hidden></div>' : ''}
@@ -448,9 +503,10 @@ export async function renderMaterialsPage(context) {
     $('#start-count')?.addEventListener('click', () => { draft = new Map(); renderPage(); });
     $('#cancel-count')?.addEventListener('click', () => { draft = null; renderPage(); });
     $('#save-count')?.addEventListener('click', saveCount);
-    $('#reset-sample')?.addEventListener('click', async () => { localStorage.removeItem(DEMO_KEY); localStorage.removeItem(MOVEMENT_KEY); localStorage.removeItem(LOT_KEY); localStorage.removeItem(SLIP_KEY); chosen.clear(); draft = null; await refreshAndRender(); toast('คืนข้อมูลตัวอย่างแล้ว'); });
+    content.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => { viewAsStore = button.dataset.view === 'store'; draft = null; renderPage(); content.querySelector('[data-view][aria-pressed=true]').focus(); }));
+    $('#reset-sample')?.addEventListener('click', async () => { localStorage.removeItem(DEMO_KEY); localStorage.removeItem(STOCK_KEY); localStorage.removeItem(MOVEMENT_KEY); localStorage.removeItem(LOT_KEY); localStorage.removeItem(SLIP_KEY); chosen.clear(); draft = null; await refreshAndRender(); toast('คืนข้อมูลตัวอย่างแล้ว'); });
     const storePick = $('#pick-store'); if (storePick) { prettySelects(storePick.parentElement); storePick.addEventListener('change', () => { store = storePick.value; chosen.clear(); picked = { category: ALL, type: '' }; status = ''; expiry = ''; query = ''; renderPage(); }); }
-    $('#download-template').addEventListener('click', downloadTemplate);
+    $('#download-template')?.addEventListener('click', downloadTemplate);
     $('#export-materials').addEventListener('click', () => {
       if (tab !== 'lots' || !lotsReady || draft) return exportMaterials();
       csvFile(`CKR-materials-expiry-${today()}.csv`, [['รหัสวัสดุ', 'ชื่อวัสดุ', 'ประเภท', 'วันที่รับ', 'วันหมดอายุ', 'คงเหลือ', 'หน่วย', 'สถานะ', 'อายุที่เหลือ'], ...lotRows().map(row => [row.item.sku, row.item.name, typeOf(row.item), thaiDate(row.received_on), thaiDate(row.expires_on), row.remaining, row.item.unit, EXPIRY[row.key].label, leftText(row)])]);
@@ -484,7 +540,9 @@ export async function renderMaterialsPage(context) {
     if (bad) return toast(`ตรวจจำนวนและหน่วยนับของ ${materials.find(item => String(item.id) === bad.id)?.name}`, true);
     const button = content.querySelector('#save-count'); button.disabled = true;
     if (usesDb(context)) {
-      const { error } = await context.supabase.rpc('record_material_counts', { p_rows: rows });
+      const opened = await Promise.all(rows.map(row => openedId(context, materials.find(item => String(item.id) === row.id))));
+      const failed = opened.find(result => result.error);
+      const { error } = failed || await context.supabase.rpc('record_material_counts', { p_rows: rows.map((row, index) => ({ ...row, id: opened[index].id })) });
       if (error) { button.disabled = false; return toast(`บันทึกยอดไม่สำเร็จ: ${error.message}`, true); }
     } else {
       const now = new Date().toISOString();
@@ -508,9 +566,9 @@ export async function renderMaterialsPage(context) {
   // ---------- รายละเอียดและประวัติของวัสดุ ----------
   async function openDetail(id) {
     const item = materials.find(row => String(row.id) === String(id)); if (!item) return;
-    const modal = document.createElement('div'); modal.className = 'modal-backdrop'; const manage = canManage(context);
+    const modal = document.createElement('div'); modal.className = 'modal-backdrop'; const manage = canEditList(context);
     const line = (label, value) => `<div class="axd-row"><span>${label}</span><em>${value}</em></div>`;
-    modal.innerHTML = `<section class="asset-modal materials-modal af axd ms-detail" role="dialog" aria-modal="true" aria-label="${h(item.name)}"><header class="af-head axd-head"><div class="axd-head-text"><h2 class="ms-title"><span>${h(item.name)}</span>${manage ? `<button type="button" data-rename title="แก้ไขชื่อวัสดุ" aria-label="แก้ไขชื่อวัสดุ">${icon('pencil', 15)}</button>` : ''}</h2><p>${h(item.sku || '')}</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">×</button></header><div class="af-body"><div class="ms-hero">${photoHtml(item, manage)}<div class="ms-hero-info"><div class="ms-hero-stock">${stockCell(item)}${statusOf(item) === 'none' ? '' : badge(item)}</div>${line('หมวดหมู่', h(item.category))}${line('ประเภท', h(typeOf(item)))}${line('หน่วยนับ', h(item.unit))}${line('จำนวนขั้นต่ำ', amount(item.minimum_quantity))}${line('สถานที่จัดเก็บ', h(item.location || '—'))}${line('ผู้เบิกได้', item.reserved_for ? `เฉพาะ${h(item.reserved_for)}` : 'ทุกหน่วยงาน')}</div></div>${machinesHtml(item)}<div class="axd-grid">${line('รายละเอียด', h(item.description || '—'))}${line('อัปเดตล่าสุด', stamp(item.updated_at))}</div>${lotsHtml(item)}<h3 class="ms-sub">ประวัติรับเข้าและเบิกจ่าย</h3><div class="ms-moves one">กำลังโหลด…</div></div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ปิด</button>${manage ? `<button type="button" class="button primary" data-edit>${icon('pencil', 16)} แก้ไขข้อมูล</button>` : ''}</div></section>`;
+    modal.innerHTML = `<section class="asset-modal materials-modal af axd ms-detail" role="dialog" aria-modal="true" aria-label="${h(item.name)}"><header class="af-head axd-head"><div class="axd-head-text"><h2 class="ms-title"><span>${h(item.name)}</span>${manage ? `<button type="button" data-rename title="แก้ไขชื่อวัสดุ" aria-label="แก้ไขชื่อวัสดุ">${icon('pencil', 15)}</button>` : ''}</h2><p>${h(item.sku || '')}</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">×</button></header><div class="af-body"><div class="ms-hero">${photoHtml(item, manage)}<div class="ms-hero-info"><div class="ms-hero-stock">${stockCell(item)}${statusOf(item) === 'none' ? '' : badge(item)}</div>${line('หมวดหมู่', h(item.category))}${line('ประเภท', h(typeOf(item)))}${line('หน่วยนับ', h(item.unit))}${line('จำนวนขั้นต่ำ', amount(item.minimum_quantity))}${line('สถานที่จัดเก็บ', h(item.location || '—'))}${line('ผู้เบิกได้', item.reserved_for ? `เฉพาะ${h(item.reserved_for)}` : 'ทุกหน่วยงาน')}</div></div>${machinesHtml(item)}<div class="axd-grid">${line('รายละเอียด', h(item.description || '—'))}${line('อัปเดตล่าสุด', stamp(item.updated_at))}</div>${lotsHtml(item)}<h3 class="ms-sub">ประวัติรับเข้าและเบิกจ่าย</h3><div class="ms-moves one">กำลังโหลด…</div></div><div class="modal-actions af-foot">${shared && !manage ? `<span class="mc-lock">${icon('lock', 14)} ชื่อและภาพใช้ร่วมกันทุกหน่วยงาน</span>` : ''}<button type="button" class="button secondary" data-close>ปิด</button>${manage ? `<button type="button" class="button primary" data-edit>${icon('pencil', 16)} แก้ไขข้อมูล</button>` : ''}</div></section>`;
     document.body.append(modal); renderIcons(); loadMaterialImages(context);
     const close = () => modal.remove();
     modal.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', close));
@@ -521,7 +579,7 @@ export async function renderMaterialsPage(context) {
     modal.querySelectorAll('[data-lot]').forEach(button => button.addEventListener('click', () => openLotForm(item.id, button.dataset.lot, () => { close(); openDetail(item.id); })));
     modal.querySelectorAll('[data-asset]').forEach(button => button.addEventListener('click', () => context.openAsset?.(button.dataset.asset)));
     let list = movements.filter(move => String(move.material_id) === String(item.id)); let failed = '';
-    if (usesDb(context)) { const { data, error } = await context.supabase.from('inventory_movements').select('*').eq('material_id', item.id).order('created_at', { ascending: false }).limit(50); list = data || []; failed = error?.message || ''; }
+    if (usesDb(context) && !notOpened(item)) { const { data, error } = await context.supabase.from('inventory_movements').select('*').eq('material_id', item.id).order('created_at', { ascending: false }).limit(50); list = data || []; failed = error?.message || ''; }
     modal.querySelector('.ms-moves').innerHTML = failed ? `<div class="chart-empty">โหลดประวัติไม่ได้: ${h(failed)}</div>` : movementHtml(list, false) || '<div class="chart-empty">ยังไม่มีการรับเข้าหรือเบิกจ่าย</div>';
     renderIcons();
   }
@@ -533,7 +591,7 @@ export async function renderMaterialsPage(context) {
     const kind = typeOf(item) === 'ดรัม' ? 'ดรัม' : 'หมึก';
     const chips = models.map(model => `<li class="${model.owned ? 'owned' : ''}">${icon(model.owned ? 'circle-check' : 'printer', 18)}<span>${h(model.name)}${model.owned ? `<small>มีในทะเบียน ${model.owned} เครื่อง</small>` : ''}</span></li>`).join('');
     const machine = asset => `<button type="button" class="ms-machine" data-asset="${h(asset.id)}">${icon('printer', 17)}<span><strong>${h(asset.name || '—')}</strong><small>${h([asset.asset_code || 'ไม่มีเลขครุภัณฑ์', placeOf(asset)].filter(Boolean).join(' '))}</small>${asset.assignee ? `<small>ผู้รับผิดชอบ ${h(asset.assignee)}</small>` : ''}${differs(asset) ? `<small class="ms-differs">ทะเบียนบันทึกหมึก ${h(asset.ink_model || '—')} ดรัม ${h(asset.drum_model || '—')}</small>` : ''}</span><em>${h(context.statusOf?.(asset) || asset.status || '')}</em></button>`;
-    return `<section class="ms-fit"><h3 class="ms-sub">${kind}รุ่นนี้ใช้กับเครื่องพิมพ์</h3>${chips ? `<ul class="ms-models">${chips}</ul>` : `<p class="ms-hint">ยังไม่ได้ระบุรุ่นเครื่อง${canManage(context) ? ' เพิ่มได้ที่ปุ่มแก้ไขข้อมูล' : ''}</p>`}
+    return `<section class="ms-fit"><h3 class="ms-sub">${kind}รุ่นนี้ใช้กับเครื่องพิมพ์</h3>${chips ? `<ul class="ms-models">${chips}</ul>` : `<p class="ms-hint">ยังไม่ได้ระบุรุ่นเครื่อง${canEditList(context) ? ' เพิ่มได้ที่ปุ่มแก้ไขข้อมูล' : ''}</p>`}
       <h3 class="ms-sub">หน่วยงานที่มีเครื่องใช้${kind}รุ่นนี้ ${active.length ? `<small>${active.length} เครื่อง ใน ${departments.length} หน่วยงาน</small>` : ''}</h3>
       ${departments.map(([name, list]) => `<div class="ms-dept"><h4>${icon('landmark', 15)}<span>${h(name)}</span><b>${list.length} เครื่อง</b></h4>${list.map(machine).join('')}</div>`).join('') || '<p class="ms-hint">ไม่พบเครื่องที่ใช้รุ่นนี้ในทะเบียนครุภัณฑ์</p>'}
       ${retired.length ? `<p class="ms-hint">ไม่นับเครื่องที่แทงจำหน่ายแล้ว ${retired.length} เครื่อง</p>` : ''}</section>`;
@@ -557,20 +615,25 @@ export async function renderMaterialsPage(context) {
     form.addEventListener('submit', async event => {
       event.preventDefault(); const name = input.value.trim(); if (!name) return toast('กรอกชื่อวัสดุ', true);
       if (name === item.name) return restore();
-      if (materials.some(row => row !== item && squash(row.name) === squash(name))) return toast('มีวัสดุชื่อนี้อยู่แล้ว', true);
+      if (materials.some(row => row !== item && (!shared || row.list_id !== item.list_id) && squash(row.name) === squash(name))) return toast('มีวัสดุชื่อนี้อยู่แล้ว', true);
       const submit = form.querySelector('[type=submit]'); submit.disabled = true;
-      if (usesDb(context)) { const { error } = await context.supabase.from('inventory_materials').update({ name }).eq('id', item.id).select('id').single(); if (error) { submit.disabled = false; return toast(`แก้ไขชื่อไม่สำเร็จ: ${error.message}`, true); } }
-      item.name = name; item.updated_at = new Date().toISOString(); if (!usesDb(context)) saveLocal();
-      restore(); modal.querySelector('.ms-detail').setAttribute('aria-label', name); drawBody(); toast('แก้ไขชื่อวัสดุแล้ว');
+      if (usesDb(context)) { const { error } = await (shared ? context.supabase.from('inventory_material_list').update({ name }).eq('id', item.list_id) : context.supabase.from('inventory_materials').update({ name }).eq('id', item.id)).select('id').single(); if (error) { submit.disabled = false; return toast(`แก้ไขชื่อไม่สำเร็จ: ${error.message}`, true); } }
+      (shared ? sameInAllStores(materials, item) : [item]).forEach(row => { row.name = name; row.updated_at = new Date().toISOString(); }); if (!usesDb(context)) saveLocal();
+      restore(); modal.querySelector('.ms-detail').setAttribute('aria-label', name); drawBody(); toast(shared ? 'แก้ไขชื่อแล้ว ทุกหน่วยงานเห็นชื่อใหม่นี้' : 'แก้ไขชื่อวัสดุแล้ว');
     });
   }
 
+  function addToAllStores(listed) {
+    const now = new Date().toISOString(); const departments = [...new Set(materials.map(row => row.department))];
+    materials.unshift(...rowsForStores([{ created_at: now, updated_at: now, ...listed, id: `mat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}` }], [], departments));
+  }
   function openMaterialForm(seed = {}, existing = null) {
-    const canAdd = label => (context.addOption ? `data-add="${label}"` : '');
+    const canAdd = label => (addOption() ? `data-add="${label}"` : '');
     if (existing) seed = existing; else seed = { category: picked.category === ALL ? '' : picked.category, material_type: picked.type, ...seed };
+    const stocks = !shared || canManage(context); // ไอทีที่ไม่ได้ดูแลคลังนี้แก้ได้เฉพาะรายการกลาง
     const saveLabel = existing ? `${icon('check', 16)} บันทึกการแก้ไข` : `${icon('plus', 16)} บันทึกวัสดุ`;
     const modal = document.createElement('div'); modal.className = 'modal-backdrop';
-    modal.innerHTML = `<section class="asset-modal materials-modal af" role="dialog" aria-modal="true" aria-labelledby="mf-title"><header class="af-head"><div class="af-head-icon">${icon(existing ? 'pencil' : 'package-plus', 22)}</div><div class="af-head-text"><span class="section-kicker">MATERIALS REGISTRY</span><h2 id="mf-title">${existing ? 'แก้ไขข้อมูลวัสดุ' : 'เพิ่มวัสดุเข้าคลัง'}</h2><p>กรอกข้อมูลวัสดุ ช่องที่มี <b>*</b> จำเป็นต้องกรอก</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">×</button></header><form class="af-form"><div class="af-body"><section class="af-section"><div class="af-section-title"><span class="af-step">1</span><div><h3>ข้อมูลวัสดุ</h3><p>รหัส ชื่อ หมวดหมู่ และประเภท</p></div></div><div class="form-grid af-grid"><div class="field"><label class="field-label">รหัสวัสดุ</label><input name="sku" value="${context.escapeHtml(seed.sku || '')}" placeholder="เช่น MAT-001" /></div><div class="field"><label class="field-label">ชื่อวัสดุ <b>*</b></label><input name="name" value="${context.escapeHtml(seed.name || '')}" required placeholder="ชื่อวัสดุหรืออุปกรณ์" /></div><div class="field"><label class="field-label">หมวดหมู่ <b>*</b></label><select name="category" data-soft data-find="ค้นหาหมวดหมู่" ${canAdd('เพิ่มหมวดหมู่')}>${optionsHtml(context.escapeHtml, categoryNames(), seed.category || '', { icon: name => categoryLook(name).icon, color: name => categoryLook(name).color, placeholder: 'เลือกหมวดหมู่' })}</select></div><div class="field"><label class="field-label">ประเภท</label><select name="material_type" data-soft data-find="ค้นหาประเภท" ${canAdd('เพิ่มประเภท')}></select></div><div class="field af-span-2"><label class="field-label">เบิกได้เฉพาะหน่วยงาน</label><select name="reserved_for" data-soft data-find="ค้นหาหน่วยงาน"><option value="">ทุกหน่วยงานเบิกได้</option>${optionsHtml(context.escapeHtml, inOrder(context.catalogs?.departments, []), seed.reserved_for || '', { icon: () => 'landmark' })}</select></div><div class="field af-span-2" data-models hidden><label class="field-label">ใช้กับเครื่องพิมพ์รุ่น</label><div class="mp"></div><div class="mp-use"></div></div><div class="field af-span-2"><label class="field-label">รายละเอียด</label><input name="description" value="${context.escapeHtml(seed.description || '')}" placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)" /></div></div></section><section class="af-section"><div class="af-section-title"><span class="af-step">2</span><div><h3>จำนวนและการจัดเก็บ</h3><p>หน่วยนับ ยอดตั้งต้น จุดแจ้งเตือน และสถานที่เก็บ</p></div></div><div class="form-grid af-grid"><div class="field"><label class="field-label">หน่วยนับ <b>*</b></label><select name="unit" data-soft data-find="ค้นหาหน่วยนับ" ${canAdd('เพิ่มหน่วยนับ')}>${optionsHtml(context.escapeHtml, unitNames(), seed.unit || 'ชิ้น')}</select></div>${existing ? '' : `<div class="field"><label class="field-label">จำนวนรับเข้าเริ่มต้น</label><input name="initial_quantity" type="number" min="0" step="0.001" value="0" /></div>`}${existing || !lotsReady ? '' : `<div class="ml-dates af-span-2" data-dates hidden><div class="form-grid af-grid">${dateFieldsHtml()}</div></div>`}<div class="field"><label class="field-label">จำนวนขั้นต่ำ (แจ้งเตือนเมื่อเหลือเท่านี้หรือน้อยกว่า)</label><input name="minimum_quantity" type="number" min="0" step="0.001" value="${Number(seed.minimum_quantity ?? 0)}" /></div><div class="field"><label class="field-label">สถานที่จัดเก็บ</label><select name="location" data-soft data-find="ค้นหาสถานที่จัดเก็บ" ${canAdd('เพิ่มสถานที่')}><option value="">ยังไม่ระบุ</option>${optionsHtml(context.escapeHtml, locationNames(), seed.location || '', { icon: () => 'map-pin' })}</select></div></div></section><section class="af-section"><div class="af-section-title"><span class="af-step">3</span><div><h3>ภาพวัสดุ</h3><p>แนบได้สูงสุด 5 ภาพ (ไม่บังคับ) ภาพแรกเป็นภาพหลักที่แสดงในตาราง</p></div></div><div class="form-grid af-grid"><div class="field image-field material-image-field af-span-2"></div></div></section></div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ยกเลิก</button><button type="submit" class="button primary">${saveLabel}</button></div></form></section>`;
+    modal.innerHTML = `<section class="asset-modal materials-modal af" role="dialog" aria-modal="true" aria-labelledby="mf-title"><header class="af-head"><div class="af-head-icon">${icon(existing ? 'pencil' : 'package-plus', 22)}</div><div class="af-head-text"><span class="section-kicker">MATERIALS REGISTRY</span><h2 id="mf-title">${existing ? 'แก้ไขข้อมูลวัสดุ' : shared ? 'เพิ่มวัสดุในรายการกลาง' : 'เพิ่มวัสดุเข้าคลัง'}</h2><p>กรอกข้อมูลวัสดุ ช่องที่มี <b>*</b> จำเป็นต้องกรอก</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">×</button></header><form class="af-form"><div class="af-body">${shared ? `<div class="mc-note">${icon('share-2', 16)}<span><b>ใช้ร่วมกันทุกหน่วยงาน</b> ${existing ? 'เมื่อบันทึก ชื่อ ภาพ และรายละเอียดจะเปลี่ยนในคลังของทุกหน่วยงาน' : 'เมื่อบันทึก วัสดุนี้จะแสดงในคลังของทุกหน่วยงาน'}</span></div>` : ''}<section class="af-section"><div class="af-section-title"><span class="af-step">1</span><div><h3>ข้อมูลวัสดุ</h3><p>รหัส ชื่อ หมวดหมู่ และประเภท</p></div></div><div class="form-grid af-grid"><div class="field"><label class="field-label">รหัสวัสดุ</label><input name="sku" value="${context.escapeHtml(seed.sku || '')}" placeholder="เช่น MAT-001" /></div><div class="field"><label class="field-label">ชื่อวัสดุ <b>*</b></label><input name="name" value="${context.escapeHtml(seed.name || '')}" required placeholder="ชื่อวัสดุหรืออุปกรณ์" /></div><div class="field"><label class="field-label">หมวดหมู่ <b>*</b></label><select name="category" data-soft data-find="ค้นหาหมวดหมู่" ${canAdd('เพิ่มหมวดหมู่')}>${optionsHtml(context.escapeHtml, categoryNames(), seed.category || '', { icon: name => categoryLook(name).icon, color: name => categoryLook(name).color, placeholder: 'เลือกหมวดหมู่' })}</select></div><div class="field"><label class="field-label">ประเภท</label><select name="material_type" data-soft data-find="ค้นหาประเภท" ${canAdd('เพิ่มประเภท')}></select></div><div class="field af-span-2"><label class="field-label">เบิกได้เฉพาะหน่วยงาน</label><select name="reserved_for" data-soft data-find="ค้นหาหน่วยงาน"><option value="">ทุกหน่วยงานเบิกได้</option>${optionsHtml(context.escapeHtml, inOrder(context.catalogs?.departments, []), seed.reserved_for || '', { icon: () => 'landmark' })}</select></div><div class="field af-span-2" data-models hidden><label class="field-label">ใช้กับเครื่องพิมพ์รุ่น</label><div class="mp"></div><div class="mp-use"></div></div><div class="field af-span-2"><label class="field-label">รายละเอียด</label><input name="description" value="${context.escapeHtml(seed.description || '')}" placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)" /></div></div></section><section class="af-section"><div class="af-section-title"><span class="af-step">2</span><div><h3>${stocks ? 'จำนวนและการจัดเก็บ' : 'หน่วยนับ'}</h3><p>${!shared ? 'หน่วยนับ ยอดตั้งต้น จุดแจ้งเตือน และสถานที่เก็บ' : stocks ? `หน่วยนับใช้ร่วมกันทุกหน่วยงาน ส่วนจำนวนและสถานที่เป็นของคลัง${h(store)}` : 'ใช้ร่วมกันทุกหน่วยงาน'}</p></div></div><div class="form-grid af-grid"><div class="field"><label class="field-label">หน่วยนับ <b>*</b></label><select name="unit" data-soft data-find="ค้นหาหน่วยนับ" ${canAdd('เพิ่มหน่วยนับ')}>${optionsHtml(context.escapeHtml, unitNames(), seed.unit || 'ชิ้น')}</select></div>${existing || !stocks ? '' : `<div class="field"><label class="field-label">จำนวนรับเข้าเริ่มต้น</label><input name="initial_quantity" type="number" min="0" step="0.001" value="0" /></div>`}${existing || !lotsReady || !stocks ? '' : `<div class="ml-dates af-span-2" data-dates hidden><div class="form-grid af-grid">${dateFieldsHtml()}</div></div>`}${stocks ? `<div class="field"><label class="field-label">จำนวนขั้นต่ำ (แจ้งเตือนเมื่อเหลือเท่านี้หรือน้อยกว่า)</label><input name="minimum_quantity" type="number" min="0" step="0.001" value="${Number(seed.minimum_quantity ?? 0)}" /></div><div class="field"><label class="field-label">สถานที่จัดเก็บ</label><select name="location" data-soft data-find="ค้นหาสถานที่จัดเก็บ" ${canAdd('เพิ่มสถานที่')}><option value="">ยังไม่ระบุ</option>${optionsHtml(context.escapeHtml, locationNames(), seed.location || '', { icon: () => 'map-pin' })}</select></div>` : ''}</div></section><section class="af-section"><div class="af-section-title"><span class="af-step">3</span><div><h3>ภาพวัสดุ</h3><p>แนบได้สูงสุด 5 ภาพ (ไม่บังคับ) ภาพแรกเป็นภาพหลักที่แสดงในตาราง</p></div></div><div class="form-grid af-grid"><div class="field image-field material-image-field af-span-2"></div></div></section></div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ยกเลิก</button><button type="submit" class="button primary">${saveLabel}</button></div></form></section>`;
     document.body.append(modal); renderIcons();
     const categoryInput = modal.querySelector('[name=category]');
     const typeSelect = modal.querySelector('[name=material_type]');
@@ -593,17 +656,20 @@ export async function renderMaterialsPage(context) {
       const submit = event.currentTarget.querySelector('[type=submit]'); const data = Object.fromEntries(new FormData(event.currentTarget));
       const material = { sku: String(data.sku || '').trim() || existing?.sku || `MAT-${Date.now()}`, name: String(data.name || '').trim(), category: String(data.category || '').trim(), material_type: String(data.material_type || '').trim() || null, reserved_for: String(data.reserved_for || '').trim() || null, compatible_models: modal.querySelector('[data-models]').hidden ? null : String(data.compatible_models || '').trim() || null, unit: String(data.unit || '').trim(), quantity: 0, minimum_quantity: Number(data.minimum_quantity) || 0, location: String(data.location || '').trim() || null, description: String(data.description || '').trim() || null };
       if (!material.name || !material.category || !material.unit) return toast('กรอกชื่อวัสดุ หมวดหมู่ และหน่วยนับให้ครบ', true);
+      const same = shared ? materials.filter(row => row.list_id !== existing?.list_id) : [];
+      if (same.some(row => row.sku === material.sku)) return toast(`มีรหัส ${material.sku} ในรายการกลางแล้ว`, true);
+      if (same.some(row => squash(row.name) === squash(material.name))) return toast('มีวัสดุชื่อนี้ในรายการกลางแล้ว', true);
       const dated = Boolean(dates && !dates.hidden);
       if (dated && Number(data.initial_quantity) > 0 && dateError(data)) return toast(dateError(data), true);
       if (dated && data.expires_on && !(Number(data.initial_quantity) > 0)) return toast('กรอกจำนวนรับเข้าเริ่มต้น เพื่อเก็บวันหมดอายุของรอบนี้', true);
       // ค่าที่พิมพ์เพิ่มในฟอร์มถูกบันทึกเป็นตัวเลือกในหน้าตั้งค่าระบบด้วย
       const settings = context.catalogs || {};
       submit.disabled = true;
-      if (context.addOption) {
-        if (!(settings.material_categories || []).includes(material.category)) await context.addOption('material_categories', material.category);
-        if (material.material_type && !context.typesOf(material.category).includes(material.material_type)) await context.addOption('material_types', material.material_type, material.category);
-        if (!(settings.material_units || []).includes(material.unit)) await context.addOption('material_units', material.unit);
-        if (material.location && !(settings.material_locations || []).includes(material.location)) await context.addOption('material_locations', material.location);
+      if (addOption()) {
+        if (!(settings.material_categories || []).includes(material.category)) await addOption()('material_categories', material.category);
+        if (material.material_type && !context.typesOf(material.category).includes(material.material_type)) await addOption()('material_types', material.material_type, material.category);
+        if (!(settings.material_units || []).includes(material.unit)) await addOption()('material_units', material.unit);
+        if (material.location && !(settings.material_locations || []).includes(material.location)) await addOption()('material_locations', material.location);
         context.catalogs = context.getCatalogs?.() || settings;
       }
       const startQty = existing ? 0 : Number(data.initial_quantity) || 0;
@@ -620,20 +686,33 @@ export async function renderMaterialsPage(context) {
           if (uploadError) return fail(`อัปโหลดภาพไม่สำเร็จ: ${uploadError.message}`);
           uploaded.push(path); paths.push(path);
         }
-        const { quantity: _initialStock, ...newMaterial } = material;
-        const { data: created, error } = existing
+        const { quantity: _initialStock, ...newMaterial } = material; const listed = { ...sharedPart(material), image_path: joinPhotos(paths) };
+        const { data: created, error } = shared
+          ? await (existing ? context.supabase.from('inventory_material_list').update(listed).eq('id', existing.list_id) : context.supabase.from('inventory_material_list').insert({ ...listed, created_by: context.session.user.id })).select().single()
+          : existing
           ? await context.supabase.from('inventory_materials').update(forDb({ ...newMaterial, image_path: joinPhotos(paths) })).eq('id', existing.id).select().single()
           : await context.supabase.from('inventory_materials').insert(forDb({ ...newMaterial, ...inThisStore(), image_path: joinPhotos(paths), created_by: context.session.user.id })).select().single();
         if (error) return fail(`บันทึกวัสดุไม่สำเร็จ: ${error.message}`);
         const removed = photosOf(existing).map(photo => photo.path).filter(path => path && !paths.includes(path));
         if (removed.length) await bucket.remove(removed);
-        if (startQty > 0) {
-          const { error: moveError } = await context.supabase.rpc(...receiveCall(dated && data, { p_material_id: created.id, p_type: 'receive', p_quantity: startQty, p_recipient: 'ยอดรับเข้าตั้งต้น', p_reference: null, p_note: 'เพิ่มวัสดุเข้าคลังครั้งแรก' }));
+        let stockId = created.id; let stockError = null; const values = { minimum_quantity: material.minimum_quantity, location: material.location };
+        const changed = Number(values.minimum_quantity) !== Number(existing?.minimum_quantity || 0) || (values.location || '') !== (existing?.location || '');
+        if (shared && stocks && (startQty > 0 || changed)) ({ id: stockId, error: stockError } = await saveStoreValues(context, existing || { id: '@', list_id: created.id, department: store }, values));
+        if (stockError) { startMovementFailed = true; toast(`บันทึกรายการกลางแล้ว แต่บันทึกข้อมูลของคลังไม่สำเร็จ: ${stockError.message}`, true); }
+        else if (startQty > 0) {
+          const { error: moveError } = await context.supabase.rpc(...receiveCall(dated && data, { p_material_id: stockId, p_type: 'receive', p_quantity: startQty, p_recipient: 'ยอดรับเข้าตั้งต้น', p_reference: null, p_note: 'เพิ่มวัสดุเข้าคลังครั้งแรก' }));
           if (moveError) { startMovementFailed = true; toast(`สร้างวัสดุแล้ว แต่บันทึกยอดรับเข้าตั้งต้นไม่สำเร็จ: ${moveError.message}`, true); }
         }
       } else {
         const localImage = joinPhotos(await Promise.all(field.photos.map(photo => photo.data || shrinkPhoto(photo.file))));
-        if (existing) { const { quantity: _keep, ...changes } = material; Object.assign(existing, changes, { image_data: localImage }, { updated_at: new Date().toISOString() }); }
+        if (shared) {
+          const now = new Date().toISOString(); const listed = { ...sharedPart(material), image_data: localImage, updated_at: now };
+          if (existing) sameInAllStores(materials, existing).forEach(row => Object.assign(row, listed)); else addToAllStores(listed);
+          if (stocks) {
+            const row = existing || inStore().find(item => item.sku === material.sku); Object.assign(row, { minimum_quantity: material.minimum_quantity, location: material.location });
+            if (startQty > 0) { row.quantity = startQty; row.counted_at = now; addLocalMovement(row, 'receive', startQty, 'ยอดรับเข้าตั้งต้น'); if (dated) addLocalLot(row, startQty, data); }
+          }
+        } else if (existing) { const { quantity: _keep, ...changes } = material; Object.assign(existing, changes, { image_data: localImage }, { updated_at: new Date().toISOString() }); }
         else {
         const local = { ...material, department: store, image_data: localImage, id: `mat-${Date.now()}`, quantity: startQty, counted_at: startQty > 0 ? new Date().toISOString() : null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
         materials.unshift(local);
@@ -641,7 +720,7 @@ export async function renderMaterialsPage(context) {
         }
         saveLocal();
       }
-      close(); await refreshAndRender(); if (!startMovementFailed) toast(existing ? 'บันทึกการแก้ไขแล้ว' : 'บันทึกวัสดุเข้าคลังแล้ว');
+      close(); await refreshAndRender(); if (!startMovementFailed) toast(shared ? (existing ? 'บันทึกแล้ว ทุกหน่วยงานเห็นข้อมูลชุดนี้' : 'เพิ่มวัสดุให้ทุกหน่วยงานแล้ว') : existing ? 'บันทึกการแก้ไขแล้ว' : 'บันทึกวัสดุเข้าคลังแล้ว');
     });
   }
 
@@ -661,7 +740,8 @@ export async function renderMaterialsPage(context) {
       const nextQuantity = Number(item.quantity) + (receive ? qty : -qty);
       const submit = event.currentTarget.querySelector('[type=submit]'); submit.disabled = true; submit.textContent = 'กำลังบันทึก…';
       if (usesDb(context)) {
-        const { error } = await context.supabase.rpc(...receiveCall(dated && data, { p_material_id: item.id, p_type: type, p_quantity: qty, p_recipient: data.recipient, p_reference: data.reference || null, p_note: data.note || null }));
+        const opened = await openedId(context, item);
+        const { error } = opened.error ? opened : await context.supabase.rpc(...receiveCall(dated && data, { p_material_id: opened.id, p_type: type, p_quantity: qty, p_recipient: data.recipient, p_reference: data.reference || null, p_note: data.note || null }));
         if (error) { submit.disabled = false; submit.textContent = receive ? 'ยืนยันรับเข้า' : 'ยืนยันการเบิก'; return toast(`บันทึก${receive ? 'รับเข้า' : 'เบิกจ่าย'}ไม่สำเร็จ: ${error.message}`, true); }
       } else {
         item.quantity = Number(item.quantity) + (receive ? qty : -qty); item.updated_at = item.counted_at = new Date().toISOString();
@@ -715,20 +795,33 @@ export async function renderMaterialsPage(context) {
       // ไฟล์รุ่นเก่าไม่มีคอลัมน์นี้ จึงไม่ล้างค่าที่มีอยู่
       const models = get(row, 'ใช้กับเครื่องพิมพ์รุ่น', 'compatible_models'); if (models) record.compatible_models = models;
       if (usesDb(context)) {
-        const { data: existing } = await context.supabase.from('inventory_materials').select('id').match({ sku, ...inThisStore() }).maybeSingle();
-        const result = existing
+        const table = shared ? 'inventory_material_list' : 'inventory_materials';
+        const { data: existing } = await context.supabase.from(table).select('id').match({ sku, ...(shared ? {} : inThisStore()) }).maybeSingle();
+        const result = shared
+          ? await (existing ? context.supabase.from(table).update(sharedPart(record)).eq('id', existing.id) : context.supabase.from(table).insert({ ...sharedPart(record), created_by: context.session.user.id })).select().single()
+          : existing
           ? await context.supabase.from('inventory_materials').update(forDb(record)).eq('id', existing.id).select().single()
           : await context.supabase.from('inventory_materials').insert(forDb({ ...record, ...inThisStore(), created_by: context.session.user.id })).select().single();
         if (result.error) { failed++; continue; }
-        if (qty > 0) {
-          const { error } = await context.supabase.rpc('record_inventory_movement', { p_material_id: result.data.id, p_type: 'receive', p_quantity: qty, p_recipient: 'นำเข้าจากไฟล์ CSV', p_reference: file.name, p_note: 'นำเข้ารายการคลังวัสดุ' });
+        let stockId = result.data.id;
+        if (shared && canManage(context) && (qty > 0 || min > 0 || record.location)) {
+          const row = inStore().find(item => item.list_id === result.data.id) || { id: '@', list_id: result.data.id, department: store };
+          const saved = await saveStoreValues(context, row, { minimum_quantity: min, location: record.location }); if (saved.error) { failed++; continue; }
+          stockId = saved.id;
+        }
+        if (qty > 0 && canManage(context)) {
+          const { error } = await context.supabase.rpc('record_inventory_movement', { p_material_id: stockId, p_type: 'receive', p_quantity: qty, p_recipient: 'นำเข้าจากไฟล์ CSV', p_reference: file.name, p_note: 'นำเข้ารายการคลังวัสดุ' });
           if (error) { failed++; continue; }
         }
       } else {
         let existing = inStore().find(item => item.sku === sku);
-        if (existing) Object.assign(existing, record);
+        if (shared) {
+          const listed = { ...sharedPart(record), updated_at: new Date().toISOString() };
+          if (existing) sameInAllStores(materials, existing).forEach(row => Object.assign(row, listed)); else { addToAllStores(listed); existing = inStore().find(item => item.sku === sku); }
+          if (canManage(context)) Object.assign(existing, { minimum_quantity: min, location: record.location });
+        } else if (existing) Object.assign(existing, record);
         else { existing = { ...record, department: store, id: `mat-${Date.now()}-${imported}`, quantity: 0, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }; materials.push(existing); }
-        if (qty > 0) { existing.counted_at = new Date().toISOString(); existing.quantity = Number(existing.quantity) + qty; addLocalMovement(existing, 'receive', qty, 'นำเข้าจากไฟล์ CSV', file.name); }
+        if (qty > 0 && canManage(context)) { existing.counted_at = new Date().toISOString(); existing.quantity = Number(existing.quantity) + qty; addLocalMovement(existing, 'receive', qty, 'นำเข้าจากไฟล์ CSV', file.name); }
       }
       imported++;
     }

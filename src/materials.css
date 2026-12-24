@@ -204,3 +204,12 @@
 /* ภาพวาดเริ่มต้นของวัสดุที่ยังไม่มีภาพถ่าย */
 .ms-drawn{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:12px}.ms-drawn .material-thumb{inset:10px 14px 56px;height:calc(100% - 66px)}
 .ms-drawn>span{padding-bottom:9px;color:#4b6d76;font-size:12.5px;text-align:left}.ms-drawn .button{flex:none}
+
+/* รายการกลางที่ทุกหน่วยงานใช้ร่วมกัน */
+.mc-note{display:flex;align-items:flex-start;gap:9px;margin:0 0 14px;padding:10px 14px;border:1px solid #c5e2e5;border-radius:12px;background:#eef8f8;color:#1f4f59;font-size:14px;line-height:1.55}
+.mc-note svg{flex:none;margin-top:3px;color:#12808c}
+.mc-lock{display:inline-flex;align-items:center;gap:6px;margin-right:auto;color:#4d6a73;font-size:13px}
+.ms-sample .mc-view{display:inline-flex;flex:none;gap:3px;padding:3px;border-radius:10px;background:#f3e4bd}
+.ms-sample .mc-view button{border-color:transparent;background:transparent}
+.ms-sample .mc-view button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px rgba(90,65,10,.25)}
+@media(max-width:760px){.mc-lock{flex:1 1 100%}}
