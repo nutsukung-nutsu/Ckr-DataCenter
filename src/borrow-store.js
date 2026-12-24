@@ -235,4 +235,5 @@ export const actions = {
 };
 
 // ครุภัณฑ์ที่ส่งมอบแล้วและยังไม่คืน (ใช้แสดงสถานะ โดยไม่แก้สถานะที่บันทึกในทะเบียน)
-export const lentAssets = () => new Set(db.loans.filter(l => l.state === 'out').flatMap(l => l.lines.filter(x => left(x)).map(x => itemOf(x.item)?.asset)).filter(Boolean));
+export const lentInfo = () => new Map(db.loans.filter(l => l.state === 'out').flatMap(l => l.lines.filter(x => left(x)).map(x => [itemOf(x.item)?.asset, { no: l.no, borrower: l.borrower, dept: l.borrower_dept, purpose: l.purpose, start: l.start, due: dueOf(l) }])).filter(([asset]) => asset));
+export const lentAssets = () => new Set(lentInfo().keys());
