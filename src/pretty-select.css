@@ -31,3 +31,9 @@ select.ps-native{position:absolute!important;width:1px!important;height:1px!impo
 .ps-list button span small{display:block;color:#6b8c94;font-size:12px;font-weight:400}
 .ps-add{flex:none;min-height:40px;padding:7px 10px;border:1px dashed var(--teal-600);border-radius:9px;background:var(--teal-50);color:var(--teal-800);font:inherit;font-size:14px;font-weight:700;text-align:left;cursor:pointer}
 .ps-add[hidden]{display:none}
+
+/* ไอคอนหน้าชื่อ ปุ่มเพิ่ม และข้อความเมื่อยังไม่เลือก */
+.ps-ic{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:8px;background:color-mix(in srgb,var(--c) 13%,#fff);color:var(--c)}
+.ps-button .ps-ic svg,.ps-list .ps-ic svg{width:16px;height:16px;color:inherit;transform:none!important;stroke-width:2}
+.ps-button.ps-empty span{color:#5d7a83}
+.ps-add{display:flex;align-items:center;gap:8px}.ps-add svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
