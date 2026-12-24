@@ -112,7 +112,7 @@
   .ms-head{align-items:flex-start;flex-direction:column}
   .ms-scroll .ms-table,.ms-table tbody{display:block;width:100%;min-width:0!important}.ms-table thead{display:none}
   .ms-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;padding:13px 14px;border-top:1px solid #dfeaec}
-  .ms-scroll .ms-table td{display:block;padding:0;border:0}.ms-name{min-width:0}.ms-toolbar .search-box{min-width:0}.ms-toolbar .filter-button{width:auto;flex:none}.ms-table td:first-child,.ms-table td:last-child:not([data-label]){grid-column:1/-1}
+  .ms-scroll .ms-table td{display:block;height:auto;padding:0;border:0}.ms-name{min-width:0}.ms-toolbar .search-box{min-width:0}.ms-toolbar .filter-button{width:auto;flex:none}.ms-table td:first-child,.ms-table td:last-child:not([data-label]){grid-column:1/-1}
   .ms-table td[data-label]:before{content:attr(data-label);display:block;margin-bottom:2px;color:#5d7a83;font-size:12.5px}
   .ms-actions .stock-action{flex:1;justify-content:center;height:38px}
   .ms-count input{max-width:none;height:42px;font-size:16px}

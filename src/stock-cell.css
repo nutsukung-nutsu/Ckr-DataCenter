@@ -1,0 +1,8 @@
+.sc{--tone:#1a8a60;--tint:#e2f5ec;--ink:#14694a;color:#3f626b;white-space:nowrap}.sc.low{--tone:#dc8b1e;--tint:#fdefd9;--ink:#8f4f05}.sc.out{--tone:#d04a33;--tint:#fde8e2;--ink:#a5321b}
+.sc strong{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}.sc small{color:#4f6870;font-size:13px}
+/* แบบ a: กล่องสีบอกจำนวน */
+.sc-a{display:inline-grid;justify-items:center;gap:4px}.sc-box{display:flex;align-items:baseline;justify-content:center;gap:6px;min-width:96px;padding:5px 14px;border-radius:12px;background:var(--tint)}.sc-box strong{font-size:21px;line-height:1.3}.sc-box b{color:var(--ink);font-size:14px;font-weight:600}
+/* แบบ b: ขีดระดับ 5 ช่อง */
+.sc-b{display:inline-grid;gap:5px}.sc-line{font-size:14.5px}.sc-line strong{margin-right:2px;font-size:19px;line-height:1.15}.sc-steps{display:flex;gap:4px}.sc-steps i{width:20px;height:9px;border-radius:4px;background:#dfeaec}.sc-steps i.on{background:var(--tone)}
+/* แบบ c: วงแหวน */
+.sc-c{display:inline-flex;align-items:center;gap:11px}.sc-ring{position:relative;display:grid;place-items:center;flex:none;width:56px;height:56px}.sc-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}.sc-ring circle{fill:none;stroke:#dfeaec;stroke-width:5}.sc-ring .fill{stroke:var(--tone);stroke-linecap:round}.sc.out .fill{display:none}.sc.out .sc-ring circle{stroke:#f3c4b9}.sc-ring strong{position:relative;font-size:18px}.sc-ring strong.long{font-size:13px}.sc-text{display:grid;gap:2px;line-height:1.5}.sc-text b{color:#0f3f49;font-size:15px;font-weight:600}
