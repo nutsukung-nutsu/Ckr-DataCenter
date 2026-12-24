@@ -228,3 +228,12 @@ body .status-pill.muted{background:#5f7080;color:#fff}
 .axh-card.is-open .axh-chev{transform:rotate(180deg)}
 .axh-card .axh-detail{padding-top:8px;border-top:1px dashed #e1eeee}
 @media (max-width:760px){.axh-tg{width:auto}.axh-headrow{flex-wrap:wrap}.axh-v-a .axh-table td:nth-child(4){grid-column:1/3}.axh-v-a .axh-table td.axh-tg{grid-column:3;grid-row:2;justify-self:end}}
+
+/* ครุภัณฑ์ที่อยู่ระหว่างยืม-คืน: ผู้ยืมปัจจุบัน */
+.asset-table .owner-cell.is-lent .owner-avatar{flex:none;background:#ede7fb;color:#5b35b5}
+.owner-lines{display:flex;flex-direction:column;gap:1px;text-align:left;line-height:1.35}
+.owner-lines strong{font-weight:700}.owner-lines small{font-size:12px;color:#4c6c73}.owner-lines small.due{color:#5b35b5;font-weight:700}
+.axd-loan{margin-bottom:12px;padding:11px 14px;border:1px solid #d9cdf5;border-radius:12px;background:#f7f4fe;text-align:left}
+.axd-loan h3{display:flex;align-items:center;gap:7px;margin:0 0 8px;color:#5b35b5;font-size:14.5px}
+.axd-loan>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 14px}
+.axd-loan p{margin:0;min-width:0}.axd-loan span{display:block;color:#6b6485;font-size:12px}.axd-loan strong{color:#2b2147;font-size:14px;overflow-wrap:anywhere}
