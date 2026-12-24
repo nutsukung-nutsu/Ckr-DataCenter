@@ -14,6 +14,7 @@ import { EXPIRY, addYears, bindDateFields, byExpiry, consumeLots, dateError, dat
 import { openCount, openEasyIssue, openReceive, taskCardsHtml } from './material-easy.js';
 import { SLIP_VIEWS, fiscalYear, inSlipStore, isWaiting, openIssue, openPicker, openSlip, printSlip, slipNumber, slipView, slipsHtml } from './material-issue.js';
 import { notOpened, rowsForStores, sameInAllStores, sharedPart, splitRows, stockPart } from './material-shared.js';
+import { actionMenuHtml, bindActionMenus } from './action-menu.js';
 import { categoryLook, typeIcon } from './material-icons.js';
 
 const DEMO_KEY = 'bcn-ckr-demo-material-list-v3';
@@ -334,6 +335,17 @@ export async function renderMaterialsPage(context) {
   function actionIcon(tone, name, label, item, attributes) {
     return `<span class="ms-act"><button type="button" class="stock-action ${tone}" aria-label="${label} ${h(item.name)}" ${attributes}>${icon(name, 18)}</button><span class="ms-tip" aria-hidden="true">${label}</span></span>`;
   }
+  function rowActions(item, manage) {
+    const id = h(item.id); const none = !(Number(item.quantity) > 0);
+    const list = [
+      manage && !isEasy(context) && { tone: 'receive', icon: 'package-plus', label: 'รับเข้า', attributes: `data-movement="receive" data-id="${id}"` },
+      canIssue(context) && { tone: 'issue', icon: 'package-minus', label: 'เบิก', attributes: `data-movement="issue" data-id="${id}"`, disabled: none, reason: 'ไม่มียอดให้เบิก' },
+      canAllocate(context) && { tone: 'send', icon: 'send', label: 'จัดสรรให้หน่วยงาน', attributes: `data-allocate="${id}"`, disabled: none, reason: 'ไม่มียอดให้จัดสรร' },
+      { tone: 'view', icon: 'eye', label: 'ดูข้อมูล', attributes: `data-open="${id}"` },
+      canEditList(context) && { tone: 'edit', icon: 'pencil', label: 'แก้ไข', attributes: `data-edit-item="${id}"` },
+    ].filter(Boolean);
+    return list.length > 1 ? actionMenuHtml(item.id, item.name, list, tools) : actionIcon('view', 'eye', 'ดูข้อมูล', item, list[0].attributes);
+  }
   function stockCell(item) {
     const key = statusOf(item);
     if (key === 'none') return '<span class="ms-nostock">ยังไม่ลงยอด</span>';
@@ -381,7 +393,7 @@ export async function renderMaterialsPage(context) {
     if (!rows.length) return `<div class="ms-empty">${icon('package-open', 28)}<span>${inStore().length ? 'ไม่พบวัสดุที่ตรงกับเงื่อนไข' : ownOnly ? `คลัง${h(store)}ยังไม่มีวัสดุ${canManage(context) ? (isEasy(context) ? ' วัสดุที่จัดสรรมาให้จะเข้าคลังเมื่อกดรับ' : ' กด รับวัสดุเข้าคลัง เพื่อเริ่มใช้งาน') : ''}` : `คลัง${h(store)}ยังไม่มีวัสดุ กดเพิ่มวัสดุหรือนำเข้า CSV เพื่อเริ่มใช้งาน`}</span></div>`;
     if (draft) return `<table class="ms-table ms-count"><thead><tr><th>วัสดุ</th><th>ยอดเดิม</th><th>นับได้</th><th>หน่วยนับ</th><th>ขั้นต่ำ</th><th>สถานที่จัดเก็บ</th></tr></thead><tbody>${rows.map(item => { const d = draft.get(String(item.id)) || {}; const input = (field, value, extra = '') => `<input data-id="${h(item.id)}" data-field="${field}" value="${h(value)}" ${extra}>`; const label = text => `aria-label="${text} ${h(item.name)}"`; return `<tr class="${d.counted !== undefined || d.unit !== undefined || d.minimum !== undefined || d.location !== undefined ? 'changed' : ''}"><td>${nameCell(item, false)}</td><td data-label="ยอดเดิม">${statusOf(item) === 'none' ? '<span class="ms-nostock">—</span>' : amount(item.quantity)}</td><td data-label="นับได้">${input('counted', d.counted ?? '', `type="number" min="0" step="any" inputmode="decimal" placeholder="จำนวน" ${label('นับได้')}`)}</td><td data-label="หน่วยนับ">${shared ? h(item.unit) : `<select data-id="${h(item.id)}" data-field="unit" data-find="ค้นหาหน่วยนับ" ${label('หน่วยนับ')}>${optionsHtml(h, unitNames(), d.unit ?? item.unit)}</select>`}</td><td data-label="ขั้นต่ำ">${input('minimum', d.minimum ?? Number(item.minimum_quantity), `type="number" min="0" step="any" inputmode="decimal" ${label('ขั้นต่ำ')}`)}</td><td data-label="สถานที่จัดเก็บ"><select data-id="${h(item.id)}" data-field="location" data-find="ค้นหาสถานที่จัดเก็บ" ${label('สถานที่จัดเก็บ')}><option value="">ยังไม่ระบุ</option>${optionsHtml(h, locationNames(), d.location ?? item.location ?? '')}</select></td></tr>`; }).join('')}</tbody></table>`;
     const manage = canManage(context); const picks = storesReady && manage;
-    return `<table class="ms-table"><thead><tr>${picks ? '<th class="mi-pick"><label class="mi-tick"><input type="checkbox" id="pick-page" aria-label="เลือกทุกรายการในหน้านี้" /></label></th>' : ''}${COLUMNS.map(column => `<th>${column?.label || 'จัดการ'}</th>`).join('')}</tr></thead><tbody>${rows.map(item => `<tr class="${chosen.has(String(item.id)) ? 'picked' : ''}">${picks ? `<td class="mi-pick"><label class="mi-tick"><input type="checkbox" data-pick="${h(item.id)}" aria-label="เลือก ${h(item.name)}" ${chosen.has(String(item.id)) ? 'checked' : ''} ${Number(item.quantity) > 0 ? '' : 'disabled title="ไม่มียอดคงเหลือ"'} /></label></td>` : ''}<td>${nameCell(item)}</td><td data-label="ประเภท">${h(typeOf(item))}</td><td data-label="คงเหลือ">${stockCell(item)}</td><td data-label="สถานที่จัดเก็บ">${h(item.location || '—')}</td><td data-label="สถานะ">${badge(item)}${expiryAlert(item)}</td><td><div class="ms-actions">${manage ? (isEasy(context) ? '' : actionIcon('receive', 'package-plus', 'รับเข้า', item, `data-movement="receive" data-id="${h(item.id)}"`)) + (canIssue(context) ? actionIcon('issue', 'package-minus', Number(item.quantity) > 0 ? 'เบิก' : 'ไม่มียอดให้เบิก', item, `data-movement="issue" data-id="${h(item.id)}" ${Number(item.quantity) > 0 ? '' : 'disabled'}`) : '') + (canAllocate(context) ? actionIcon('send', 'send', Number(item.quantity) > 0 ? 'จัดสรรให้หน่วยงาน' : 'ไม่มียอดให้จัดสรร', item, `data-allocate="${h(item.id)}" ${Number(item.quantity) > 0 ? '' : 'disabled'}`) : '') : ''}${actionIcon('view', 'eye', 'ดูข้อมูล', item, `data-open="${h(item.id)}"`)}${canEditList(context) ? actionIcon('edit', 'pencil', 'แก้ไข', item, `data-edit-item="${h(item.id)}"`) : ''}</div></td></tr>`).join('')}</tbody></table>`;
+    return `<table class="ms-table"><thead><tr>${picks ? '<th class="mi-pick"><label class="mi-tick"><input type="checkbox" id="pick-page" aria-label="เลือกทุกรายการในหน้านี้" /></label></th>' : ''}${COLUMNS.map(column => `<th>${column?.label || 'จัดการ'}</th>`).join('')}</tr></thead><tbody>${rows.map(item => `<tr class="${chosen.has(String(item.id)) ? 'picked' : ''}">${picks ? `<td class="mi-pick"><label class="mi-tick"><input type="checkbox" data-pick="${h(item.id)}" aria-label="เลือก ${h(item.name)}" ${chosen.has(String(item.id)) ? 'checked' : ''} ${Number(item.quantity) > 0 ? '' : 'disabled title="ไม่มียอดคงเหลือ"'} /></label></td>` : ''}<td>${nameCell(item)}</td><td data-label="ประเภท">${h(typeOf(item))}</td><td data-label="คงเหลือ">${stockCell(item)}</td><td data-label="สถานที่จัดเก็บ">${h(item.location || '—')}</td><td data-label="สถานะ">${badge(item)}${expiryAlert(item)}</td><td><div class="ms-actions">${rowActions(item, manage)}</div></td></tr>`).join('')}</tbody></table>`;
   }
 
   function movementHtml(list, withName = true) { return list.map(move => {
@@ -445,6 +457,7 @@ export async function renderMaterialsPage(context) {
     prettySelects($('.ms-layout'));
     content.querySelectorAll('[data-movement]').forEach(button => button.addEventListener('click', () => { const item = materials.find(row => String(row.id) === button.dataset.id); if (item && isEasy(context)) startTask(button.dataset.movement, [item]); else if (storesReady && button.dataset.movement === 'issue' && item) startIssue([item]); else openMovementForm(button.dataset.id, button.dataset.movement); }));
     content.querySelectorAll('[data-open]').forEach(button => button.addEventListener('click', () => openDetail(button.dataset.open)));
+    bindActionMenus(content);
     content.querySelectorAll('[data-allocate]').forEach(button => button.addEventListener('click', () => { const item = materials.find(row => String(row.id) === button.dataset.allocate); if (item) startIssue([item], 'allocate'); }));
     content.querySelectorAll('[data-edit-item]').forEach(button => button.addEventListener('click', () => { const item = materials.find(row => String(row.id) === button.dataset.editItem); if (item) openMaterialForm({}, item); }));
     if (draft) bindCount(); else bindPicks();
