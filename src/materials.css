@@ -125,5 +125,17 @@
 .ms-machine:hover,.ms-machine:focus-visible{background:#eaf6f6}
 .ms-machine svg{flex:none}.ms-machine span{flex:1;min-width:0}.ms-machine strong{display:block;color:#123f47;font-size:14px}.ms-machine small{display:block;color:#5d7a83;font-size:12.5px}
 .ms-machine em{color:#36585f;font-size:13px;font-style:normal;white-space:nowrap}
-.materials-modal textarea[name=compatible_models]{width:100%;min-height:84px;resize:vertical;line-height:1.55}
+.mp-note{display:flex;align-items:center;gap:7px;margin:0 0 8px;padding:8px 12px;border-radius:10px;background:#e0f3f2;color:#0b5f6b;font-size:13.5px}.mp-note[hidden],.mp-list[hidden]{display:none}
+.mp-note.none{background:#eef3f4;color:#48666f}.mp-note svg{flex:none}.mp-note span{flex:1}
+.mp-note button{border:0;border-radius:8px;padding:5px 12px;background:#0f7f89;color:#fff;font:600 13px 'Sarabun',sans-serif;cursor:pointer}
+.mp-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0 0 8px;padding:0;list-style:none}
+.mp-list li{display:flex;align-items:center;gap:8px;min-height:44px;padding:5px 5px 5px 11px;border:1px solid #d5e4e7;border-radius:10px;background:#fff;color:#23474f;font-size:13.5px;line-height:1.3}
+.mp-list li.auto{border-color:#a5dbd5;background:#f0faf8}.mp-list li>svg{flex:none;color:#5d8992}.mp-list li span{flex:1;min-width:0;overflow-wrap:anywhere}.mp-list li small{display:block;color:#48666f;font-size:12px}
+.mp-list li button{display:grid;place-items:center;flex:none;width:28px;height:28px;border:0;border-radius:7px;background:none;color:#5d7a83;cursor:pointer}.mp-list li button:hover,.mp-list li button:focus-visible{background:#fde8e4;color:#a83220}
+.mp-add{display:flex;gap:8px}.mp-add input{flex:1;min-width:0}.mp-add .button{height:auto;min-height:44px;white-space:nowrap}
+@media(max-width:760px){.mp-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.ms-models{grid-template-columns:repeat(2,minmax(0,1fr))}.ms-models li{padding:7px 9px;gap:7px;font-size:13.5px}.ms-fit{padding:2px 12px 12px}.ms-rename{flex-wrap:wrap}.ms-rename input{flex:1 1 100%}.ms-rename .button{flex:1}.ms-actions{flex-wrap:wrap}}
+
+/* กดภาพในรายการเพื่อดูข้อมูลวัสดุ */
+.ms-thumb-open{flex:none;padding:0;border:0;border-radius:11px;background:none;cursor:pointer}
+.ms-thumb-open:hover .ms-thumb,.ms-thumb-open:focus-visible .ms-thumb{border-color:#1595a2;box-shadow:0 0 0 3px #d9f1f2}

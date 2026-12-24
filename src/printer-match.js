@@ -1,4 +1,6 @@
 // จับคู่หมึกและดรัมในคลังกับเครื่องพิมพ์ในทะเบียนครุภัณฑ์
+import { PRINTER_MODELS } from './printer-models.js';
+
 // รหัสที่ใช้แทนกันได้: ความจุต่างกันหรือชื่อเรียกต่างกัน แต่ใส่เครื่องชุดเดียวกัน
 const SAME = { TN2130: 'TN2150', TN2360: 'TN2380', TN2460: 'TN2480', TN263: 'TN267', DR2380: 'DR2355' };
 const RETIRED = ['แทงจำหน่าย', 'จำหน่ายแล้ว'];
@@ -13,6 +15,7 @@ export function supplyCodes(text) {
   for (const [, digits] of source.matchAll(/W(1\d{2})\dA/g)) codes.add(`${digits}A`);
   for (const [, digits, kind] of source.matchAll(/C[BEF]\d(\d{2})([AX])/g)) codes.add(digits + kind);
   for (const [, digits, kind] of String(text || '').toUpperCase().matchAll(/(?<![A-Z\d])(\d{2,3})([AX])(?![A-Z\d])/g)) codes.add(digits + kind);
+  if (/DUPLO/.test(source)) for (const [, digits] of source.matchAll(/G(\d{2})(?!\d)/g)) codes.add(`G${digits}`);
   return codes;
 }
 
@@ -30,13 +33,26 @@ function nameHasModel(assetName, key) {
 }
 const nameOf = asset => `${asset.name || ''} ${asset.brand || ''}`;
 
+const fits = (asset, name) => inSeries(nameOf(asset), name) || nameHasModel(nameOf(asset), modelKey(name));
+const usesCode = (asset, codes) => [...supplyCodes(`${asset.ink_model || ''} | ${asset.drum_model || ''}`)].some(code => codes.has(code));
+
+export const sameModel = (a, b) => compact(a) === compact(b);
+// รุ่นที่ควรเติมให้จากรหัสในชื่อวัสดุ: ตารางรุ่นก่อน ตามด้วยเครื่องในทะเบียนที่บันทึกว่าใช้รหัสนี้
+export function suggestModels(itemName, assets) {
+  const codes = supplyCodes(itemName); const result = [];
+  const add = (name, from) => { if (!result.some(model => sameModel(model.name, name))) result.push({ name, from }); };
+  codes.forEach(code => (PRINTER_MODELS[code] || []).forEach(name => add(name, 'guide')));
+  const guide = result.map(model => model.name);
+  assets.filter(asset => !RETIRED.includes(asset.status) && usesCode(asset, codes) && !guide.some(name => fits(asset, name)))
+    .forEach(asset => { const name = [asset.name, asset.brand].find(text => /\d/.test(text || '')); if (name) add(name.replace(/,/g, ' ').trim(), 'register'); });
+  return result;
+}
+
 // เครื่องที่ใช้วัสดุนี้: ดูช่องหมึกและดรัมในทะเบียนก่อน ถ้าทะเบียนยังไม่ได้กรอก จึงเทียบจากชื่อรุ่น
 export function machinesFor(item, assets) {
   const codes = supplyCodes(item.name); const names = modelList(item.compatible_models);
-  const fits = (asset, name) => inSeries(nameOf(asset), name) || nameHasModel(nameOf(asset), modelKey(name));
   const found = assets.filter(asset => {
-    const recorded = `${asset.ink_model || ''} | ${asset.drum_model || ''}`;
-    if (asset.ink_model || asset.drum_model) return [...supplyCodes(recorded)].some(code => codes.has(code));
+    if (asset.ink_model || asset.drum_model) return usesCode(asset, codes);
     return names.some(name => fits(asset, name));
   });
   const active = found.filter(asset => !RETIRED.includes(asset.status));
