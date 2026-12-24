@@ -26,7 +26,7 @@ let movements = [];
 let lots = []; // รอบรับเข้าที่มีวันที่รับและวันหมดอายุ
 let lotsReady = true; // ฐานข้อมูลมีตารางของ migration 202612240003 แล้ว
 let slips = []; // ใบเบิก
-let storesReady = false; // แยกคลังตามหน่วยงานและมีใบเบิก
+let storesReady = false; // แยกคลังตามหน่วยงานและมีใบเบิก (migration 202612240004)
 let store = ''; // คลังของหน่วยงานที่เปิดอยู่
 const chosen = new Set(); // รหัสวัสดุที่เลือกไว้เพื่อเบิก
 const inStore = () => (storesReady ? materials.filter(item => item.department === store) : materials);
@@ -91,11 +91,13 @@ function saveLocal() {
 const amount = value => new Intl.NumberFormat('th-TH', { maximumFractionDigits: 3 }).format(Number(value) || 0);
 const stamp = value => value ? `${new Date(value).toLocaleDateString('th-TH', { dateStyle: 'medium' })} เวลา ${new Date(value).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` : '—';
 // Supply staff manage every store; department staff and IT only the store of a department assigned to them.
+const OWN_STORE_ROLES = ['it_staff', 'dept_staff'];
 const canManage = ({ supabase, userRole, userDepartments }) => can('manageMaterials', userRole, Boolean(supabase))
-  || (storesReady && ['dept_staff', 'it_staff'].includes(userRole) && Boolean(store) && (userDepartments || []).includes(store));
+  && (!supabase || !OWN_STORE_ROLES.includes(userRole) || (storesReady && Boolean(store) && (userDepartments || []).includes(store)));
 // คลังสมมุติในหน้าตัวอย่าง: วัสดุคอมพิวเตอร์อยู่กับไอที ที่เหลืออยู่กับพัสดุหรือหน่วยงานที่สงวนไว้ให้
 const IT = 'งานเทคโนโลยีสารสนเทศ';
 const sampleStore = item => (isDated(item.category) || Number(item.sku?.slice(4)) % 4 === 1 ? IT : item.reserved_for || 'งานพัสดุ');
+const inThisStore = () => (storesReady ? { department: store } : {}); // วัสดุใหม่เป็นของคลังที่เปิดอยู่
 const usesDb = context => mode === 'db' && Boolean(context.supabase && context.session?.user);
 const typeOf = item => item.material_type || item.ink_type || OTHER;
 const uniqueTh = values => [...new Set(values.filter(Boolean))].sort((a, b) => (a === 'อื่น ๆ') - (b === 'อื่น ๆ') || a.localeCompare(b, 'th'));
@@ -158,8 +160,9 @@ async function fetchMaterials(context) {
     // เว็บตัวอย่างก่อนรัน SQL: แสดงรายการจากไฟล์ Excel แทน ไม่แตะฐานข้อมูลจริง
     const lotResult = await supabase.from('inventory_material_lots').select('*').gt('remaining', 0).order('expires_on');
     lotsReady = !['42P01', 'PGRST205'].includes(lotResult.error?.code); lots = lotResult.data || [];
-    // การแยกคลังยังไม่มีในฐานข้อมูลจริง เว็บตัวอย่างจึงใช้ข้อมูลสมมุติเพื่อให้ลองกดได้
-    if (location.hostname !== LIVE_HOST) mode = 'sample';
+    const slipResult = await supabase.from('inventory_issue_slips').select('*').order('created_at', { ascending: false }).limit(1000);
+    storesReady = !['42P01', 'PGRST205'].includes(slipResult.error?.code); slips = slipResult.data || [];
+    if (!(ready && lotsReady && storesReady) && location.hostname !== LIVE_HOST) mode = 'sample';
   } else mode = 'sample';
   if (mode === 'sample') {
     ready = true; lotsReady = true; storesReady = true;
@@ -173,7 +176,7 @@ async function fetchMaterials(context) {
   }
   const [materialResult, movementResult] = await Promise.all([
     supabase.from('inventory_materials').select('*').order('sku'),
-    supabase.from('inventory_movements').select('*').order('created_at', { ascending: false }).limit(12),
+    supabase.from('inventory_movements').select('*').order('created_at', { ascending: false }).limit(storesReady ? 300 : 12),
   ]);
   if (materialResult.error) return materialResult.error;
   materials = materialResult.data || [];
@@ -375,6 +378,11 @@ export async function renderMaterialsPage(context) {
   function startIssue(start) {
     const catalogs = context.getCatalogs?.() || context.catalogs || {};
     openIssue({ store, start, pool: inStore(), departments: catalogs.departments || [], people: context.peopleOf?.(store) || catalogs.assignees || [], userName: context.userName, note: expiryAlert, onSubmit: async slip => {
+      if (usesDb(context)) {
+        const { data, error } = await context.supabase.rpc('issue_materials', { p_store: slip.store, p_lines: slip.lines.map(line => ({ material_id: line.material_id, quantity: line.quantity })), p_requester: slip.requester, p_department: slip.department, p_issued_on: slip.issued_on, p_purpose: slip.purpose || null });
+        if (error) return `เบิกไม่สำเร็จ: ${error.message}`;
+        chosen.clear(); await refreshAndRender(); openSlip(data, tools, true); return '';
+      }
       const now = new Date().toISOString(); const year = fiscalYear(slip.issued_on);
       const order = slips.filter(row => row.store === store && fiscalYear(row.issued_on) === year).length + 1;
       const saved = { ...slip, id: `slip-${Date.now()}`, number: slipNumber(order, slip.issued_on), created_at: now };
@@ -615,7 +623,7 @@ export async function renderMaterialsPage(context) {
         const { quantity: _initialStock, ...newMaterial } = material;
         const { data: created, error } = existing
           ? await context.supabase.from('inventory_materials').update(forDb({ ...newMaterial, image_path: joinPhotos(paths) })).eq('id', existing.id).select().single()
-          : await context.supabase.from('inventory_materials').insert(forDb({ ...newMaterial, image_path: joinPhotos(paths), created_by: context.session.user.id })).select().single();
+          : await context.supabase.from('inventory_materials').insert(forDb({ ...newMaterial, ...inThisStore(), image_path: joinPhotos(paths), created_by: context.session.user.id })).select().single();
         if (error) return fail(`บันทึกวัสดุไม่สำเร็จ: ${error.message}`);
         const removed = photosOf(existing).map(photo => photo.path).filter(path => path && !paths.includes(path));
         if (removed.length) await bucket.remove(removed);
@@ -683,7 +691,7 @@ export async function renderMaterialsPage(context) {
     const headers = rawHeaders.map(header => header.trim().toLocaleLowerCase());
     const usedColumns = new Set();
     const get = (row, ...names) => { const index = headers.findIndex(header => names.includes(header)); if (index >= 0) usedColumns.add(index); return index < 0 ? '' : row[index]?.trim() || ''; };
-    const knownSkus = new Set(materials.map(item => String(item.sku || '').trim().toLocaleLowerCase()).filter(Boolean)); const fileSkus = new Set();
+    const knownSkus = new Set(inStore().map(item => String(item.sku || '').trim().toLocaleLowerCase()).filter(Boolean)); const fileSkus = new Set();
     const checks = rows.map(row => {
       const missing = [['ชื่อวัสดุ', get(row, 'ชื่อวัสดุ', 'ชื่อ', 'name')], ['หมวดหมู่', get(row, 'หมวดหมู่', 'category')], ['หน่วย', get(row, 'หน่วย', 'หน่วยนับ', 'unit')]].filter(([, value]) => !value).map(([label]) => label);
       ['รหัสวัสดุ', 'รหัส', 'sku', 'จำนวนรับเข้า', 'รับเข้า', 'quantity', 'จำนวนขั้นต่ำ', 'ขั้นต่ำ', 'minimum_quantity', 'ประเภท', 'ประเภทหมึก', 'ชนิดหมึก', 'ink_type', 'material_type', 'เฉพาะหน่วยงาน', 'reserved_for', 'ใช้กับเครื่องพิมพ์รุ่น', 'compatible_models', 'สถานที่จัดเก็บ', 'สถานที่', 'location', 'รายละเอียด', 'description'].forEach(name => get(row, name));
@@ -707,17 +715,17 @@ export async function renderMaterialsPage(context) {
       // ไฟล์รุ่นเก่าไม่มีคอลัมน์นี้ จึงไม่ล้างค่าที่มีอยู่
       const models = get(row, 'ใช้กับเครื่องพิมพ์รุ่น', 'compatible_models'); if (models) record.compatible_models = models;
       if (usesDb(context)) {
-        const { data: existing } = await context.supabase.from('inventory_materials').select('id').eq('sku', sku).maybeSingle();
+        const { data: existing } = await context.supabase.from('inventory_materials').select('id').match({ sku, ...inThisStore() }).maybeSingle();
         const result = existing
           ? await context.supabase.from('inventory_materials').update(forDb(record)).eq('id', existing.id).select().single()
-          : await context.supabase.from('inventory_materials').insert(forDb({ ...record, created_by: context.session.user.id })).select().single();
+          : await context.supabase.from('inventory_materials').insert(forDb({ ...record, ...inThisStore(), created_by: context.session.user.id })).select().single();
         if (result.error) { failed++; continue; }
         if (qty > 0) {
           const { error } = await context.supabase.rpc('record_inventory_movement', { p_material_id: result.data.id, p_type: 'receive', p_quantity: qty, p_recipient: 'นำเข้าจากไฟล์ CSV', p_reference: file.name, p_note: 'นำเข้ารายการคลังวัสดุ' });
           if (error) { failed++; continue; }
         }
       } else {
-        let existing = materials.find(item => item.sku === sku);
+        let existing = inStore().find(item => item.sku === sku);
         if (existing) Object.assign(existing, record);
         else { existing = { ...record, department: store, id: `mat-${Date.now()}-${imported}`, quantity: 0, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }; materials.push(existing); }
         if (qty > 0) { existing.counted_at = new Date().toISOString(); existing.quantity = Number(existing.quantity) + qty; addLocalMovement(existing, 'receive', qty, 'นำเข้าจากไฟล์ CSV', file.name); }
