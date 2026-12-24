@@ -138,6 +138,13 @@ insert into seed_materials values
   ('OFF-087', 'แฟ้มเสนอเซ็น สีน้ำเงิน', 'วัสดุสำนักงาน', 'แฟ้มและจัดเก็บเอกสาร', 'เล่ม', null),
   ('OFF-088', 'ลังเก็บเอกสาร (พลาสติก)', 'วัสดุสำนักงาน', 'แฟ้มและจัดเก็บเอกสาร', 'ใบ', null);
 
+insert into public.system_options (option_type, value, sort_order, department_id)
+select 'material_types', s.material_type, case when s.material_type = 'อื่น ๆ' then 999 else min(s.n)::integer end, c.id
+from (select material_type, category, row_number() over () as n from seed_materials) s
+join public.system_options c on c.option_type = 'material_categories' and c.value = s.category
+group by s.material_type, c.id
+on conflict (option_type, value) do nothing;
+
 -- เทียบชื่อโดยไม่สนช่องว่าง ตัวพิมพ์เล็กใหญ่ และคำว่า HP เช่น "หมึก CE285A" คือ "หมึก Hp CE2 85A"
 create or replace function pg_temp.name_key(p text) returns text language sql immutable as
 $$ select regexp_replace(regexp_replace(lower(p), '\s+', '', 'g'), '^หมึกhp', 'หมึก') $$;

@@ -1,7 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
 import { createIcons, icons } from 'lucide';
 import { isMenuVisible, loadMenuVisibility, renderMenuVisibility } from './menu-visibility.js';
-import { renderMaterialsPage } from './materials.js';
+import { renderMaterialsPage, loadMaterialsOnce, materialUseCount, renameInMaterials } from './materials.js';
+import { materialCategoriesCard, materialListCard, fillMaterialUse } from './material-settings.js';
+import { MATERIAL_SEED } from './materials-seed.js';
+import { prettySelects } from './pretty-select.js';
 import { renderUserAccess } from './users.js';
 import { renderProfile } from './profile.js';
 import { can, roleInfo, roleLabel } from './roles.js';
@@ -50,7 +53,7 @@ let userFullName = '';
 const defaultCatalogs = {
   asset_categories: ['คอมพิวเตอร์', 'ไฟฟ้าและวิทยุ', 'โฆษณาและเผยแพร่', 'อื่น ๆ'], asset_types: ['เครื่องคอมพิวเตอร์', 'โน้ตบุ๊ก', 'จอภาพ', 'เครื่องพิมพ์', 'สแกนเนอร์', 'เครื่องสำรองไฟ (UPS)', 'อุปกรณ์เครือข่าย', 'อื่น ๆ'], asset_statuses: ['พร้อมใช้งาน', 'กำลังใช้งาน', 'เครื่องสำรอง', 'ซ่อมบำรุง', 'รอแทงจำหน่าย', 'แทงจำหน่าย', 'ใกล้ครบอายุ'], locations: [], departments: [], buildings: [], floors: [], assignees: [],
   material_categories: ['วัสดุสำนักงาน', 'วัสดุคอมพิวเตอร์', 'อุปกรณ์โสตทัศนูปกรณ์', 'วัสดุทำความสะอาด'],
-  ink_types: ['หมึกอิงค์เจ็ท', 'หมึกเลเซอร์ (Toner)', 'ดรัม/ชุดสร้างภาพ', 'ตลับหมึก'], material_units: ['ชิ้น', 'กล่อง', 'ตลับ', 'ขวด', 'รีม', 'ม้วน', 'ชุด', 'เส้น']
+  material_types: [], material_locations: [], ink_types: ['หมึกอิงค์เจ็ท', 'หมึกเลเซอร์ (Toner)', 'ดรัม/ชุดสร้างภาพ', 'ตลับหมึก'], material_units: ['ชิ้น', 'กล่อง', 'ตลับ', 'ขวด', 'รีม', 'ม้วน', 'ชุด', 'เส้น']
 };
 let systemOptions = loadDemoSystemOptions();
 let catalogs = deriveCatalogs(systemOptions);
@@ -108,6 +111,7 @@ document.addEventListener('click', event => { if (!openDropdown || event.target.
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && openDropdown) closeDropdowns(); });
 let settingsTab = localStorage.getItem('bcn-ckr-settings-tab') || 'assets';
 let pickedTypeCategory = '';
+let pickedMaterialCategory = '';
 // Preview switcher for the departments settings panel (?dp=a|b|c).
 let pickedDepartment = '';
 // settings: department shown in the right-hand pane
@@ -158,6 +162,36 @@ function assetTypeOptions() { return catalogs.asset_types?.length ? catalogs.ass
 function categoryOption(name) { const key = normalizeAssetCategory(name); return key ? systemOptions.find(option => option.option_type === 'asset_categories' && normalizeAssetCategory(option.value) === key) : null; }
 function categoryAssetTypes(name) { const parent = categoryOption(name); return parent ? systemOptions.filter(option => option.option_type === 'asset_types' && option.is_active !== false && String(option.department_id || '') === String(parent.id)).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).map(option => option.value) : []; }
 function normalizeAssetCategory(value) { return String(value || '').trim().replace(/^ครุภัณฑ์\s*/, '').trim(); }
+// ตัวเลือกคลังวัสดุบนเว็บตัวอย่างก่อนรัน SQL (ยังไม่มี material_types): เก็บในเบราว์เซอร์ ไม่แตะฐานข้อมูลจริง
+const MATERIAL_OPTION_TYPES = ['material_categories', 'material_types', 'material_units', 'material_locations'];
+const MATERIAL_OPTIONS_KEY = 'bcn-ckr-preview-material-options';
+let materialOptionsLocal = !supabase;
+const savesToDb = type => Boolean(supabase && session?.user) && !(materialOptionsLocal && MATERIAL_OPTION_TYPES.includes(type));
+function seedMaterialOptions(existing) {
+  const list = [...existing]; const find = (type, value) => list.find(o => o.option_type === type && o.value === value);
+  const add = (option_type, value, department_id = null) => { if (!find(option_type, value)) list.push({ id: `seed-${option_type}-${list.length}`, option_type, value, department_id, is_active: true, sort_order: list.filter(o => o.option_type === option_type).length }); };
+  MATERIAL_SEED.forEach(([, , category, type, unit]) => { add('material_categories', category); add('material_types', type, find('material_categories', category).id); add('material_units', unit); });
+  add('material_locations', 'ห้องคลังวัสดุ');
+  return list;
+}
+function useLocalMaterialOptions() {
+  if (systemOptions.some(o => o.option_type === 'material_types')) { materialOptionsLocal = !supabase; return; }
+  if (supabase && location.hostname === 'ckr-datacenter.pages.dev') { materialOptionsLocal = false; return; }
+  materialOptionsLocal = true;
+  let saved = null; try { saved = supabase ? JSON.parse(localStorage.getItem(MATERIAL_OPTIONS_KEY)) : null; } catch { /* ใช้ค่าตั้งต้น */ }
+  const isMaterial = o => MATERIAL_OPTION_TYPES.includes(o.option_type);
+  systemOptions = [...systemOptions.filter(o => !isMaterial(o)), ...(Array.isArray(saved) ? saved : seedMaterialOptions(systemOptions.filter(isMaterial)))];
+}
+if (!supabase) { useLocalMaterialOptions(); catalogs = deriveCatalogs(systemOptions); }
+function materialTypesOf(category) {
+  const parent = systemOptions.find(o => o.option_type === 'material_categories' && o.value === category);
+  return parent ? otherLast(systemOptions.filter(o => o.option_type === 'material_types' && o.is_active !== false && String(o.department_id || '') === String(parent.id)).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).map(o => o.value)) : [];
+}
+// เพิ่มตัวเลือกจากฟอร์มวัสดุเมื่อพิมพ์ชื่อที่ยังไม่มี
+async function addMaterialOption(type, value, category = '') {
+  const parent = type === 'material_types' ? systemOptions.find(o => o.option_type === 'material_categories' && o.value === category)?.id : null;
+  return addSystemOption(type, value, parent, '', { keepCurrentView: true });
+}
 function applySystemOptions() {
   catalogs = deriveCatalogs(systemOptions); assetCategories = [...new Set(catalogs.asset_categories.map(normalizeAssetCategory).filter(Boolean))];
   if (typeof statusMetrics !== 'undefined') {
@@ -168,9 +202,12 @@ function applySystemOptions() {
     });
   }
 }
-function saveDemoSystemOptions() { if (!supabase) localStorage.setItem('bcn-ckr-system-options', JSON.stringify(systemOptions)); }
+function saveDemoSystemOptions() {
+  if (!supabase) localStorage.setItem('bcn-ckr-system-options', JSON.stringify(systemOptions));
+  else if (materialOptionsLocal) localStorage.setItem(MATERIAL_OPTIONS_KEY, JSON.stringify(systemOptions.filter(o => MATERIAL_OPTION_TYPES.includes(o.option_type))));
+}
 async function refreshSystemOptionType(type) {
-  if (!supabase || !session?.user) return true;
+  if (!savesToDb(type)) return true;
   const { data, error } = await supabase.from('system_options').select('*').eq('option_type', type).order('sort_order').order('value');
   if (error) { toast(`ตรวจสอบรายการ${catalogGroups.find(group => group[0] === type)?.[1] || ''}ไม่ได้: ${error.message}`, true); return false; }
   systemOptions = [...systemOptions.filter(option => option.option_type !== type), ...(data || [])];
@@ -178,15 +215,15 @@ async function refreshSystemOptionType(type) {
   return true;
 }
 async function loadSystemOptions() {
-  if (!supabase || !session?.user) { systemOptions = loadDemoSystemOptions(); applySystemOptions(); return; }
+  if (!supabase || !session?.user) { systemOptions = loadDemoSystemOptions(); useLocalMaterialOptions(); applySystemOptions(); return; }
   const { data, error } = await supabase.from('system_options').select('*').order('option_type').order('sort_order').order('value');
   if (error) { toast(`โหลดค่าตั้งค่าไม่ได้: ${error.message}`, true); return; }
-  systemOptions = data || []; applySystemOptions();
+  systemOptions = data || []; useLocalMaterialOptions(); applySystemOptions();
 }
 const catalogGroups = [
   ['asset_categories', 'หมวดหมู่ครุภัณฑ์', 'ใช้แบ่งหมวดในทะเบียนและสรุปภาพรวม'], ['asset_types', 'ประเภทอุปกรณ์', 'เช่น เครื่องคอมพิวเตอร์ จอภาพ เครื่องพิมพ์ · ประเภท “เครื่องพิมพ์” จะให้กรอกข้อมูลหมึกและดรัม'], ['asset_statuses', 'สถานะครุภัณฑ์', 'ตัวเลือกสถานะที่ใช้ในทะเบียนและสรุปภาพรวม'], ['locations', 'สถานที่ใช้งาน/จัดเก็บ', 'เช่น ห้องปฏิบัติการหรือห้องทำงาน'],
   ['departments', 'หน่วยงาน', 'หน่วยงานเจ้าของหรือรับผิดชอบครุภัณฑ์'], ['buildings', 'อาคาร', 'ชื่ออาคารภายในวิทยาลัย'], ['floors', 'ชั้น', 'ชั้นหรือระดับของอาคาร'],
-  ['assignees', 'ผู้รับผิดชอบ', 'รายชื่อผู้ดูแลครุภัณฑ์'], ['material_categories', 'ประเภทวัสดุ', 'หมวดหมู่สำหรับคลังวัสดุ'],
+  ['assignees', 'ผู้รับผิดชอบ', 'รายชื่อผู้ดูแลครุภัณฑ์'], ['material_categories', 'หมวดหมู่วัสดุ', 'หมวดหมู่สำหรับคลังวัสดุ'], ['material_types', 'ประเภทวัสดุ', 'ประเภทในแต่ละหมวดหมู่วัสดุ'], ['material_locations', 'สถานที่จัดเก็บวัสดุ', 'ห้อง ตู้ หรือชั้นวางที่เก็บวัสดุ'],
   ['ink_types', 'ประเภทของหมึก', 'เช่น หมึกอิงค์เจ็ท หมึกเลเซอร์ หรือดรัม'], ['material_units', 'หน่วยนับวัสดุ', 'เช่น ชิ้น กล่อง ตลับ หรือรีม']
 ];
 function canManageSettings() { return can('manageSettings', userRole, Boolean(supabase)); }
@@ -237,12 +274,13 @@ async function addSystemOption(type, rawValue, departmentId = null, assigneeType
     return existing;
   }
   if (existing) {
-    const moveParent = type === 'asset_types' && departmentId ? { department_id: departmentId } : {};
-    if (supabase && session?.user) { const { error } = await supabase.from('system_options').update({ is_active: true, ...moveParent }).eq('id', existing.id); if (error) return toast(`เปิดใช้รายการไม่ได้: ${error.message}`, true); }
+    const nested = ['asset_types', 'material_types'].includes(type);
+    const moveParent = nested && departmentId ? { department_id: departmentId } : {};
+    if (savesToDb(type)) { const { error } = await supabase.from('system_options').update({ is_active: true, ...moveParent }).eq('id', existing.id); if (error) return toast(`เปิดใช้รายการไม่ได้: ${error.message}`, true); }
     existing.is_active = true; Object.assign(existing, moveParent);
   } else {
-    const record = { option_type: type, value, is_active: true, sort_order: Math.max(-1, ...systemOptions.filter(option => option.option_type === type).map(option => Number(option.sort_order) || 0)) + 1, ...(type === 'assignees' ? { ...(departmentId ? { department_id: departmentId } : {}), ...(assigneeType ? { assignee_type: assigneeType } : {}) } : {}), ...(type === 'asset_types' && departmentId ? { department_id: departmentId } : {}) };
-    if (supabase && session?.user) {
+    const record = { option_type: type, value, is_active: true, sort_order: Math.max(-1, ...systemOptions.filter(option => option.option_type === type).map(option => Number(option.sort_order) || 0)) + 1, ...(type === 'assignees' ? { ...(departmentId ? { department_id: departmentId } : {}), ...(assigneeType ? { assignee_type: assigneeType } : {}) } : {}), ...(['asset_types', 'material_types'].includes(type) && departmentId ? { department_id: departmentId } : {}) };
+    if (savesToDb(type)) {
       const { data, error } = await supabase.from('system_options').upsert({ ...record, created_by: session.user.id }, { onConflict: 'option_type,value' }).select().single();
       if (error) {
         if (error.code === '23505') { await loadSystemOptions(); if (!keepCurrentView) renderApp(); toast('มีรายการนี้อยู่แล้ว · อัปเดตรายการจากฐานข้อมูลแล้ว', true); return systemOptions.find(option => option.option_type === type && option.value.toLocaleLowerCase() === value.toLocaleLowerCase()); }
@@ -421,8 +459,10 @@ async function deleteSystemOption(id) {
 
   const option = systemOptions.find(item => String(item.id) === String(id));
   if (!option || !canManageSettings()) return;
-  if (!confirm(`ยืนยันลบรายการ “${option.value}” หรือไม่?`)) return;
-  if (supabase && session?.user) {
+  const materialUse = MATERIAL_OPTION_TYPES.includes(option.option_type) ? materialUseCount(option.option_type, option.value) : 0;
+  const children = option.option_type === 'material_categories' ? materialTypesOf(option.value).length : 0;
+  if (!confirm(`ยืนยันลบรายการ “${option.value}” หรือไม่?${materialUse ? `\nมีวัสดุใช้อยู่ ${materialUse} รายการ วัสดุเหล่านั้นจะยังคงใช้ชื่อเดิม` : ''}${children ? `\nประเภท ${children} รายการในหมวดนี้จะต้องย้ายไปหมวดอื่น` : ''}`)) return;
+  if (savesToDb(option.option_type)) {
     const { error } = await supabase.from('system_options').delete().eq('id', id);
     if (error) {
       if (error.code === '23503') return toast('ลบไม่ได้ เนื่องจากมีข้อมูลครุภัณฑ์อ้างอิงสถานะนี้อยู่', true);
@@ -435,6 +475,11 @@ async function deleteSystemOption(id) {
 // Renaming a settings value also renames it on every asset that uses it, so old records stay in sync.
 const assetColumnByOptionType = { assignees: 'assignee', departments: 'department', locations: 'location', buildings: 'building', floors: 'floor', asset_types: 'asset_type', asset_categories: 'category' };
 async function renameOnAssets(type, previousValue, value) {
+  if (MATERIAL_OPTION_TYPES.includes(type) && previousValue !== value) {
+    const message = await renameInMaterials({ supabase, session }, type, previousValue, value);
+    if (message) toast(`เปลี่ยนชื่อในคลังวัสดุไม่ครบ: ${message}`, true);
+    return;
+  }
   const column = assetColumnByOptionType[type];
   if (!column || previousValue === value) return;
   const matches = type === 'asset_categories' ? [...new Set([previousValue, normalizeAssetCategory(previousValue), `ครุภัณฑ์${normalizeAssetCategory(previousValue)}`])] : [previousValue];
@@ -453,7 +498,7 @@ async function editSystemOption(id, rawValue, rawAssigneeType, { keepCurrentView
   if (!option || !canManageSettings()) return;
   if (!value || value.length > 100) return toast('กรอกชื่อรายการไม่เกิน 100 ตัวอักษร', true);
   if (systemOptions.some(item => item.id !== option.id && item.option_type === option.option_type && item.value.toLocaleLowerCase() === value.toLocaleLowerCase())) { toast('มีรายการชื่อนี้อยู่แล้ว', true); return false; }
-  if (supabase && session?.user) {
+  if (savesToDb(option.option_type)) {
     const { error } = await supabase.from('system_options').update({ value, ...(option.option_type === 'assignees' ? { assignee_type: assigneeType || null } : {}) }).eq('id', id);
     if (error) { toast(`แก้ไขรายการไม่ได้: ${error.message}`, true); return false; }
   }
@@ -463,7 +508,7 @@ async function editSystemOption(id, rawValue, rawAssigneeType, { keepCurrentView
     assets = assets.map(asset => asset.status === previousValue ? { ...asset, status: value } : asset);
     saveDemoAssets();
   }
-  option.value = value; if (option.option_type === 'assignees') option.assignee_type = assigneeType || null; saveDemoSystemOptions(); applySystemOptions(); if (!keepCurrentView) renderApp(); toast('แก้ไขชื่อแล้ว · ครุภัณฑ์ที่ใช้ชื่อเดิมถูกเปลี่ยนตามด้วย');
+  option.value = value; if (option.option_type === 'assignees') option.assignee_type = assigneeType || null; saveDemoSystemOptions(); applySystemOptions(); if (!keepCurrentView) renderApp(); toast(`แก้ไขชื่อแล้ว · ${MATERIAL_OPTION_TYPES.includes(option.option_type) ? 'วัสดุ' : 'ครุภัณฑ์'}ที่ใช้ชื่อเดิมถูกเปลี่ยนตามด้วย`);
   return true;
 }
 // Drag to reorder: grab the grip, or press and hold a row (~0.35 s), then drag up/down. Order is saved to system_options.sort_order.
@@ -513,7 +558,7 @@ async function saveOptionOrder(ids) {
   if (!canManageSettings()) return;
   const changed = ids.map((id, index) => ({ option: systemOptions.find(item => String(item.id) === String(id)), index })).filter(({ option, index }) => option && Number(option.sort_order) !== index);
   if (!changed.length) return;
-  if (supabase && session?.user) {
+  if (savesToDb(changed[0].option.option_type)) {
     const results = await Promise.all(changed.map(({ option, index }) => supabase.from('system_options').update({ sort_order: index }).eq('id', option.id)));
     const failed = results.find(result => result.error);
     if (failed) { toast(`บันทึกลำดับไม่ได้: ${failed.error.message}`, true); await loadSystemOptions(); renderApp(); return; }
@@ -525,7 +570,7 @@ async function saveOptionOrder(ids) {
 async function moveAssetType(id, categoryId) {
   const option = systemOptions.find(item => String(item.id) === String(id));
   if (!option || !canManageSettings()) return;
-  if (supabase && session?.user) {
+  if (savesToDb(option.option_type)) {
     const { error } = await supabase.from('system_options').update({ department_id: categoryId }).eq('id', id);
     if (error) return toast(`ย้ายประเภทอุปกรณ์ไม่ได้: ${error.message}`, true);
   }
@@ -537,11 +582,14 @@ async function renderSettings(content) {
   const tabGroups = {
     assets: { label: 'ครุภัณฑ์', icon: 'boxes', description: 'หมวดหมู่ (พร้อมประเภทอุปกรณ์ในแต่ละหมวด) และสถานะที่ใช้ในทะเบียนครุภัณฑ์', types: ['asset_categories', 'asset_statuses'] },
     places: { label: 'สถานที่และหน่วยงาน', icon: 'map-pin', description: 'กำหนดผู้รับผิดชอบภายในหน่วยงาน พร้อมสถานที่ อาคาร และชั้น', types: ['departments', 'locations', 'buildings', 'floors'] },
-    materials: { label: 'คลังวัสดุ', icon: 'warehouse', description: 'หมวดวัสดุ ประเภทหมึก และหน่วยนับ', types: ['material_categories', 'ink_types', 'material_units'] },
+    materials: { label: 'คลังวัสดุ', icon: 'warehouse', description: 'หมวดหมู่ ประเภทในแต่ละหมวด สถานที่จัดเก็บ และหน่วยนับที่ใช้ในคลังวัสดุ', types: ['material_categories', 'material_locations', 'material_units'] },
     ...(canManageMenus() ? { menus: { label: 'เมนูของผู้ใช้งาน', icon: 'eye', description: 'เลือกว่าผู้ลงข้อมูลหน่วยงานและผู้ใช้งานทั่วไปเห็นเมนูใดได้บ้าง', types: [] } } : {})
   };
   if (!tabGroups[settingsTab]) settingsTab = 'assets';
   const cardHtml = type => {
+    const shared = { options: systemOptions, canEdit, icon, h: escapeHtml };
+    if (type === 'material_categories') return materialCategoriesCard({ ...shared, picked: pickedMaterialCategory });
+    if (type === 'material_units' || type === 'material_locations') return materialListCard({ ...shared, type });
     const [, title, description] = catalogGroups.find(group => group[0] === type);
     const options = systemOptions.filter(option => option.option_type === type);
     const optionRow = option => `<div class="catalog-option ${option.is_active === false ? 'inactive' : ''}" data-catalog-row="${escapeHtml(option.id)}"><span class="catalog-option-value">${escapeHtml(option.value)}${type === 'assignees' && option.assignee_type ? `<small class="assignee-type-tag">${escapeHtml(option.assignee_type)}</small>` : ''}</span>${canEdit ? `<div class="catalog-option-actions"><button type="button" class="catalog-edit" data-option-id="${escapeHtml(option.id)}">แก้ไข</button><button type="button" class="catalog-delete" data-option-id="${escapeHtml(option.id)}" aria-label="ลบ ${escapeHtml(option.value)}">ลบ</button></div>` : ''}</div>`;
@@ -599,9 +647,9 @@ async function renderSettings(content) {
   content.querySelector('#manage-users')?.addEventListener('click', () => { view = 'users'; activeNav = 'จัดการผู้ใช้'; renderApp(); });
   content.querySelectorAll('.catalog-add-form').forEach(form => form.addEventListener('submit', async event => { event.preventDefault(); await addSystemOption(form.dataset.optionType, new FormData(form).get('value')); }));
   content.querySelectorAll('.department-assignee-form').forEach(form => form.addEventListener('submit', async event => { event.preventDefault(); const fields = new FormData(form); await addSystemOption('assignees', fields.get('value'), form.dataset.departmentId, fields.get('assigneeType')); }));
-  content.querySelectorAll('.category-type-form').forEach(form => form.addEventListener('submit', async event => { event.preventDefault(); await addSystemOption('asset_types', new FormData(form).get('value'), form.dataset.categoryId); }));
-  content.querySelectorAll('[data-ck-pick]').forEach(button => button.addEventListener('click', () => { const card = button.closest('.catalog-card'), id = button.dataset.ckPick; if (card.classList.contains('dp-card')) pickedDepartment = id; else pickedTypeCategory = id; card.querySelectorAll('[data-ck-row]').forEach(row => row.classList.toggle('active', row.dataset.ckRow === id)); card.querySelectorAll('[data-ck-panel]').forEach(panel => { panel.hidden = panel.dataset.ckPanel !== id; }); }));
-  content.querySelectorAll('.ck-cat-add').forEach(form => form.addEventListener('submit', async event => { event.preventDefault(); const type = form.dataset.optionType || 'asset_categories'; const saved = await addSystemOption(type, new FormData(form).get('value'), null, '', { keepCurrentView: true }); if (saved?.id) { if (type === 'departments') pickedDepartment = String(saved.id); else pickedTypeCategory = String(saved.id); renderApp(); } }));
+  content.querySelectorAll('.category-type-form').forEach(form => form.addEventListener('submit', async event => { event.preventDefault(); await addSystemOption(form.dataset.optionType || 'asset_types', new FormData(form).get('value'), form.dataset.categoryId); }));
+  content.querySelectorAll('[data-ck-pick]').forEach(button => button.addEventListener('click', () => { const card = button.closest('.catalog-card'), id = button.dataset.ckPick; if (card.classList.contains('dp-card')) pickedDepartment = id; else if (card.classList.contains('mt-card')) pickedMaterialCategory = id; else pickedTypeCategory = id; card.querySelectorAll('[data-ck-row]').forEach(row => row.classList.toggle('active', row.dataset.ckRow === id)); card.querySelectorAll('[data-ck-panel]').forEach(panel => { panel.hidden = panel.dataset.ckPanel !== id; }); }));
+  content.querySelectorAll('.ck-cat-add').forEach(form => form.addEventListener('submit', async event => { event.preventDefault(); const type = form.dataset.optionType || 'asset_categories'; const saved = await addSystemOption(type, new FormData(form).get('value'), null, '', { keepCurrentView: true }); if (saved?.id) { if (type === 'departments') pickedDepartment = String(saved.id); else if (type === 'material_categories') pickedMaterialCategory = String(saved.id); else pickedTypeCategory = String(saved.id); renderApp(); } }));
   content.querySelectorAll('.ck-cat-edit').forEach(button => button.addEventListener('click', () => {
     const option = systemOptions.find(item => String(item.id) === button.dataset.optionId), row = button.closest('.ck-split-row'); if (!option || !row) return;
     row.classList.add('editing');
@@ -611,6 +659,11 @@ async function renderSettings(content) {
     form.querySelector('.ck-cancel').addEventListener('click', () => renderApp());
     form.addEventListener('keydown', event => { if (event.key === 'Escape') renderApp(); });
   }));
+  if (settingsTab === 'materials') {
+    content.querySelectorAll('.mt-orphans').forEach(prettySelects);
+    if (materialOptionsLocal && supabase) content.querySelector('.settings-tab-intro').insertAdjacentHTML('afterend', `<div class="ms-sample">${icon('info', 17)}<span><b>หน้าตัวอย่าง</b> เพิ่ม แก้ไข หรือลบในแท็บนี้ได้ ไม่กระทบข้อมูลจริง</span></div>`);
+    loadMaterialsOnce({ supabase, session }).then(() => { if (content.isConnected) fillMaterialUse(content, materialUseCount); });
+  }
   if (canEdit) content.querySelectorAll('[data-reorder]').forEach(enableReorder);
   content.querySelectorAll('.type-move').forEach(select => select.addEventListener('change', () => { if (select.value) moveAssetType(select.dataset.optionId, select.value); }));
   content.querySelectorAll('.catalog-import-button').forEach(button => button.addEventListener('click', () => content.querySelector(`[data-catalog-file="${button.dataset.importType}"]`)?.click()));
@@ -832,7 +885,7 @@ function renderContent() {
   if (view === 'allocation') { renderAllocation({ content, buildings: catalogs.buildings || [], floors: catalogs.floors || [], categoryOf: catKey, categories: otherLast([...new Set(assetCategories.map(catKey).filter(Boolean))]), supabase: supabase && session ? supabase : null, reloadAssets: async () => { await loadAssets(); return assets.map(a => ({ ...a, age: assetAgeYears(a) })); }, assets: assets.map(a => ({ ...a, age: assetAgeYears(a) })), departments: settingsDepts(), types: assetTypeOptions().map(o => o.value || o), locations: catalogs.locations || [], isStaff: canManageAssets() && !isDepartmentScoped(), canOffer: canManageAssets(), canRequest: canManageAssets(), peopleOf: name => { const dept = systemOptions.find(o => o.option_type === 'departments' && o.value === name); return dept ? systemOptions.filter(o => o.option_type === 'assignees' && o.is_active !== false && String(o.department_id || '') === String(dept.id)).map(o => o.value) : []; }, ownDepartments: supabase ? systemOptions.filter(o => o.option_type === 'departments' && userDepartmentIds.includes(String(o.id))).map(o => o.value) : [], userName: headerDisplayName(), openAsset: openAssetDetail, getThumb: assetThumbUrl, iconOf: asset => categoryIcon(asset.category), icon, renderIcons, escapeHtml, toast }); return; }
   if (view === 'borrow-return') { renderBorrow({ content, supabase: supabase && session ? supabase : null, reloadAssets: async () => { await loadAssets(); return assets; }, openAsset: openAssetDetail, categoryOf: catKey, filterLists: cat => ({ cat: otherLast([...new Set(assetCategories.map(catKey).filter(Boolean))]), type: otherLast(cat ? categoryAssetTypes(assetCategories.find(name => catKey(name) === cat)).map(option => option.value || option) : assetTypeOptions()), status: catalogs.asset_statuses || [] }), assets, departments: dashboardDepts().filter(d => d !== 'ไม่ระบุหน่วยงาน'), units: catalogs.material_units || [], canManage: canManageAssets(), canEditDepartment, userName: headerDisplayName(), userId: String(session?.user?.id || session?.user?.email || 'demo'), hasFullName: Boolean((supabase ? userFullName : localStorage.getItem('bcn-ckr-demo-full-name') || '').trim()), userDepartments: accountDepartments(), canRecord: canManageUsers(), allDepartments: catalogs.departments.length ? catalogs.departments : dashboardDepts().filter(d => d !== 'ไม่ระบุหน่วยงาน'), listPeople, getThumb: assetThumbUrl, icon, renderIcons, escapeHtml, toast }); return; }
   if (view === 'qr-labels') { renderQrLabels({ content, assets, icon, renderIcons, escapeHtml, normalizeAssetCategory, thaiLongDate }); return; }
-  if (view === 'materials') { renderMaterialsPage({ content, supabase, session, userRole, userDepartments: accountDepartments(), catalogs, icon, renderIcons, toast, escapeHtml }); return; }
+  if (view === 'materials') { renderMaterialsPage({ content, supabase, session, userRole, userDepartments: accountDepartments(), typesOf: materialTypesOf, getCatalogs: () => catalogs, addOption: canManageSettings() ? addMaterialOption : null, catalogs, icon, renderIcons, toast, escapeHtml }); return; }
   if (view !== 'dashboard' && view !== 'assets') { content.innerHTML = `<div class="page-heading"><div><span class="section-kicker">WORKSPACE</span><h1>${escapeHtml(activeNav)}</h1><p>${moduleDescriptions[view] || `ส่วนนี้เตรียมไว้สำหรับการจัดการ${escapeHtml(activeNav)}ในขั้นถัดไป`}</p></div></div><div class="empty-module">${icon('layers-3', 28)}<strong>กำลังเตรียมพื้นที่ทำงาน</strong><span>กำลังจัดเตรียมเครื่องมือและการเชื่อมต่อข้อมูลสำหรับเมนูนี้</span><button class="button secondary" id="go-assets">ไปที่ทะเบียนครุภัณฑ์ ${icon('arrow-right', 15)}</button></div>`; document.querySelector('#go-assets').addEventListener('click', () => { view = 'assets'; activeNav = 'ทะเบียนครุภัณฑ์'; renderApp(); }); renderIcons(); return; }
   const scopedAssets = view === 'assets' && categoryFilter !== 'ทั้งหมด' ? assets.filter(asset => normalizeAssetCategory(asset.category) === normalizeAssetCategory(categoryFilter)) : assets;
   const total = scopedAssets.length;

@@ -1,5 +1,13 @@
 // แสดง <select> เป็นรายการเลือกแบบของระบบ ค่ายังอยู่ที่ <select> เดิมและยิง change ตามปกติ
+import { icons, createElement } from 'lucide';
 import './pretty-select.css';
+
+// data-icon (ชื่อไอคอน lucide) และ data-color บน <option> แสดงไอคอนหน้าชื่อ ทั้งในรายการและบนปุ่ม
+function optionIcon(o) {
+  if (!o?.dataset.icon) return '';
+  const node = icons[o.dataset.icon.replace(/(^|-)(\w)/g, (_, _dash, c) => c.toUpperCase())];
+  return node ? `<em class="ps-ic" style="--c:${escapeHtml(o.dataset.color || '#1595a2')}">${createElement(node).outerHTML}</em>` : '';
+}
 
 const escapeHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
@@ -12,7 +20,7 @@ function open(select, button) {
   if (many) pop.classList.add('ps-many');
   const none = () => !select.selectedOptions.length;
   const addLabel = select.dataset.add; // พิมพ์ค่าที่ไม่มีในรายการแล้วใช้ได้
-  pop.innerHTML = `${options.length > 8 || select.dataset.find !== undefined ? `<input type="search" class="ps-find" placeholder="${escapeHtml(select.dataset.find || 'พิมพ์เพื่อค้นหา')}" aria-label="ค้นหาในรายการ">` : ''}<div class="ps-list" role="listbox" ${many ? 'aria-multiselectable="true"' : ''}>${many ? `<button type="button" role="option" data-all aria-selected="${none()}"><i>${CHECK}</i><span>ทั้งหมด</span></button>` : ''}${options.map((o, i) => `<button type="button" role="option" data-i="${i}" aria-selected="${many ? o.selected : i === select.selectedIndex}" class="${o.dataset.count === '0' ? 'ps-zero' : ''}"><i>${CHECK}</i><span>${escapeHtml(o.textContent)}${o.dataset.sub ? `<small>${escapeHtml(o.dataset.sub)}</small>` : ''}</span>${o.dataset.count !== undefined ? `<b>${escapeHtml(o.dataset.count)}</b>` : ''}</button>`).join('')}</div><p class="ps-none" hidden>ไม่พบรายการ</p>${addLabel ? '<button type="button" class="ps-add" hidden></button>' : ''}${many ? '<button type="button" class="ps-done">เสร็จ</button>' : ''}`;
+  pop.innerHTML = `${options.length > 8 || select.dataset.find !== undefined ? `<input type="search" class="ps-find" placeholder="${escapeHtml(select.dataset.find || 'พิมพ์เพื่อค้นหา')}" aria-label="ค้นหาในรายการ">` : ''}<div class="ps-list" role="listbox" ${many ? 'aria-multiselectable="true"' : ''}>${many ? `<button type="button" role="option" data-all aria-selected="${none()}"><i>${CHECK}</i><span>ทั้งหมด</span></button>` : ''}${options.map((o, i) => `<button type="button" role="option" data-i="${i}" aria-selected="${many ? o.selected : i === select.selectedIndex}" class="${o.dataset.count === '0' ? 'ps-zero' : ''}" ${o.dataset.placeholder !== undefined ? 'hidden data-ph' : ''}>${many ? `<i>${CHECK}</i>` : ''}${optionIcon(o)}<span>${escapeHtml(o.textContent)}${o.dataset.sub ? `<small>${escapeHtml(o.dataset.sub)}</small>` : ''}</span>${o.dataset.count !== undefined ? `<b>${escapeHtml(o.dataset.count)}</b>` : ''}${many ? '' : `<i>${CHECK}</i>`}</button>`).join('')}</div><p class="ps-none" hidden>ไม่พบรายการ</p>${addLabel ? '<button type="button" class="ps-add" hidden></button>' : ''}${many ? '<button type="button" class="ps-done">เสร็จ</button>' : ''}`;
   document.body.append(pop); button.setAttribute('aria-expanded', 'true');
 
   const place = () => {
@@ -68,12 +76,12 @@ function open(select, button) {
   }));
   pop.querySelector('.ps-find')?.addEventListener('input', e => {
     const key = e.target.value.trim().toLocaleLowerCase();
-    pop.querySelectorAll('[data-i]').forEach(row => { row.hidden = !row.querySelector('span').textContent.toLocaleLowerCase().includes(key); });
+    pop.querySelectorAll('[data-i]:not([data-ph])').forEach(row => { row.hidden = !row.querySelector('span').textContent.toLocaleLowerCase().includes(key); });
     pop.querySelector('.ps-none').hidden = shown().length > 0;
     if (add) {
       const typed = e.target.value.trim();
       add.hidden = !typed || [...select.options].some(o => o.textContent.toLocaleLowerCase() === key);
-      add.textContent = `${addLabel} “${typed}”`;
+      add.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span></span>`; add.lastElementChild.textContent = `${addLabel} “${typed}”`;
     }
     place();
   });
@@ -98,7 +106,10 @@ function enhance(select) {
   select.classList.add('ps-native'); select.tabIndex = -1; select.after(button);
   const sync = () => {
     const picked = [...select.selectedOptions].map(o => o.textContent);
-    button.firstElementChild.textContent = !select.multiple ? picked[0] || '' : !picked.length ? 'ทั้งหมด' : picked.length === 1 ? picked[0] : `${picked[0]} +${picked.length - 1}`;
+    const label = button.querySelector('span'); button.querySelector('.ps-ic')?.remove();
+    if (!select.multiple) label.insertAdjacentHTML('beforebegin', optionIcon(select.selectedOptions[0]));
+    button.classList.toggle('ps-empty', !select.multiple && !select.value && select.dataset.soft !== undefined);
+    label.textContent = !select.multiple ? picked[0] || '' : !picked.length ? 'ทั้งหมด' : picked.length === 1 ? picked[0] : `${picked[0]} +${picked.length - 1}`;
     button.classList.toggle('ps-active', select.multiple && picked.length > 0); button.disabled = select.disabled;
   };
   select.addEventListener('change', sync); new MutationObserver(sync).observe(select, { childList: true }); sync();

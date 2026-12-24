@@ -8,6 +8,16 @@ alter table public.inventory_materials
 
 create index if not exists inventory_materials_type_idx on public.inventory_materials(category, material_type);
 
+-- ตัวเลือก "ประเภทวัสดุ" และ "สถานที่จัดเก็บวัสดุ" ในหน้าตั้งค่าระบบ (department_id = หมวดหมู่วัสดุที่ประเภทนั้นอยู่)
+alter table public.system_options drop constraint if exists system_options_option_type_check;
+alter table public.system_options add constraint system_options_option_type_check
+  check (option_type in ('asset_categories','asset_types','asset_statuses','locations','departments','buildings','floors','assignees','material_categories','material_types','material_locations','ink_types','material_units'));
+
+-- สถานที่จัดเก็บที่ใช้อยู่แล้วในคลังวัสดุ นำมาเป็นตัวเลือกตั้งต้น
+insert into public.system_options (option_type, value)
+select distinct 'material_locations', trim(location) from public.inventory_materials where length(trim(location)) between 1 and 100
+on conflict (option_type, value) do nothing;
+
 -- รายการเดิมที่เคยมียอดหรือเคยรับเข้า/เบิก ถือว่าลงยอดแล้ว
 update public.inventory_materials m
 set counted_at = m.updated_at
@@ -32,7 +42,7 @@ create trigger inventory_materials_mark_counted
 before update on public.inventory_materials
 for each row execute function public.mark_inventory_material_counted();
 
--- บันทึกยอดนับหลายรายการพร้อมกัน: [{ "id": uuid, "counted": number|null, "unit": text, "minimum": number }]
+-- บันทึกยอดนับหลายรายการพร้อมกัน: [{ "id": uuid, "counted": number|null, "unit": text, "minimum": number, "location": text }]
 -- ส่วนต่างจากยอดเดิมลงในประวัติรับเข้า/เบิกจ่าย ถ้ามีรายการใดผิดจะไม่บันทึกทั้งชุด
 create or replace function public.record_material_counts(p_rows jsonb)
 returns integer
@@ -72,6 +82,7 @@ begin
     set quantity = coalesce(v_counted, quantity),
         minimum_quantity = coalesce(v_minimum, minimum_quantity),
         unit = coalesce(v_unit, unit),
+        location = case when r ? 'location' then nullif(trim(r->>'location'), '') else location end,
         counted_at = case when v_counted is null then counted_at else now() end
     where id = v_id;
 
@@ -90,3 +101,5 @@ revoke all on function public.record_material_counts(jsonb) from public;
 grant execute on function public.record_material_counts(jsonb) to authenticated;
 
 commit;
+
+notify pgrst, 'reload schema';
