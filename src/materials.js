@@ -286,6 +286,7 @@ export async function renderMaterialsPage(context) {
   // วาดเฉพาะส่วนที่เปลี่ยนเมื่อเลือกหมวด กรอง หรือค้นหา เพื่อไม่ให้หน้ากะพริบ
   function drawBody() {
     const $ = selector => content.querySelector(selector); if (!$('.ms-layout')) return;
+    content.querySelector('.ms-panel .cs-bar')?.remove(); // แต่ละมุมมองมีตัวเรียงของตัวเอง
     const byLot = tab === 'lots' && lotsReady && !draft; $('.ms-layout').classList.toggle('ml-on', byLot);
     if ($('.ml-tabs')) {
       const alerts = datedItems().filter(row => ['expired', 'soon'].includes(row.key)).length;
