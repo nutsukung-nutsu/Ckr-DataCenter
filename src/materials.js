@@ -12,7 +12,7 @@ import { isPrinterSupply, machinesFor } from './printer-match.js';
 import { modelPicker } from './model-picker.js';
 import { EXPIRY, addYears, bindDateFields, byExpiry, consumeLots, dateError, dateFieldsHtml, expiryKey, isDated, leftText, lotsOf, thaiDate, today } from './material-lots.js';
 import { openIssue, openSlip, printSlip, slipNumber, slipsHtml, fiscalYear } from './material-issue.js';
-import { rowsForStores, sameInAllStores, sharedPart, splitRows, stockPart } from './material-shared.js';
+import { notOpened, rowsForStores, sameInAllStores, sharedPart, splitRows, stockPart } from './material-shared.js';
 import { categoryLook, typeIcon } from './material-icons.js';
 
 const DEMO_KEY = 'bcn-ckr-demo-material-list-v3';
@@ -29,7 +29,7 @@ let lots = []; // รอบรับเข้าที่มีวันที�
 let lotsReady = true; // ฐานข้อมูลมีตารางของ migration 202612240003 แล้ว
 let slips = []; // ใบเบิก
 let storesReady = false; // แยกคลังตามหน่วยงานและมีใบเบิก (migration 202612240004)
-let shared = false; // ทุกคลังใช้รายการและภาพจากรายการกลาง
+let shared = false; // ทุกคลังใช้รายการและภาพจากรายการกลาง (migration 202612240005)
 let viewAsStore = false; // หน้าตัวอย่าง: ลองดูแบบผู้ลงข้อมูลหน่วยงานของคลังที่เปิดอยู่
 let store = ''; // คลังของหน่วยงานที่เปิดอยู่
 const chosen = new Set(); // รหัสวัสดุที่เลือกไว้เพื่อเบิก
@@ -131,7 +131,7 @@ export async function loadMaterialsOnce(context) { await fetchMaterials(context)
 export const materialUseCount = (type, value) => new Set(materials.filter(item => item[OPTION_COLUMNS[type]] === value).map(item => item.list_id || item.id)).size;
 export async function renameInMaterials(context, type, previous, next) {
   const column = OPTION_COLUMNS[type]; await fetchMaterials(context);
-  if (usesDb(context)) { const { error } = await context.supabase.from('inventory_materials').update({ [column]: next }).eq(column, previous); if (error) return error.message; }
+  if (usesDb(context)) { const { error } = await context.supabase.from(shared && column !== 'location' ? 'inventory_material_list' : 'inventory_materials').update({ [column]: next }).eq(column, previous); if (error) return error.message; }
   materials.forEach(item => { if (item[column] === previous) item[column] = next; });
   if (!usesDb(context)) saveLocal();
   if (type === 'material_categories' && picked.category === previous) picked.category = next;
@@ -177,13 +177,15 @@ async function fetchMaterials(context) {
     lotsReady = !['42P01', 'PGRST205'].includes(lotResult.error?.code); lots = lotResult.data || [];
     const slipResult = await supabase.from('inventory_issue_slips').select('*').order('created_at', { ascending: false }).limit(1000);
     storesReady = !['42P01', 'PGRST205'].includes(slipResult.error?.code); slips = slipResult.data || [];
-    // รายการกลางยังไม่มีในฐานข้อมูลจริง เว็บตัวอย่างจึงใช้ข้อมูลสมมุติเพื่อให้ลองกดได้
-    if (location.hostname !== LIVE_HOST) mode = 'sample';
+    const listResult = await allRows(() => supabase.from('inventory_material_list').select('*').order('sku'));
+    shared = !['42P01', 'PGRST205'].includes(listResult.error?.code);
+    if (!(ready && lotsReady && storesReady && shared) && location.hostname !== LIVE_HOST) mode = 'sample';
+    else if (shared) return fetchShared(context, listResult);
   } else mode = 'sample';
   if (mode === 'sample') {
     ready = true; lotsReady = true; storesReady = true; shared = true;
     let list = readLocal(DEMO_KEY); let stock = readLocal(STOCK_KEY); movements = readLocal(MOVEMENT_KEY); lots = readLocal(LOT_KEY);
-    const names = [...new Set([...(context.catalogs?.departments || []), ...(context.userDepartments || [])])]; const fresh = !list || !stock || !movements || !lots; let seedMoves;
+    const names = knownDepartments(context); const fresh = !list || !stock || !movements || !lots; let seedMoves;
     if (fresh) { const sample = sampleData(); list = sample.rows; stock = sampleStock(sample.rows, names); seedMoves = sample.moves; }
     materials = rowsForStores(list, stock, [...new Set([IT, 'งานพัสดุ', ...names, ...stock.map(row => row.department)])]);
     if (fresh) { movements = seedMoves.map(move => ({ ...move, material_id: `${move.material_id}@${sampleStore(list.find(row => row.id === move.material_id))}` })); lots = sampleLots(materials); }
@@ -198,6 +200,39 @@ async function fetchMaterials(context) {
   materials = materialResult.data || [];
   movements = movementResult.error ? [] : movementResult.data || [];
   return movementResult.error;
+}
+const knownDepartments = context => [...new Set([...(context.catalogs?.departments || []), ...(context.userDepartments || [])])];
+// Supabase ส่งให้ครั้งละไม่เกิน 1,000 แถว
+async function allRows(query) {
+  const data = [];
+  for (let from = 0; ; from += 1000) {
+    const page = await query().range(from, from + 999); if (page.error) return page;
+    data.push(...page.data); if (page.data.length < 1000) return { data, error: null };
+  }
+}
+async function fetchShared({ supabase, ...context }, listResult) {
+  if (listResult.error) return listResult.error;
+  const [stockResult, movementResult] = await Promise.all([
+    allRows(() => supabase.from('inventory_materials').select('id,list_id,department,quantity,minimum_quantity,location,counted_at').order('id')),
+    supabase.from('inventory_movements').select('*').order('created_at', { ascending: false }).limit(300),
+  ]);
+  if (stockResult.error) return stockResult.error;
+  const departments = [...new Set([...knownDepartments(context), ...stockResult.data.map(row => row.department)])];
+  materials = rowsForStores(listResult.data, stockResult.data, departments.length ? departments : ['']);
+  movements = movementResult.data || [];
+  return movementResult.error;
+}
+// รหัสแถวในฐานข้อมูลของวัสดุในคลังนี้ สร้างแถวให้เมื่อคลังใช้วัสดุนี้เป็นครั้งแรก
+async function openedId(context, item) {
+  if (!notOpened(item)) return { id: item.id };
+  const { data, error } = await context.supabase.rpc('open_store_material', { p_list_id: item.list_id, p_department: item.department });
+  return { id: data, error };
+}
+// บันทึกขั้นต่ำ สถานที่ และยอดตั้งต้นของคลังที่เปิดอยู่
+async function saveStoreValues(context, item, values) {
+  const { id, error } = await openedId(context, item); if (error) return { error };
+  const saved = await context.supabase.from('inventory_materials').update(values).eq('id', id).select('id').single();
+  return { id, error: saved.error };
 }
 // ฐานข้อมูลที่ยังไม่ได้รัน migration จะไม่มีคอลัมน์ใหม่
 const forDb = record => { if (ready) return record; const { material_type: _t, reserved_for: _r, compatible_models: _c, ...rest } = record; return rest; };
@@ -505,7 +540,9 @@ export async function renderMaterialsPage(context) {
     if (bad) return toast(`ตรวจจำนวนและหน่วยนับของ ${materials.find(item => String(item.id) === bad.id)?.name}`, true);
     const button = content.querySelector('#save-count'); button.disabled = true;
     if (usesDb(context)) {
-      const { error } = await context.supabase.rpc('record_material_counts', { p_rows: rows });
+      const opened = await Promise.all(rows.map(row => openedId(context, materials.find(item => String(item.id) === row.id))));
+      const failed = opened.find(result => result.error);
+      const { error } = failed || await context.supabase.rpc('record_material_counts', { p_rows: rows.map((row, index) => ({ ...row, id: opened[index].id })) });
       if (error) { button.disabled = false; return toast(`บันทึกยอดไม่สำเร็จ: ${error.message}`, true); }
     } else {
       const now = new Date().toISOString();
@@ -542,7 +579,7 @@ export async function renderMaterialsPage(context) {
     modal.querySelectorAll('[data-lot]').forEach(button => button.addEventListener('click', () => openLotForm(item.id, button.dataset.lot, () => { close(); openDetail(item.id); })));
     modal.querySelectorAll('[data-asset]').forEach(button => button.addEventListener('click', () => context.openAsset?.(button.dataset.asset)));
     let list = movements.filter(move => String(move.material_id) === String(item.id)); let failed = '';
-    if (usesDb(context)) { const { data, error } = await context.supabase.from('inventory_movements').select('*').eq('material_id', item.id).order('created_at', { ascending: false }).limit(50); list = data || []; failed = error?.message || ''; }
+    if (usesDb(context) && !notOpened(item)) { const { data, error } = await context.supabase.from('inventory_movements').select('*').eq('material_id', item.id).order('created_at', { ascending: false }).limit(50); list = data || []; failed = error?.message || ''; }
     modal.querySelector('.ms-moves').innerHTML = failed ? `<div class="chart-empty">โหลดประวัติไม่ได้: ${h(failed)}</div>` : movementHtml(list, false) || '<div class="chart-empty">ยังไม่มีการรับเข้าหรือเบิกจ่าย</div>';
     renderIcons();
   }
@@ -580,7 +617,7 @@ export async function renderMaterialsPage(context) {
       if (name === item.name) return restore();
       if (materials.some(row => row !== item && (!shared || row.list_id !== item.list_id) && squash(row.name) === squash(name))) return toast('มีวัสดุชื่อนี้อยู่แล้ว', true);
       const submit = form.querySelector('[type=submit]'); submit.disabled = true;
-      if (usesDb(context)) { const { error } = await context.supabase.from('inventory_materials').update({ name }).eq('id', item.id).select('id').single(); if (error) { submit.disabled = false; return toast(`แก้ไขชื่อไม่สำเร็จ: ${error.message}`, true); } }
+      if (usesDb(context)) { const { error } = await (shared ? context.supabase.from('inventory_material_list').update({ name }).eq('id', item.list_id) : context.supabase.from('inventory_materials').update({ name }).eq('id', item.id)).select('id').single(); if (error) { submit.disabled = false; return toast(`แก้ไขชื่อไม่สำเร็จ: ${error.message}`, true); } }
       (shared ? sameInAllStores(materials, item) : [item]).forEach(row => { row.name = name; row.updated_at = new Date().toISOString(); }); if (!usesDb(context)) saveLocal();
       restore(); modal.querySelector('.ms-detail').setAttribute('aria-label', name); drawBody(); toast(shared ? 'แก้ไขชื่อแล้ว ทุกหน่วยงานเห็นชื่อใหม่นี้' : 'แก้ไขชื่อวัสดุแล้ว');
     });
@@ -649,15 +686,21 @@ export async function renderMaterialsPage(context) {
           if (uploadError) return fail(`อัปโหลดภาพไม่สำเร็จ: ${uploadError.message}`);
           uploaded.push(path); paths.push(path);
         }
-        const { quantity: _initialStock, ...newMaterial } = material;
-        const { data: created, error } = existing
+        const { quantity: _initialStock, ...newMaterial } = material; const listed = { ...sharedPart(material), image_path: joinPhotos(paths) };
+        const { data: created, error } = shared
+          ? await (existing ? context.supabase.from('inventory_material_list').update(listed).eq('id', existing.list_id) : context.supabase.from('inventory_material_list').insert({ ...listed, created_by: context.session.user.id })).select().single()
+          : existing
           ? await context.supabase.from('inventory_materials').update(forDb({ ...newMaterial, image_path: joinPhotos(paths) })).eq('id', existing.id).select().single()
           : await context.supabase.from('inventory_materials').insert(forDb({ ...newMaterial, ...inThisStore(), image_path: joinPhotos(paths), created_by: context.session.user.id })).select().single();
         if (error) return fail(`บันทึกวัสดุไม่สำเร็จ: ${error.message}`);
         const removed = photosOf(existing).map(photo => photo.path).filter(path => path && !paths.includes(path));
         if (removed.length) await bucket.remove(removed);
-        if (startQty > 0) {
-          const { error: moveError } = await context.supabase.rpc(...receiveCall(dated && data, { p_material_id: created.id, p_type: 'receive', p_quantity: startQty, p_recipient: 'ยอดรับเข้าตั้งต้น', p_reference: null, p_note: 'เพิ่มวัสดุเข้าคลังครั้งแรก' }));
+        let stockId = created.id; let stockError = null; const values = { minimum_quantity: material.minimum_quantity, location: material.location };
+        const changed = Number(values.minimum_quantity) !== Number(existing?.minimum_quantity || 0) || (values.location || '') !== (existing?.location || '');
+        if (shared && stocks && (startQty > 0 || changed)) ({ id: stockId, error: stockError } = await saveStoreValues(context, existing || { id: '@', list_id: created.id, department: store }, values));
+        if (stockError) { startMovementFailed = true; toast(`บันทึกรายการกลางแล้ว แต่บันทึกข้อมูลของคลังไม่สำเร็จ: ${stockError.message}`, true); }
+        else if (startQty > 0) {
+          const { error: moveError } = await context.supabase.rpc(...receiveCall(dated && data, { p_material_id: stockId, p_type: 'receive', p_quantity: startQty, p_recipient: 'ยอดรับเข้าตั้งต้น', p_reference: null, p_note: 'เพิ่มวัสดุเข้าคลังครั้งแรก' }));
           if (moveError) { startMovementFailed = true; toast(`สร้างวัสดุแล้ว แต่บันทึกยอดรับเข้าตั้งต้นไม่สำเร็จ: ${moveError.message}`, true); }
         }
       } else {
@@ -697,7 +740,8 @@ export async function renderMaterialsPage(context) {
       const nextQuantity = Number(item.quantity) + (receive ? qty : -qty);
       const submit = event.currentTarget.querySelector('[type=submit]'); submit.disabled = true; submit.textContent = 'กำลังบันทึก…';
       if (usesDb(context)) {
-        const { error } = await context.supabase.rpc(...receiveCall(dated && data, { p_material_id: item.id, p_type: type, p_quantity: qty, p_recipient: data.recipient, p_reference: data.reference || null, p_note: data.note || null }));
+        const opened = await openedId(context, item);
+        const { error } = opened.error ? opened : await context.supabase.rpc(...receiveCall(dated && data, { p_material_id: opened.id, p_type: type, p_quantity: qty, p_recipient: data.recipient, p_reference: data.reference || null, p_note: data.note || null }));
         if (error) { submit.disabled = false; submit.textContent = receive ? 'ยืนยันรับเข้า' : 'ยืนยันการเบิก'; return toast(`บันทึก${receive ? 'รับเข้า' : 'เบิกจ่าย'}ไม่สำเร็จ: ${error.message}`, true); }
       } else {
         item.quantity = Number(item.quantity) + (receive ? qty : -qty); item.updated_at = item.counted_at = new Date().toISOString();
@@ -751,13 +795,22 @@ export async function renderMaterialsPage(context) {
       // ไฟล์รุ่นเก่าไม่มีคอลัมน์นี้ จึงไม่ล้างค่าที่มีอยู่
       const models = get(row, 'ใช้กับเครื่องพิมพ์รุ่น', 'compatible_models'); if (models) record.compatible_models = models;
       if (usesDb(context)) {
-        const { data: existing } = await context.supabase.from('inventory_materials').select('id').match({ sku, ...inThisStore() }).maybeSingle();
-        const result = existing
+        const table = shared ? 'inventory_material_list' : 'inventory_materials';
+        const { data: existing } = await context.supabase.from(table).select('id').match({ sku, ...(shared ? {} : inThisStore()) }).maybeSingle();
+        const result = shared
+          ? await (existing ? context.supabase.from(table).update(sharedPart(record)).eq('id', existing.id) : context.supabase.from(table).insert({ ...sharedPart(record), created_by: context.session.user.id })).select().single()
+          : existing
           ? await context.supabase.from('inventory_materials').update(forDb(record)).eq('id', existing.id).select().single()
           : await context.supabase.from('inventory_materials').insert(forDb({ ...record, ...inThisStore(), created_by: context.session.user.id })).select().single();
         if (result.error) { failed++; continue; }
-        if (qty > 0) {
-          const { error } = await context.supabase.rpc('record_inventory_movement', { p_material_id: result.data.id, p_type: 'receive', p_quantity: qty, p_recipient: 'นำเข้าจากไฟล์ CSV', p_reference: file.name, p_note: 'นำเข้ารายการคลังวัสดุ' });
+        let stockId = result.data.id;
+        if (shared && canManage(context) && (qty > 0 || min > 0 || record.location)) {
+          const row = inStore().find(item => item.list_id === result.data.id) || { id: '@', list_id: result.data.id, department: store };
+          const saved = await saveStoreValues(context, row, { minimum_quantity: min, location: record.location }); if (saved.error) { failed++; continue; }
+          stockId = saved.id;
+        }
+        if (qty > 0 && canManage(context)) {
+          const { error } = await context.supabase.rpc('record_inventory_movement', { p_material_id: stockId, p_type: 'receive', p_quantity: qty, p_recipient: 'นำเข้าจากไฟล์ CSV', p_reference: file.name, p_note: 'นำเข้ารายการคลังวัสดุ' });
           if (error) { failed++; continue; }
         }
       } else {

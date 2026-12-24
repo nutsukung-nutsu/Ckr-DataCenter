@@ -14,7 +14,8 @@ export function rowsForStores(list, stock, departments) {
   const held = new Map(stock.map(row => [rowId(row.list_id, row.department), row]));
   return departments.flatMap(department => list.map(entry => {
     const id = rowId(entry.id, department);
-    return { ...sharedPart(entry), ...EMPTY_STOCK, ...stockPart(held.get(id) || {}), id, list_id: entry.id, department };
+    const own = held.get(id) || {};
+    return { ...sharedPart(entry), ...EMPTY_STOCK, ...stockPart(own), id: own.id || id, list_id: entry.id, department };
   }));
 }
 // แยกแถวกลับเป็นรายการกลางและยอดของแต่ละคลัง
@@ -26,4 +27,6 @@ export function splitRows(rows) {
   });
   return { list: [...list.values()], stock };
 }
+// คลังที่ยังไม่เคยมีวัสดุนี้ยังไม่มีแถวในฐานข้อมูล รหัสแถวจึงเป็นแบบชั่วคราว
+export const notOpened = item => String(item.id).includes('@');
 export const sameInAllStores = (rows, item) => rows.filter(row => row.list_id === item.list_id);
