@@ -1,4 +1,6 @@
 // คลังวัสดุ: เลือกหมวด/ประเภททางซ้าย รายการทางขวา มีโหมดนับยอดสำหรับกรอกทีละหลายรายการ
+import { artFor } from './material-art.js';
+import { photosOf, photoImg, joinPhotos, shrinkPhoto, galleryHtml, bindGallery, photoField } from './material-photos.js';
 import './materials.css';
 import { columnSort } from './column-sort.js';
 import { prettySelects } from './pretty-select.js';
@@ -63,13 +65,11 @@ function sampleLots(rows) {
 function safePath(value) {
   return String(value || '').normalize('NFKC').trim().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 80) || 'material';
 }
-function fileToDataUrl(file) {
-  return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(reader.error); reader.readAsDataURL(file); });
-}
 async function loadMaterialImages(context) {
   if (!context.supabase) return;
   const images = [...document.querySelectorAll('.material-thumb[data-image-path]')];
   await Promise.all(images.map(async image => {
+    if (image.src) return;
     const { data, error } = await context.supabase.storage.from('inventory-material-images').createSignedUrl(image.dataset.imagePath, 1800);
     if (!error && data?.signedUrl && image.isConnected) image.src = data.signedUrl;
   }));
@@ -200,9 +200,17 @@ export async function renderMaterialsPage(context) {
   }
 
   function thumb(item) {
-    const picture = item.image_data ? `<img class="material-thumb" src="${h(item.image_data)}" alt="" />` : item.image_path ? `<img class="material-thumb" data-image-path="${h(item.image_path)}" alt="" />` : icon(typeIcon(typeOf(item)), 18);
+    const [photo] = photosOf(item); const art = photo ? '' : artFor(item); const picture = photo ? photoImg(photo, h) : art ? `<img class="material-thumb" src="${art}" alt="" />` : icon(typeIcon(typeOf(item)), 18);
     const colour = colourOf(item.name);
     return `<span class="ms-thumb">${picture}${colour ? `<i class="ms-dot" style="background:${colour}"></i>` : ''}</span>`;
+  }
+  // ภาพใหญ่ในหน้ารายละเอียด กดเพื่อดูเต็มจอ
+  function photoHtml(item, manage) {
+    const add = manage ? `<button type="button" class="button secondary" data-edit>${icon('image-plus', 16)} เพิ่มภาพจริง</button>` : '';
+    const art = photosOf(item).length ? '' : artFor(item);
+    if (art) return `<div class="ms-photo ms-drawn"><img class="material-thumb" src="${art}" alt="" /><span>ภาพวาดเริ่มต้น ไม่ใช่ภาพสินค้าจริง</span>${add}</div>`;
+    if (!photosOf(item).length) return `<div class="ms-photo empty">${icon(typeIcon(typeOf(item)), 64)}<span>ยังไม่มีภาพ</span>${add}</div>`;
+    return galleryHtml(item, { icon, h });
   }
   function nameCell(item, open = true) {
     return `<div class="ms-name">${open ? `<button type="button" class="ms-thumb-open" data-open="${h(item.id)}" title="ดูข้อมูล" aria-label="ดูข้อมูล ${h(item.name)}">${thumb(item)}</button>` : thumb(item)}<div>${open ? `<button type="button" class="ms-open" data-open="${h(item.id)}">${h(item.name)}</button>` : `<strong>${h(item.name)}</strong>`}<small>${h(item.sku || 'ไม่มีรหัส')}${item.reserved_for ? `<span class="ms-reserved">${icon('lock', 11)} เฉพาะ${h(item.reserved_for)}</span>` : ''}</small></div></div>`;
@@ -426,12 +434,13 @@ export async function renderMaterialsPage(context) {
     const item = materials.find(row => String(row.id) === String(id)); if (!item) return;
     const modal = document.createElement('div'); modal.className = 'modal-backdrop'; const manage = canManage(context);
     const line = (label, value) => `<div class="axd-row"><span>${label}</span><em>${value}</em></div>`;
-    modal.innerHTML = `<section class="asset-modal materials-modal af axd ms-detail" role="dialog" aria-modal="true" aria-label="${h(item.name)}"><header class="af-head axd-head"><div class="axd-head-text"><h2 class="ms-title"><span>${h(item.name)}</span>${manage ? `<button type="button" data-rename title="แก้ไขชื่อวัสดุ" aria-label="แก้ไขชื่อวัสดุ">${icon('pencil', 15)}</button>` : ''}</h2><p>${h(item.sku || '')}</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">×</button></header><div class="af-body"><div class="ms-detail-top">${thumb(item)}<div>${stockCell(item)}</div>${badge(item)}</div>${machinesHtml(item)}<div class="axd-grid">${line('หมวดหมู่', h(item.category))}${line('ประเภท', h(typeOf(item)))}${line('หน่วยนับ', h(item.unit))}${line('จำนวนขั้นต่ำ', amount(item.minimum_quantity))}${line('สถานที่จัดเก็บ', h(item.location || '—'))}${line('ผู้เบิกได้', item.reserved_for ? `เฉพาะ${h(item.reserved_for)}` : 'ทุกหน่วยงาน')}${line('รายละเอียด', h(item.description || '—'))}${line('อัปเดตล่าสุด', stamp(item.updated_at))}</div>${lotsHtml(item)}<h3 class="ms-sub">ประวัติรับเข้าและเบิกจ่าย</h3><div class="ms-moves one">กำลังโหลด…</div></div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ปิด</button>${manage ? `<button type="button" class="button primary" data-edit>${icon('pencil', 16)} แก้ไขข้อมูล</button>` : ''}</div></section>`;
+    modal.innerHTML = `<section class="asset-modal materials-modal af axd ms-detail" role="dialog" aria-modal="true" aria-label="${h(item.name)}"><header class="af-head axd-head"><div class="axd-head-text"><h2 class="ms-title"><span>${h(item.name)}</span>${manage ? `<button type="button" data-rename title="แก้ไขชื่อวัสดุ" aria-label="แก้ไขชื่อวัสดุ">${icon('pencil', 15)}</button>` : ''}</h2><p>${h(item.sku || '')}</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">×</button></header><div class="af-body"><div class="ms-hero">${photoHtml(item, manage)}<div class="ms-hero-info"><div class="ms-hero-stock">${stockCell(item)}${statusOf(item) === 'none' ? '' : badge(item)}</div>${line('หมวดหมู่', h(item.category))}${line('ประเภท', h(typeOf(item)))}${line('หน่วยนับ', h(item.unit))}${line('จำนวนขั้นต่ำ', amount(item.minimum_quantity))}${line('สถานที่จัดเก็บ', h(item.location || '—'))}${line('ผู้เบิกได้', item.reserved_for ? `เฉพาะ${h(item.reserved_for)}` : 'ทุกหน่วยงาน')}</div></div>${machinesHtml(item)}<div class="axd-grid">${line('รายละเอียด', h(item.description || '—'))}${line('อัปเดตล่าสุด', stamp(item.updated_at))}</div>${lotsHtml(item)}<h3 class="ms-sub">ประวัติรับเข้าและเบิกจ่าย</h3><div class="ms-moves one">กำลังโหลด…</div></div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ปิด</button>${manage ? `<button type="button" class="button primary" data-edit>${icon('pencil', 16)} แก้ไขข้อมูล</button>` : ''}</div></section>`;
     document.body.append(modal); renderIcons(); loadMaterialImages(context);
     const close = () => modal.remove();
     modal.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', close));
     modal.addEventListener('click', event => { if (event.target === modal) close(); });
-    modal.querySelector('[data-edit]')?.addEventListener('click', () => { close(); openMaterialForm({}, item); });
+    modal.querySelectorAll('[data-edit]').forEach(button => button.addEventListener('click', () => { close(); openMaterialForm({}, item); }));
+    bindGallery(modal, context.viewPhoto);
     modal.querySelector('[data-rename]')?.addEventListener('click', () => renameInPlace(modal, item));
     modal.querySelectorAll('[data-lot]').forEach(button => button.addEventListener('click', () => openLotForm(item.id, button.dataset.lot, () => { close(); openDetail(item.id); })));
     modal.querySelectorAll('[data-asset]').forEach(button => button.addEventListener('click', () => context.openAsset?.(button.dataset.asset)));
@@ -485,7 +494,7 @@ export async function renderMaterialsPage(context) {
     if (existing) seed = existing; else seed = { category: picked.category === ALL ? '' : picked.category, material_type: picked.type, ...seed };
     const saveLabel = existing ? `${icon('check', 16)} บันทึกการแก้ไข` : `${icon('plus', 16)} บันทึกวัสดุ`;
     const modal = document.createElement('div'); modal.className = 'modal-backdrop';
-    modal.innerHTML = `<section class="asset-modal materials-modal af" role="dialog" aria-modal="true" aria-labelledby="mf-title"><header class="af-head"><div class="af-head-icon">${icon(existing ? 'pencil' : 'package-plus', 22)}</div><div class="af-head-text"><span class="section-kicker">MATERIALS REGISTRY</span><h2 id="mf-title">${existing ? 'แก้ไขข้อมูลวัสดุ' : 'เพิ่มวัสดุเข้าคลัง'}</h2><p>กรอกข้อมูลวัสดุ ช่องที่มี <b>*</b> จำเป็นต้องกรอก</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">×</button></header><form class="af-form"><div class="af-body"><section class="af-section"><div class="af-section-title"><span class="af-step">1</span><div><h3>ข้อมูลวัสดุ</h3><p>รหัส ชื่อ หมวดหมู่ และประเภท</p></div></div><div class="form-grid af-grid"><div class="field"><label class="field-label">รหัสวัสดุ</label><input name="sku" value="${context.escapeHtml(seed.sku || '')}" placeholder="เช่น MAT-001" /></div><div class="field"><label class="field-label">ชื่อวัสดุ <b>*</b></label><input name="name" value="${context.escapeHtml(seed.name || '')}" required placeholder="ชื่อวัสดุหรืออุปกรณ์" /></div><div class="field"><label class="field-label">หมวดหมู่ <b>*</b></label><select name="category" data-soft data-find="ค้นหาหมวดหมู่" ${canAdd('เพิ่มหมวดหมู่')}>${optionsHtml(context.escapeHtml, categoryNames(), seed.category || '', { icon: name => categoryLook(name).icon, color: name => categoryLook(name).color, placeholder: 'เลือกหมวดหมู่' })}</select></div><div class="field"><label class="field-label">ประเภท</label><select name="material_type" data-soft data-find="ค้นหาประเภท" ${canAdd('เพิ่มประเภท')}></select></div><div class="field af-span-2"><label class="field-label">เบิกได้เฉพาะหน่วยงาน</label><select name="reserved_for" data-soft data-find="ค้นหาหน่วยงาน"><option value="">ทุกหน่วยงานเบิกได้</option>${optionsHtml(context.escapeHtml, inOrder(context.catalogs?.departments, []), seed.reserved_for || '', { icon: () => 'landmark' })}</select></div><div class="field af-span-2" data-models hidden><label class="field-label">ใช้กับเครื่องพิมพ์รุ่น</label><div class="mp"></div><div class="mp-use"></div></div><div class="field af-span-2"><label class="field-label">รายละเอียด</label><input name="description" value="${context.escapeHtml(seed.description || '')}" placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)" /></div></div></section><section class="af-section"><div class="af-section-title"><span class="af-step">2</span><div><h3>จำนวนและการจัดเก็บ</h3><p>หน่วยนับ ยอดตั้งต้น จุดแจ้งเตือน และสถานที่เก็บ</p></div></div><div class="form-grid af-grid"><div class="field"><label class="field-label">หน่วยนับ <b>*</b></label><select name="unit" data-soft data-find="ค้นหาหน่วยนับ" ${canAdd('เพิ่มหน่วยนับ')}>${optionsHtml(context.escapeHtml, unitNames(), seed.unit || 'ชิ้น')}</select></div>${existing ? '' : `<div class="field"><label class="field-label">จำนวนรับเข้าเริ่มต้น</label><input name="initial_quantity" type="number" min="0" step="0.001" value="0" /></div>`}${existing || !lotsReady ? '' : `<div class="ml-dates af-span-2" data-dates hidden><div class="form-grid af-grid">${dateFieldsHtml()}</div></div>`}<div class="field"><label class="field-label">จำนวนขั้นต่ำ (แจ้งเตือนเมื่อเหลือเท่านี้หรือน้อยกว่า)</label><input name="minimum_quantity" type="number" min="0" step="0.001" value="${Number(seed.minimum_quantity ?? 0)}" /></div><div class="field"><label class="field-label">สถานที่จัดเก็บ</label><select name="location" data-soft data-find="ค้นหาสถานที่จัดเก็บ" ${canAdd('เพิ่มสถานที่')}><option value="">ยังไม่ระบุ</option>${optionsHtml(context.escapeHtml, locationNames(), seed.location || '', { icon: () => 'map-pin' })}</select></div></div></section><section class="af-section"><div class="af-section-title"><span class="af-step">3</span><div><h3>ภาพวัสดุ</h3><p>${existing?.image_path || existing?.image_data ? 'มีภาพอยู่แล้ว เลือกภาพใหม่เมื่อต้องการเปลี่ยน' : 'แนบได้ 1 ภาพ (ไม่บังคับ)'}</p></div></div><div class="form-grid af-grid"><div class="field image-field material-image-field af-span-2"><div class="image-actions"><button type="button" class="image-action image-action-camera" id="take-material-photo">${icon('camera', 16)} ถ่ายรูปใหม่</button><button type="button" class="image-action" id="choose-material-image">${icon('images', 16)} เลือกจากเครื่อง</button></div><input id="material-image" type="file" accept="image/jpeg,image/png,image/webp" hidden /><input id="material-camera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden /><div id="material-image-preview" class="asset-image-preview material-image-preview" tabindex="0"><span>${icon('clipboard', 15)} วางรูปด้วย Ctrl+V หรือเลือกรูป JPG, PNG, WebP ไม่เกิน 10 MB</span></div><small>จัดเก็บภาพไว้ในโฟลเดอร์ตามหมวดหมู่ของวัสดุ</small></div></div></section></div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ยกเลิก</button><button type="submit" class="button primary">${saveLabel}</button></div></form></section>`;
+    modal.innerHTML = `<section class="asset-modal materials-modal af" role="dialog" aria-modal="true" aria-labelledby="mf-title"><header class="af-head"><div class="af-head-icon">${icon(existing ? 'pencil' : 'package-plus', 22)}</div><div class="af-head-text"><span class="section-kicker">MATERIALS REGISTRY</span><h2 id="mf-title">${existing ? 'แก้ไขข้อมูลวัสดุ' : 'เพิ่มวัสดุเข้าคลัง'}</h2><p>กรอกข้อมูลวัสดุ ช่องที่มี <b>*</b> จำเป็นต้องกรอก</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">×</button></header><form class="af-form"><div class="af-body"><section class="af-section"><div class="af-section-title"><span class="af-step">1</span><div><h3>ข้อมูลวัสดุ</h3><p>รหัส ชื่อ หมวดหมู่ และประเภท</p></div></div><div class="form-grid af-grid"><div class="field"><label class="field-label">รหัสวัสดุ</label><input name="sku" value="${context.escapeHtml(seed.sku || '')}" placeholder="เช่น MAT-001" /></div><div class="field"><label class="field-label">ชื่อวัสดุ <b>*</b></label><input name="name" value="${context.escapeHtml(seed.name || '')}" required placeholder="ชื่อวัสดุหรืออุปกรณ์" /></div><div class="field"><label class="field-label">หมวดหมู่ <b>*</b></label><select name="category" data-soft data-find="ค้นหาหมวดหมู่" ${canAdd('เพิ่มหมวดหมู่')}>${optionsHtml(context.escapeHtml, categoryNames(), seed.category || '', { icon: name => categoryLook(name).icon, color: name => categoryLook(name).color, placeholder: 'เลือกหมวดหมู่' })}</select></div><div class="field"><label class="field-label">ประเภท</label><select name="material_type" data-soft data-find="ค้นหาประเภท" ${canAdd('เพิ่มประเภท')}></select></div><div class="field af-span-2"><label class="field-label">เบิกได้เฉพาะหน่วยงาน</label><select name="reserved_for" data-soft data-find="ค้นหาหน่วยงาน"><option value="">ทุกหน่วยงานเบิกได้</option>${optionsHtml(context.escapeHtml, inOrder(context.catalogs?.departments, []), seed.reserved_for || '', { icon: () => 'landmark' })}</select></div><div class="field af-span-2" data-models hidden><label class="field-label">ใช้กับเครื่องพิมพ์รุ่น</label><div class="mp"></div><div class="mp-use"></div></div><div class="field af-span-2"><label class="field-label">รายละเอียด</label><input name="description" value="${context.escapeHtml(seed.description || '')}" placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)" /></div></div></section><section class="af-section"><div class="af-section-title"><span class="af-step">2</span><div><h3>จำนวนและการจัดเก็บ</h3><p>หน่วยนับ ยอดตั้งต้น จุดแจ้งเตือน และสถานที่เก็บ</p></div></div><div class="form-grid af-grid"><div class="field"><label class="field-label">หน่วยนับ <b>*</b></label><select name="unit" data-soft data-find="ค้นหาหน่วยนับ" ${canAdd('เพิ่มหน่วยนับ')}>${optionsHtml(context.escapeHtml, unitNames(), seed.unit || 'ชิ้น')}</select></div>${existing ? '' : `<div class="field"><label class="field-label">จำนวนรับเข้าเริ่มต้น</label><input name="initial_quantity" type="number" min="0" step="0.001" value="0" /></div>`}${existing || !lotsReady ? '' : `<div class="ml-dates af-span-2" data-dates hidden><div class="form-grid af-grid">${dateFieldsHtml()}</div></div>`}<div class="field"><label class="field-label">จำนวนขั้นต่ำ (แจ้งเตือนเมื่อเหลือเท่านี้หรือน้อยกว่า)</label><input name="minimum_quantity" type="number" min="0" step="0.001" value="${Number(seed.minimum_quantity ?? 0)}" /></div><div class="field"><label class="field-label">สถานที่จัดเก็บ</label><select name="location" data-soft data-find="ค้นหาสถานที่จัดเก็บ" ${canAdd('เพิ่มสถานที่')}><option value="">ยังไม่ระบุ</option>${optionsHtml(context.escapeHtml, locationNames(), seed.location || '', { icon: () => 'map-pin' })}</select></div></div></section><section class="af-section"><div class="af-section-title"><span class="af-step">3</span><div><h3>ภาพวัสดุ</h3><p>แนบได้สูงสุด 5 ภาพ (ไม่บังคับ) ภาพแรกเป็นภาพหลักที่แสดงในตาราง</p></div></div><div class="form-grid af-grid"><div class="field image-field material-image-field af-span-2"></div></div></section></div><div class="modal-actions af-foot"><button type="button" class="button secondary" data-close>ยกเลิก</button><button type="submit" class="button primary">${saveLabel}</button></div></form></section>`;
     document.body.append(modal); renderIcons();
     const categoryInput = modal.querySelector('[name=category]');
     const typeSelect = modal.querySelector('[name=material_type]');
@@ -498,20 +507,9 @@ export async function renderMaterialsPage(context) {
     // วัสดุคอมพิวเตอร์เก็บวันที่รับและวันหมดอายุของยอดรับเข้าเริ่มต้นด้วย
     const dates = modal.querySelector('[data-dates]'); const showDates = () => { if (dates) dates.hidden = !isDated(categoryInput.value); };
     if (dates) bindDateFields(dates); categoryInput.addEventListener('change', showDates); showDates();
-    const imageInput = modal.querySelector('#material-image'); const cameraInput = modal.querySelector('#material-camera');
-    const imagePreview = modal.querySelector('#material-image-preview'); let imageFile = null; let imagePreviewUrl = null;
-    const close = () => { modal.remove(); if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl); imagePreviewUrl = null; };
-    const setImage = file => {
-      if (!file) return;
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) return toast('เลือกรูป JPG, PNG หรือ WebP ขนาดไม่เกิน 10 MB', true);
-      if (!usesDb(context) && file.size > 2 * 1024 * 1024) return toast('โหมดตัวอย่างรองรับภาพไม่เกิน 2 MB · เชื่อมต่อ Supabase เพื่อใช้ภาพขนาดไม่เกิน 10 MB', true);
-      imageFile = file; if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
-      imagePreviewUrl = URL.createObjectURL(file); imagePreview.innerHTML = `<img alt="ตัวอย่างภาพวัสดุ" src="${imagePreviewUrl}" /><button type="button" class="material-image-remove" aria-label="นำภาพออก">${icon('x', 15)}</button>`;
-      renderIcons(); imagePreview.querySelector('.material-image-remove').addEventListener('click', () => { imageFile = null; URL.revokeObjectURL(imagePreviewUrl); imagePreviewUrl = null; imagePreview.innerHTML = `<span>${icon('clipboard', 15)} วางรูปด้วย Ctrl+V หรือเลือกรูป JPG, PNG, WebP ไม่เกิน 10 MB</span>`; renderIcons(); });
-    };
-    modal.querySelector('#choose-material-image').onclick = () => imageInput.click(); modal.querySelector('#take-material-photo').onclick = () => cameraInput.click();
-    imageInput.addEventListener('change', () => setImage(imageInput.files?.[0])); cameraInput.addEventListener('change', () => setImage(cameraInput.files?.[0]));
-    modal.addEventListener('paste', event => { const item = Array.from(event.clipboardData?.items || []).find(entry => entry.type.startsWith('image/')); const image = item?.getAsFile(); if (image) { event.preventDefault(); setImage(image); } });
+    const field = photoField({ box: modal.querySelector('.material-image-field'), item: existing, icon, renderIcons, h: context.escapeHtml, toast, afterDraw: () => loadMaterialImages(context) });
+    const close = () => { modal.remove(); field.destroy(); };
+    modal.addEventListener('paste', event => { const images = Array.from(event.clipboardData?.items || []).filter(entry => entry.type.startsWith('image/')).map(entry => entry.getAsFile()).filter(Boolean); if (images.length) { event.preventDefault(); field.add(images); } });
     modal.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', close));
     modal.addEventListener('click', event => { if (event.target === modal) close(); });
     modal.querySelector('form').addEventListener('submit', async event => {
@@ -535,27 +533,31 @@ export async function renderMaterialsPage(context) {
       const startQty = existing ? 0 : Number(data.initial_quantity) || 0;
       let startMovementFailed = false;
       submit.disabled = true; submit.textContent = 'กำลังบันทึก…';
-      let imagePath = null; let localImage = null;
       if (usesDb(context)) {
-        if (imageFile) {
-          const extension = imageFile.type === 'image/jpeg' ? 'jpg' : imageFile.type === 'image/png' ? 'png' : 'webp';
-          imagePath = `${safePath(material.category)}/${safePath(material.sku)}-${safePath(material.name)}-${Date.now()}.${extension}`;
-          const { error: uploadError } = await context.supabase.storage.from('inventory-material-images').upload(imagePath, imageFile, { contentType: imageFile.type, upsert: false });
-          if (uploadError) { submit.disabled = false; submit.innerHTML = saveLabel; renderIcons(); return toast(`อัปโหลดภาพไม่สำเร็จ: ${uploadError.message}`, true); }
+        const bucket = context.supabase.storage.from('inventory-material-images'); const uploaded = []; const paths = [];
+        const fail = async message => { if (uploaded.length) await bucket.remove(uploaded); submit.disabled = false; submit.innerHTML = saveLabel; renderIcons(); toast(message, true); };
+        for (const [n, photo] of field.photos.entries()) {
+          if (photo.path) { paths.push(photo.path); continue; }
+          const extension = photo.file.type === 'image/jpeg' ? 'jpg' : photo.file.type === 'image/png' ? 'png' : 'webp';
+          const path = `${safePath(material.category)}/${safePath(material.sku)}-${safePath(material.name)}-${Date.now()}-${n + 1}.${extension}`;
+          const { error: uploadError } = await bucket.upload(path, photo.file, { contentType: photo.file.type, upsert: false });
+          if (uploadError) return fail(`อัปโหลดภาพไม่สำเร็จ: ${uploadError.message}`);
+          uploaded.push(path); paths.push(path);
         }
         const { quantity: _initialStock, ...newMaterial } = material;
         const { data: created, error } = existing
-          ? await context.supabase.from('inventory_materials').update(forDb({ ...newMaterial, ...(imagePath ? { image_path: imagePath } : {}) })).eq('id', existing.id).select().single()
-          : await context.supabase.from('inventory_materials').insert(forDb({ ...newMaterial, image_path: imagePath, created_by: context.session.user.id })).select().single();
-        if (error) { if (imagePath) await context.supabase.storage.from('inventory-material-images').remove([imagePath]); submit.disabled = false; submit.innerHTML = saveLabel; renderIcons(); return toast(`บันทึกวัสดุไม่สำเร็จ: ${error.message}`, true); }
-        if (existing && imagePath && existing.image_path) await context.supabase.storage.from('inventory-material-images').remove([existing.image_path]);
+          ? await context.supabase.from('inventory_materials').update(forDb({ ...newMaterial, image_path: joinPhotos(paths) })).eq('id', existing.id).select().single()
+          : await context.supabase.from('inventory_materials').insert(forDb({ ...newMaterial, image_path: joinPhotos(paths), created_by: context.session.user.id })).select().single();
+        if (error) return fail(`บันทึกวัสดุไม่สำเร็จ: ${error.message}`);
+        const removed = photosOf(existing).map(photo => photo.path).filter(path => path && !paths.includes(path));
+        if (removed.length) await bucket.remove(removed);
         if (startQty > 0) {
           const { error: moveError } = await context.supabase.rpc(...receiveCall(dated && data, { p_material_id: created.id, p_type: 'receive', p_quantity: startQty, p_recipient: 'ยอดรับเข้าตั้งต้น', p_reference: null, p_note: 'เพิ่มวัสดุเข้าคลังครั้งแรก' }));
           if (moveError) { startMovementFailed = true; toast(`สร้างวัสดุแล้ว แต่บันทึกยอดรับเข้าตั้งต้นไม่สำเร็จ: ${moveError.message}`, true); }
         }
       } else {
-        if (imageFile) localImage = await fileToDataUrl(imageFile);
-        if (existing) { const { quantity: _keep, ...changes } = material; Object.assign(existing, changes, localImage ? { image_data: localImage } : {}, { updated_at: new Date().toISOString() }); }
+        const localImage = joinPhotos(await Promise.all(field.photos.map(photo => photo.data || shrinkPhoto(photo.file))));
+        if (existing) { const { quantity: _keep, ...changes } = material; Object.assign(existing, changes, { image_data: localImage }, { updated_at: new Date().toISOString() }); }
         else {
         const local = { ...material, image_data: localImage, id: `mat-${Date.now()}`, quantity: startQty, counted_at: startQty > 0 ? new Date().toISOString() : null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
         materials.unshift(local);
