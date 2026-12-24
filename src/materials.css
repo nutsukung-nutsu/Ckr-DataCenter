@@ -150,3 +150,19 @@
 @media(max-width:760px){.mp-use ul{grid-template-columns:1fr}}
 .materials-modal.af .form-grid.af-grid{max-height:none!important;overflow:visible}
 .af .field .mp-use h4 small{display:inline;margin:0 0 0 5px;font-size:13px}.af .field .mp-use li small,.af .field .mp-list li small{margin-top:1px;line-height:1.35}
+
+/* วันที่รับและวันหมดอายุ */
+.ml-tabs{display:flex;gap:6px;margin-bottom:14px;padding:5px;border-radius:14px;background:#e3f0f1;width:max-content;max-width:100%}
+.ml-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;height:42px;padding:0 18px;border:0;border-radius:10px;background:none;color:#285b65;font:600 14.5px 'Sarabun',sans-serif;cursor:pointer}
+.ml-tabs button[aria-selected=true]{background:#fff;color:#0b5f6b;box-shadow:0 2px 8px rgba(11,76,87,.14)}
+.ml-tabs b{min-width:22px;padding:1px 7px;border-radius:99px;background:#c4472f;color:#fff;font-size:12.5px;text-align:center}
+.ms-layout.ml-on{grid-template-columns:minmax(0,1fr)}.ms-layout.ml-on .ms-sidebar{display:none}
+.ml-alert{display:flex;align-items:center;gap:4px;margin-top:5px;font-size:12.5px;font-weight:600;white-space:nowrap}.ml-alert.expired{color:#a83220}.ml-alert.soon{color:#8f4f05}
+.ml-list{display:grid;gap:7px}
+.ml-lot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto auto;align-items:center;gap:12px;padding:10px 13px;border:1px solid #dfeaec;border-radius:11px}
+.ml-lot small{display:block;color:#5d7a83;font-size:12.5px}.ml-lot strong{color:#123f47;font-size:14.5px}.ml-lot .stock-action{height:32px;padding:0 10px;font-size:13px}
+.ml-dates[hidden]{display:none}.ml-dates .form-grid.af-grid{padding-top:0}
+.materials-modal .field .ml-read{display:block;margin-top:5px;color:#48666f;font-size:12.5px;line-height:1.4}
+.ml-quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}.ml-quick button{height:32px;padding:0 13px;border:1px solid #c5dfe1;border-radius:99px;background:#fff;color:#0b5f6b;font:600 13px 'Sarabun',sans-serif;cursor:pointer}.ml-quick button:hover,.ml-quick button:focus-visible{background:#e0f3f2}
+.materials-modal .ml-next{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:6px 0 4px;padding:9px 13px;border-radius:10px;background:#f1f8f8;color:#285b65;font-size:13.5px}.ml-next svg{flex:none}.ml-next span:first-of-type{flex:1}
+@media(max-width:760px){.ml-tabs{width:100%}.ml-tabs button{flex:1;padding:0 8px;font-size:13.5px}.ml-lot{grid-template-columns:1fr 1fr}.ml-lot .ms-badge{justify-self:start}.ml-lot .stock-action{justify-content:center}}
