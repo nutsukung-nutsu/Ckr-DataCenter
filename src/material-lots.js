@@ -47,6 +47,14 @@ export function consumeLots(lots, materialId, quantity) {
     .forEach(lot => { const take = Math.min(left, lot.remaining); lot.remaining -= take; left -= take; });
 }
 
+// จัดสรร: วันที่รับและวันหมดอายุของจำนวนที่จะถูกตัดออก เก็บไว้กับใบจนกว่าปลายทางจะกดรับ เรียกก่อน consumeLots
+export function nextLots(lots, materialId, quantity) {
+  let left = quantity;
+  return lots.filter(lot => String(lot.material_id) === String(materialId) && lot.remaining > 0).sort(byExpiry)
+    .map(lot => { const take = Math.min(left, lot.remaining); left -= take; return { material_id: materialId, received_on: lot.received_on, expires_on: lot.expires_on, quantity: take }; })
+    .filter(lot => lot.quantity > 0);
+}
+
 // ช่องวันที่รับและวันหมดอายุ ใช้ร่วมกันทุกฟอร์ม
 export function dateFieldsHtml({ received_on = today(), expires_on = '' } = {}) {
   return `<div class="field"><label class="field-label">วันที่รับ <b>*</b></label><input name="received_on" type="date" value="${received_on}" max="${today()}" /><small class="ml-read" data-read="received_on"></small></div>

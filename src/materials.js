@@ -10,8 +10,8 @@ import { csvPreview } from './csv-preview.js';
 import { MATERIAL_SEED } from './materials-seed.js';
 import { isPrinterSupply, machinesFor } from './printer-match.js';
 import { modelPicker } from './model-picker.js';
-import { EXPIRY, addYears, bindDateFields, byExpiry, consumeLots, dateError, dateFieldsHtml, expiryKey, isDated, leftText, lotsOf, thaiDate, today } from './material-lots.js';
-import { openIssue, openSlip, printSlip, slipNumber, slipsHtml, fiscalYear } from './material-issue.js';
+import { EXPIRY, addYears, bindDateFields, byExpiry, consumeLots, dateError, dateFieldsHtml, expiryKey, isDated, leftText, lotsOf, nextLots, thaiDate, today } from './material-lots.js';
+import { SLIP_VIEWS, fiscalYear, inSlipStore, isWaiting, openIssue, openSlip, printSlip, slipNumber, slipView, slipsHtml } from './material-issue.js';
 import { notOpened, rowsForStores, sameInAllStores, sharedPart, splitRows, stockPart } from './material-shared.js';
 import { categoryLook, typeIcon } from './material-icons.js';
 
@@ -28,6 +28,8 @@ let movements = [];
 let lots = []; // รอบรับเข้าที่มีวันที่รับและวันหมดอายุ
 let lotsReady = true; // ฐานข้อมูลมีตารางของ migration 202612240003 แล้ว
 let slips = []; // ใบเบิก
+let allocReady = false; // จัดสรรให้หน่วยงานได้ (migration 202612240006)
+let slipKind = ''; // กรองใบ: '' = ทุกแบบ หรือ waiting, issue, sent, received
 let storesReady = false; // แยกคลังตามหน่วยงานและมีใบเบิก (migration 202612240004)
 let shared = false; // ทุกคลังใช้รายการและภาพจากรายการกลาง (migration 202612240005)
 let viewAsStore = false; // หน้าตัวอย่าง: ลองดูแบบผู้ลงข้อมูลหน่วยงานของคลังที่เปิดอยู่
@@ -100,6 +102,8 @@ const stamp = value => value ? `${new Date(value).toLocaleDateString('th-TH', { 
 const OWN_STORE_ROLES = ['it_staff', 'dept_staff'];
 const canManage = ({ supabase, userRole, userDepartments }) => viewAsStore || can('manageMaterials', userRole, Boolean(supabase))
   && (!supabase || !OWN_STORE_ROLES.includes(userRole) || (storesReady && Boolean(store) && (userDepartments || []).includes(store)));
+// Moving stock to another department's store: the same roles that keep the shared list, from a store they manage.
+const canAllocate = context => allocReady && shared && !viewAsStore && canManage(context) && can('allocateMaterials', context.userRole, Boolean(context.supabase));
 // The shared list (names, photos, details) belongs to administrators, IT and supply staff only.
 const canEditList = context => (shared ? !viewAsStore && can('manageMaterialList', context.userRole, Boolean(context.supabase)) : canManage(context));
 // คลังสมมุติในหน้าตัวอย่าง: วัสดุคอมพิวเตอร์อยู่กับไอที ที่เหลืออยู่กับพัสดุหรือหน่วยงานที่สงวนไว้ให้
@@ -168,7 +172,7 @@ const placeOf = asset => [String(asset.location || '').trim(), withPrefix('ช�
 const colourOf = name => COLOURS.find(([pattern]) => pattern.test(name))?.[1];
 async function fetchMaterials(context) {
   const { supabase, session } = context;
-  mode = 'db'; ready = true; lotsReady = true; storesReady = false; shared = false; lots = []; slips = [];
+  mode = 'db'; ready = true; lotsReady = true; storesReady = false; shared = false; allocReady = false; lots = []; slips = [];
   if (supabase && session?.user) {
     const probe = await supabase.from('inventory_materials').select('id,material_type,reserved_for,counted_at,compatible_models').limit(1);
     ready = probe.error?.code !== '42703';
@@ -177,13 +181,14 @@ async function fetchMaterials(context) {
     lotsReady = !['42P01', 'PGRST205'].includes(lotResult.error?.code); lots = lotResult.data || [];
     const slipResult = await supabase.from('inventory_issue_slips').select('*').order('created_at', { ascending: false }).limit(1000);
     storesReady = !['42P01', 'PGRST205'].includes(slipResult.error?.code); slips = slipResult.data || [];
+    if (storesReady) allocReady = !(await supabase.from('inventory_issue_slips').select('id,kind').limit(1)).error;
     const listResult = await allRows(() => supabase.from('inventory_material_list').select('*').order('sku'));
     shared = !['42P01', 'PGRST205'].includes(listResult.error?.code);
-    if (!(ready && lotsReady && storesReady && shared) && location.hostname !== LIVE_HOST) mode = 'sample';
+    if (!(ready && lotsReady && storesReady && shared && allocReady) && location.hostname !== LIVE_HOST) mode = 'sample';
     else if (shared) return fetchShared(context, listResult);
   } else mode = 'sample';
   if (mode === 'sample') {
-    ready = true; lotsReady = true; storesReady = true; shared = true;
+    ready = true; lotsReady = true; storesReady = true; shared = true; allocReady = true;
     let list = readLocal(DEMO_KEY); let stock = readLocal(STOCK_KEY); movements = readLocal(MOVEMENT_KEY); lots = readLocal(LOT_KEY);
     const names = knownDepartments(context); const fresh = !list || !stock || !movements || !lots; let seedMoves;
     if (fresh) { const sample = sampleData(); list = sample.rows; stock = sampleStock(sample.rows, names); seedMoves = sample.moves; }
@@ -356,7 +361,7 @@ export async function renderMaterialsPage(context) {
     if (!rows.length) return `<div class="ms-empty">${icon('package-open', 28)}<span>${inStore().length ? 'ไม่พบวัสดุที่ตรงกับเงื่อนไข' : `คลัง${h(store)}ยังไม่มีวัสดุ กดเพิ่มวัสดุหรือนำเข้า CSV เพื่อเริ่มใช้งาน`}</span></div>`;
     if (draft) return `<table class="ms-table ms-count"><thead><tr><th>วัสดุ</th><th>ยอดเดิม</th><th>นับได้</th><th>หน่วยนับ</th><th>ขั้นต่ำ</th><th>สถานที่จัดเก็บ</th></tr></thead><tbody>${rows.map(item => { const d = draft.get(String(item.id)) || {}; const input = (field, value, extra = '') => `<input data-id="${h(item.id)}" data-field="${field}" value="${h(value)}" ${extra}>`; const label = text => `aria-label="${text} ${h(item.name)}"`; return `<tr class="${d.counted !== undefined || d.unit !== undefined || d.minimum !== undefined || d.location !== undefined ? 'changed' : ''}"><td>${nameCell(item, false)}</td><td data-label="ยอดเดิม">${statusOf(item) === 'none' ? '<span class="ms-nostock">—</span>' : amount(item.quantity)}</td><td data-label="นับได้">${input('counted', d.counted ?? '', `type="number" min="0" step="any" inputmode="decimal" placeholder="จำนวน" ${label('นับได้')}`)}</td><td data-label="หน่วยนับ">${shared ? h(item.unit) : `<select data-id="${h(item.id)}" data-field="unit" data-find="ค้นหาหน่วยนับ" ${label('หน่วยนับ')}>${optionsHtml(h, unitNames(), d.unit ?? item.unit)}</select>`}</td><td data-label="ขั้นต่ำ">${input('minimum', d.minimum ?? Number(item.minimum_quantity), `type="number" min="0" step="any" inputmode="decimal" ${label('ขั้นต่ำ')}`)}</td><td data-label="สถานที่จัดเก็บ"><select data-id="${h(item.id)}" data-field="location" data-find="ค้นหาสถานที่จัดเก็บ" ${label('สถานที่จัดเก็บ')}><option value="">ยังไม่ระบุ</option>${optionsHtml(h, locationNames(), d.location ?? item.location ?? '')}</select></td></tr>`; }).join('')}</tbody></table>`;
     const manage = canManage(context); const picks = storesReady && manage;
-    return `<table class="ms-table"><thead><tr>${picks ? '<th class="mi-pick"><label class="mi-tick"><input type="checkbox" id="pick-page" aria-label="เลือกทุกรายการในหน้านี้" /></label></th>' : ''}${COLUMNS.map(column => `<th>${column?.label || 'จัดการ'}</th>`).join('')}</tr></thead><tbody>${rows.map(item => `<tr class="${chosen.has(String(item.id)) ? 'picked' : ''}">${picks ? `<td class="mi-pick"><label class="mi-tick"><input type="checkbox" data-pick="${h(item.id)}" aria-label="เลือก ${h(item.name)}" ${chosen.has(String(item.id)) ? 'checked' : ''} ${Number(item.quantity) > 0 ? '' : 'disabled title="ไม่มียอดให้เบิก"'} /></label></td>` : ''}<td>${nameCell(item)}</td><td data-label="ประเภท">${h(typeOf(item))}</td><td data-label="คงเหลือ">${stockCell(item)}</td><td data-label="สถานที่จัดเก็บ">${h(item.location || '—')}</td><td data-label="สถานะ">${badge(item)}${expiryAlert(item)}</td><td><div class="ms-actions">${manage ? actionIcon('receive', 'package-plus', 'รับเข้า', item, `data-movement="receive" data-id="${h(item.id)}"`) + actionIcon('issue', 'package-minus', Number(item.quantity) > 0 ? 'เบิก' : 'ไม่มียอดให้เบิก', item, `data-movement="issue" data-id="${h(item.id)}" ${Number(item.quantity) > 0 ? '' : 'disabled'}`) : ''}${actionIcon('view', 'eye', 'ดูข้อมูล', item, `data-open="${h(item.id)}"`)}${canEditList(context) ? actionIcon('edit', 'pencil', 'แก้ไข', item, `data-edit-item="${h(item.id)}"`) : ''}</div></td></tr>`).join('')}</tbody></table>`;
+    return `<table class="ms-table"><thead><tr>${picks ? '<th class="mi-pick"><label class="mi-tick"><input type="checkbox" id="pick-page" aria-label="เลือกทุกรายการในหน้านี้" /></label></th>' : ''}${COLUMNS.map(column => `<th>${column?.label || 'จัดการ'}</th>`).join('')}</tr></thead><tbody>${rows.map(item => `<tr class="${chosen.has(String(item.id)) ? 'picked' : ''}">${picks ? `<td class="mi-pick"><label class="mi-tick"><input type="checkbox" data-pick="${h(item.id)}" aria-label="เลือก ${h(item.name)}" ${chosen.has(String(item.id)) ? 'checked' : ''} ${Number(item.quantity) > 0 ? '' : 'disabled title="ไม่มียอดให้เบิก"'} /></label></td>` : ''}<td>${nameCell(item)}</td><td data-label="ประเภท">${h(typeOf(item))}</td><td data-label="คงเหลือ">${stockCell(item)}</td><td data-label="สถานที่จัดเก็บ">${h(item.location || '—')}</td><td data-label="สถานะ">${badge(item)}${expiryAlert(item)}</td><td><div class="ms-actions">${manage ? actionIcon('receive', 'package-plus', 'รับเข้า', item, `data-movement="receive" data-id="${h(item.id)}"`) + actionIcon('issue', 'package-minus', Number(item.quantity) > 0 ? 'เบิก' : 'ไม่มียอดให้เบิก', item, `data-movement="issue" data-id="${h(item.id)}" ${Number(item.quantity) > 0 ? '' : 'disabled'}`) + (canAllocate(context) ? actionIcon('send', 'send', Number(item.quantity) > 0 ? 'จัดสรรให้หน่วยงาน' : 'ไม่มียอดให้จัดสรร', item, `data-allocate="${h(item.id)}" ${Number(item.quantity) > 0 ? '' : 'disabled'}`) : '') : ''}${actionIcon('view', 'eye', 'ดูข้อมูล', item, `data-open="${h(item.id)}"`)}${canEditList(context) ? actionIcon('edit', 'pencil', 'แก้ไข', item, `data-edit-item="${h(item.id)}"`) : ''}</div></td></tr>`).join('')}</tbody></table>`;
   }
 
   function movementHtml(list, withName = true) { return list.map(move => {
@@ -371,6 +376,7 @@ export async function renderMaterialsPage(context) {
     content.innerHTML = `<div class="page-heading materials-heading"><div><span class="section-kicker">MATERIALS CONTROL</span><h1>${h(['ระบบบริหารจัดการคลังวัสดุ', storesReady ? store : ownDepartments.join(' / ')].filter(Boolean).join(' '))}</h1><p>วัสดุคอมพิวเตอร์และวัสดุสำนักงาน แยกตามประเภท พร้อมยอดคงเหลือ การรับเข้า และการเบิกจ่าย</p></div><div class="heading-actions">${manage && !draft ? `${ready ? `<button class="button secondary" id="start-count">${icon('clipboard-check', 16)} นับยอด</button>` : ''}` : ''}${canEditList(context) && !draft ? `<button class="button secondary" id="import-materials">${icon('file-up', 16)} นำเข้า CSV</button><button class="button primary" id="add-material">${icon('plus', 17)} เพิ่มวัสดุ</button>` : ''}<input id="materials-file" type="file" accept=".csv,text/csv" hidden /></div></div>
       ${mode === 'sample' ? `<div class="ms-sample">${icon('info', 17)}<span><b>หน้าตัวอย่าง</b> ชื่อวัสดุ ${MATERIAL_SEED.length} รายการมาจากไฟล์ Excel ส่วนยอดคงเหลือ ขั้นต่ำ และประวัติเป็นตัวเลขสมมุติ ลองกดได้ ไม่กระทบข้อมูลจริง</span><span class="mc-view" role="group" aria-label="ลองดูตามสิทธิ์"><button type="button" data-view="" aria-pressed="${!viewAsStore}">ผู้ดูแลรายการ</button><button type="button" data-view="store" aria-pressed="${viewAsStore}">หน่วยงาน</button></span><button type="button" id="reset-sample">เริ่มใหม่</button></div>` : ''}
       ${storesReady && !draft ? `<div class="mi-store"><span>${icon('warehouse', 19)} คลังของหน่วยงาน</span>${storeList().length > 1 ? `<select id="pick-store" data-find="ค้นหาหน่วยงาน" aria-label="เลือกคลังของหน่วยงาน">${optionsHtml(h, storeList(), store, { icon: () => 'landmark', count: name => materials.filter(item => item.department === name && (!shared || statusOf(item) !== 'none')).length })}</select>` : `<strong>${h(store)}</strong>`}<small>${shared ? `มียอดในคลัง ${inStore().filter(item => statusOf(item) !== 'none').length} จากรายการกลาง ${inStore().length} รายการ` : `${inStore().length} รายการในคลัง`}</small></div>` : ''}
+      ${!draft && canManage(context) && inbox().length ? `<div class="mi-inbox" role="status">${icon('package-check', 24)}<div><strong>มีวัสดุจัดสรรมารอรับ ${inbox().length} ใบ</strong><small>จาก${h([...new Set(inbox().map(slip => slip.store))].join(', '))} ยอดจะเข้าคลังเมื่อกดรับ</small></div><button type="button" class="button primary" id="open-inbox">${icon('package-check', 17)} รับการจัดสรร</button></div>` : ''}
       ${shared && !draft && canManage(context) && !canEditList(context) ? `<div class="mc-note">${icon('lock', 16)}<span><b>ชื่อและภาพวัสดุใช้ร่วมกันทุกหน่วยงาน</b> กำหนดโดยผู้ดูแลระบบ เจ้าหน้าที่ไอที และเจ้าหน้าที่พัสดุ หน่วยงานรับเข้า เบิก และนับยอดของตนเองได้</span></div>` : ''}
       ${lotsReady && !draft ? '<div class="ml-tabs" role="tablist" aria-label="มุมมองคลังวัสดุ"></div>' : ''}
       <section class="ms-stats" aria-label="สรุปคลังวัสดุ"></section>
@@ -390,10 +396,10 @@ export async function renderMaterialsPage(context) {
     content.querySelector('.ms-panel .cs-bar')?.remove(); // แต่ละมุมมองมีตัวเรียงของตัวเอง
     const byLot = tab === 'lots' && lotsReady && !draft; $('.ms-layout').classList.toggle('ml-on', byLot || (tab === 'slips' && storesReady && !draft));
     $('.ms-stats').hidden = tab === 'slips' && storesReady && !draft;  $('.ms-layout').classList.toggle('mi-slips-on', tab === 'slips' && storesReady && !draft);
-    $('#material-search').placeholder = tab === 'slips' && storesReady && !draft ? 'ค้นหาเลขที่ใบเบิก ผู้เบิก หรือวัสดุ' : 'ค้นหาชื่อ รุ่น รหัส เช่น CE285A';
+    $('#material-search').placeholder = tab === 'slips' && storesReady && !draft ? 'ค้นหาเลขที่ใบ ชื่อผู้เบิก หน่วยงาน หรือวัสดุ' : 'ค้นหาชื่อ รุ่น รหัส เช่น CE285A';
     if ($('.ml-tabs')) {
       const alerts = datedItems().filter(row => ['expired', 'soon'].includes(row.key)).length;
-      $('.ml-tabs').innerHTML = [['items', 'boxes', 'รายการวัสดุ', 0], ['lots', 'calendar-clock', 'วันที่รับและวันหมดอายุ', alerts], ...(storesReady ? [['slips', 'file-text', 'ใบเบิก', 0]] : [])].map(([key, ic, label, n]) => `<button type="button" role="tab" aria-selected="${tab === key}" data-tab="${key}">${icon(ic, 17)} ${label}${n ? `<b title="หมดอายุแล้วหรือใกล้หมดอายุ">${n}</b>` : ''}</button>`).join('');
+      $('.ml-tabs').innerHTML = [['items', 'boxes', 'รายการวัสดุ', 0], ['lots', 'calendar-clock', 'วันที่รับและวันหมดอายุ', alerts], ...(storesReady ? [['slips', 'file-text', allocReady ? 'ใบเบิกและจัดสรร' : 'ใบเบิก', canManage(context) ? inbox().length : 0]] : [])].map(([key, ic, label, n]) => `<button type="button" role="tab" aria-selected="${tab === key}" data-tab="${key}">${icon(ic, 17)} ${label}${n ? `<b title="${key === 'slips' ? 'ใบจัดสรรที่รอรับ' : 'หมดอายุแล้วหรือใกล้หมดอายุ'}">${n}</b>` : ''}</button>`).join('');
       content.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => { tab = button.dataset.tab; drawBody(); content.querySelector(`[data-tab=${tab}]`).focus(); }));
     }
     if ($('.mi-bar')) drawBar(); if (tab === 'slips' && storesReady && !draft) return drawSlips($);
@@ -412,6 +418,7 @@ export async function renderMaterialsPage(context) {
     prettySelects($('.ms-layout'));
     content.querySelectorAll('[data-movement]').forEach(button => button.addEventListener('click', () => { const item = materials.find(row => String(row.id) === button.dataset.id); if (storesReady && button.dataset.movement === 'issue' && item) startIssue([item]); else openMovementForm(button.dataset.id, button.dataset.movement); }));
     content.querySelectorAll('[data-open]').forEach(button => button.addEventListener('click', () => openDetail(button.dataset.open)));
+    content.querySelectorAll('[data-allocate]').forEach(button => button.addEventListener('click', () => { const item = materials.find(row => String(row.id) === button.dataset.allocate); if (item) startIssue([item], 'allocate'); }));
     content.querySelectorAll('[data-edit-item]').forEach(button => button.addEventListener('click', () => { const item = materials.find(row => String(row.id) === button.dataset.editItem); if (item) openMaterialForm({}, item); }));
     if (draft) bindCount(); else bindPicks();
     renderIcons(); loadMaterialImages(context);
@@ -420,7 +427,8 @@ export async function renderMaterialsPage(context) {
   // ---------- เบิกหลายรายการในใบเดียว ----------
   function drawBar() {
     const bar = content.querySelector('.mi-bar'); const list = inStore().filter(item => chosen.has(String(item.id))); bar.hidden = !list.length || Boolean(draft);
-    bar.innerHTML = `<div role="status">เลือกแล้ว <b>${list.length}</b> รายการ<small>${h(list.map(item => item.name).join(', '))}</small></div><button type="button" class="mi-clear">ล้างที่เลือก</button><button type="button" class="button primary">${icon('package-minus', 17)} เบิกวัสดุ</button>`;
+    bar.innerHTML = `<div role="status">เลือกแล้ว <b>${list.length}</b> รายการ<small>${h(list.map(item => item.name).join(', '))}</small></div><button type="button" class="mi-clear">ล้างที่เลือก</button>${canAllocate(context) ? `<button type="button" class="button mi-send">${icon('send', 17)} จัดสรรให้หน่วยงาน</button>` : ''}<button type="button" class="button primary">${icon('package-minus', 17)} เบิกวัสดุ</button>`;
+    bar.querySelector('.mi-send')?.addEventListener('click', () => startIssue(list, 'allocate'));
     bar.querySelector('.mi-clear').addEventListener('click', () => { chosen.clear(); drawBody(); }); bar.querySelector('.primary').addEventListener('click', () => startIssue(list));
   }
   function bindPicks() {
@@ -430,28 +438,62 @@ export async function renderMaterialsPage(context) {
     boxes.forEach(box => box.addEventListener('change', () => { keep(box); sync(); drawBar(); renderIcons(); }));
     page.addEventListener('change', () => { boxes.forEach(box => { box.checked = page.checked; keep(box); }); sync(); drawBar(); renderIcons(); }); sync();
   }
-  function startIssue(start) {
+  // kind: issue = เบิกไปใช้, allocate = ย้ายยอดไปเข้าคลังของหน่วยงานอื่น
+  function startIssue(start, kind = 'issue') {
     const catalogs = context.getCatalogs?.() || context.catalogs || {};
-    openIssue({ store, start, pool: inStore(), departments: catalogs.departments || [], people: context.peopleOf?.(store) || catalogs.assignees || [], userName: context.userName, note: expiryAlert, onSubmit: async slip => {
+    const inStoreOf = (item, department) => materials.find(row => row.list_id === item.list_id && row.department === department);
+    openIssue({ kind, heldBy: (item, department) => Number(inStoreOf(item, department)?.quantity) || 0, store, start, pool: inStore(), departments: [...new Set([...(catalogs.departments || []), ...(mode === 'sample' ? materials.map(item => item.department) : [])])], people: context.peopleOf?.(store) || catalogs.assignees || [], userName: context.userName, note: expiryAlert, onSubmit: async slip => {
       if (usesDb(context)) {
-        const { data, error } = await context.supabase.rpc('issue_materials', { p_store: slip.store, p_lines: slip.lines.map(line => ({ material_id: line.material_id, quantity: line.quantity })), p_requester: slip.requester, p_department: slip.department, p_issued_on: slip.issued_on, p_purpose: slip.purpose || null });
-        if (error) return `เบิกไม่สำเร็จ: ${error.message}`;
-        chosen.clear(); await refreshAndRender(); openSlip(data, tools, true); return '';
+        const sent = { p_store: slip.store, p_department: slip.department, p_lines: slip.lines.map(line => ({ material_id: line.material_id, quantity: line.quantity })), p_issued_on: slip.issued_on, p_purpose: slip.purpose || null };
+        const { data, error } = await (kind === 'allocate' ? context.supabase.rpc('allocate_materials', sent) : context.supabase.rpc('issue_materials', { ...sent, p_requester: slip.requester }));
+        if (error) return `${kind === 'allocate' ? 'จัดสรร' : 'เบิก'}ไม่สำเร็จ: ${error.message}`;
+        chosen.clear(); await refreshAndRender(); showSlip(data, true); return '';
       }
       const now = new Date().toISOString(); const year = fiscalYear(slip.issued_on);
-      const order = slips.filter(row => row.store === store && fiscalYear(row.issued_on) === year).length + 1;
-      const saved = { ...slip, id: `slip-${Date.now()}`, number: slipNumber(order, slip.issued_on), created_at: now };
-      saved.lines.forEach(line => { const item = materials.find(row => row.id === line.material_id); item.quantity = Math.round((Number(item.quantity) - line.quantity) * 1000) / 1000; item.updated_at = now; addLocalMovement(item, 'issue', line.quantity, [slip.requester, slip.department].join(' · '), `ใบเบิก ${saved.number}`, slip.purpose); });
-      slips.unshift(saved); saveLocal(); chosen.clear(); await refreshAndRender(); openSlip(saved, tools, true); return '';
+      const order = slips.filter(row => row.store === store && (row.kind || 'issue') === kind && fiscalYear(row.issued_on) === year).length + 1;
+      const saved = { ...slip, id: `slip-${Date.now()}`, number: slipNumber(order, slip.issued_on, kind), created_at: now }; if (kind === 'allocate') Object.assign(saved, { requester: saved.requester || 'ผู้จัดสรร (ตัวอย่าง)', status: 'pending', lots: [] });
+      saved.lines.forEach(line => { const item = materials.find(row => row.id === line.material_id); item.quantity = Math.round((Number(item.quantity) - line.quantity) * 1000) / 1000; item.updated_at = now;
+        if (kind === 'issue') return addLocalMovement(item, 'issue', line.quantity, [slip.requester, slip.department].join(' · '), `ใบเบิก ${saved.number}`, slip.purpose);
+        saved.lots.push(...nextLots(lots, item.id, line.quantity)); addLocalMovement(item, 'issue', line.quantity, `จัดสรรให้${slip.department}`, `ใบจัดสรร ${saved.number}`, slip.purpose);
+      });
+      slips.unshift(saved); saveLocal(); chosen.clear(); await refreshAndRender(); showSlip(saved, true); return '';
     } }, tools);
   }
+  // ใบจัดสรรที่รอคลังนี้กดรับ
+  function inbox() { return slips.filter(slip => isWaiting(slip) && slip.department === store); }
+  function showSlip(slip, fresh = false) {
+    const closing = { receive: slip.department === store && canManage(context), cancel: slip.store === store && canAllocate(context), people: context.peopleOf?.(slip.department) || [], userName: context.userName, onClose: (action, receiver) => closeSlip(slip, action, receiver) };
+    openSlip(slip, tools, { fresh, closing });
+  }
+  // receive = ยอดเข้าคลังปลายทาง, cancel = ยอดกลับเข้าคลังต้นทาง
+  async function closeSlip(slip, action, receiver) {
+    const receiving = action === 'receive';
+    if (usesDb(context)) {
+      const { error } = await context.supabase.rpc('close_allocation', { p_slip_id: slip.id, p_action: action, p_receiver: receiver || null });
+      if (error) return `${receiving ? 'รับการจัดสรร' : 'ยกเลิก'}ไม่สำเร็จ: ${error.message}`;
+    } else {
+      const now = new Date().toISOString(); const into = receiving ? slip.department : slip.store;
+      slip.lines.forEach(line => {
+        const from = materials.find(row => row.id === line.material_id); const target = materials.find(row => row.list_id === from.list_id && row.department === into);
+        Object.assign(target, { quantity: Math.round((Number(target.quantity) + line.quantity) * 1000) / 1000, counted_at: target.counted_at || now, updated_at: now });
+        slip.lots.filter(lot => lot.material_id === line.material_id).forEach(lot => addLocalLot(target, lot.quantity, lot));
+        addLocalMovement(target, 'receive', line.quantity, receiving ? `รับจัดสรรจาก${slip.store}` : `ยกเลิกการจัดสรรให้${slip.department}`, `ใบจัดสรร ${slip.number}`, slip.purpose);
+      });
+      Object.assign(slips.find(row => row.id === slip.id), { status: receiving ? 'received' : 'cancelled', receiver: receiver || null, closed_at: now, closed_by: context.userName || '' }); saveLocal();
+    }
+    await refreshAndRender(); toast(receiving ? `รับเข้าคลังแล้ว ${slip.lines.length} รายการ` : 'ยกเลิกการจัดสรรแล้ว ยอดกลับเข้าคลังเดิม'); return '';
+  }
   function drawSlips($) {
-    const words = squash(query); const list = slips.filter(slip => slip.store === store && (!words || squash([slip.number, slip.requester, slip.department, ...slip.lines.map(line => line.name)].join(' ')).includes(words)));
-    const rows = pageSlice(list, JSON.stringify(['material-slips', store, query])); $('.ms-sidebar').innerHTML = '';
-    $('.ms-head h3').textContent = 'ใบเบิกวัสดุ'; $('.ms-head p').textContent = `คลัง${store} เรียงจากใบล่าสุด`;
-    $('.ms-scroll').innerHTML = slipsHtml(rows, tools); mountFooter(list.length, icon, drawBody);
+    const words = squash(query); const own = slips.filter(slip => inSlipStore(slip, store)); const kinds = allocReady ? Object.entries(SLIP_VIEWS) : [];
+    const list = own.filter(slip => (!kinds.length || !slipKind || (slipKind === 'waiting' ? isWaiting(slip) : slipView(slip, store) === slipKind)) && (!words || squash([slip.number, slip.requester, slip.receiver, slip.store, slip.department, ...slip.lines.map(line => line.name)].join(' ')).includes(words)));
+    const rows = pageSlice(list, JSON.stringify(['material-slips', store, query, slipKind])); $('.ms-sidebar').innerHTML = '';
+    $('.ms-head h3').textContent = allocReady ? 'ประวัติการเบิกและจัดสรร' : 'ใบเบิกวัสดุ'; $('.ms-head p').textContent = `คลัง${store} เรียงจากใบล่าสุด`;
+    const chip = (key, label, ic, count) => `<button type="button" data-slip-kind="${key}" aria-pressed="${slipKind === key}">${icon(ic, 16)} ${label} <b>${count}</b></button>`;
+    const chips = kinds.length ? `<div class="mi-kinds" role="group" aria-label="กรองตามแบบของใบ">${chip('', 'ทั้งหมด', 'files', own.length)}${chip('waiting', 'รอรับ', 'hourglass', own.filter(isWaiting).length)}${kinds.map(([key, view]) => chip(key, view.label, view.icon, own.filter(slip => slipView(slip, store) === key).length)).join('')}</div>` : '';
+    $('.ms-scroll').innerHTML = chips + slipsHtml(rows, store, tools, canManage(context), own.length ? 'ไม่พบใบที่ตรงกับเงื่อนไข' : allocReady ? 'ยังไม่มีใบเบิกหรือใบจัดสรรของคลังนี้' : undefined); mountFooter(list.length, icon, drawBody);
+    content.querySelectorAll('[data-slip-kind]').forEach(button => button.addEventListener('click', () => { slipKind = button.dataset.slipKind; drawBody(); content.querySelector(`[data-slip-kind="${slipKind}"]`)?.focus(); }));
     const slipOf = id => slips.find(slip => slip.id === id);
-    content.querySelectorAll('[data-slip]').forEach(button => button.addEventListener('click', () => openSlip(slipOf(button.dataset.slip), tools)));
+    content.querySelectorAll('[data-slip]').forEach(button => button.addEventListener('click', () => showSlip(slipOf(button.dataset.slip))));
     content.querySelectorAll('[data-slip-print]').forEach(button => button.addEventListener('click', () => printSlip(slipOf(button.dataset.slipPrint), h))); renderIcons();
   }
 
@@ -505,7 +547,8 @@ export async function renderMaterialsPage(context) {
     $('#save-count')?.addEventListener('click', saveCount);
     content.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => { viewAsStore = button.dataset.view === 'store'; draft = null; renderPage(); content.querySelector('[data-view][aria-pressed=true]').focus(); }));
     $('#reset-sample')?.addEventListener('click', async () => { localStorage.removeItem(DEMO_KEY); localStorage.removeItem(STOCK_KEY); localStorage.removeItem(MOVEMENT_KEY); localStorage.removeItem(LOT_KEY); localStorage.removeItem(SLIP_KEY); chosen.clear(); draft = null; await refreshAndRender(); toast('คืนข้อมูลตัวอย่างแล้ว'); });
-    const storePick = $('#pick-store'); if (storePick) { prettySelects(storePick.parentElement); storePick.addEventListener('change', () => { store = storePick.value; chosen.clear(); picked = { category: ALL, type: '' }; status = ''; expiry = ''; query = ''; renderPage(); }); }
+    $('#open-inbox')?.addEventListener('click', () => { const waiting = inbox(); if (waiting.length === 1) return showSlip(waiting[0]); tab = 'slips'; slipKind = 'waiting'; drawBody(); content.querySelector('.ml-tabs').scrollIntoView({ block: 'center' }); });
+    const storePick = $('#pick-store'); if (storePick) { prettySelects(storePick.parentElement); storePick.addEventListener('change', () => { store = storePick.value; chosen.clear(); picked = { category: ALL, type: '' }; status = ''; expiry = ''; slipKind = ''; query = ''; renderPage(); }); }
     $('#download-template')?.addEventListener('click', downloadTemplate);
     $('#export-materials').addEventListener('click', () => {
       if (tab !== 'lots' || !lotsReady || draft) return exportMaterials();
