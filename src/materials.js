@@ -62,8 +62,9 @@ function sampleLots(rows) {
     return list;
   });
 }
+// Supabase Storage รับเฉพาะอักษรอังกฤษและตัวเลขในชื่อไฟล์ ตัวอักษรไทยจึงถูกตัดออก
 function safePath(value) {
-  return String(value || '').normalize('NFKC').trim().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 80) || 'material';
+  return String(value || '').normalize('NFKC').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'item';
 }
 async function loadMaterialImages(context) {
   if (!context.supabase) return;
@@ -539,7 +540,7 @@ export async function renderMaterialsPage(context) {
         for (const [n, photo] of field.photos.entries()) {
           if (photo.path) { paths.push(photo.path); continue; }
           const extension = photo.file.type === 'image/jpeg' ? 'jpg' : photo.file.type === 'image/png' ? 'png' : 'webp';
-          const path = `${safePath(material.category)}/${safePath(material.sku)}-${safePath(material.name)}-${Date.now()}-${n + 1}.${extension}`;
+          const path = `materials/${safePath(material.sku)}-${safePath(material.name)}-${Date.now()}-${n + 1}.${extension}`;
           const { error: uploadError } = await bucket.upload(path, photo.file, { contentType: photo.file.type, upsert: false });
           if (uploadError) return fail(`อัปโหลดภาพไม่สำเร็จ: ${uploadError.message}`);
           uploaded.push(path); paths.push(path);
