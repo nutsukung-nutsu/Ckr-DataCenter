@@ -14,8 +14,11 @@ export function bindActionMenus(root) {
     menu.addEventListener('toggle', event => {
       const open = event.newState === 'open'; button.classList.toggle('open', open);
       if (!open) { menu.classList.remove('placed'); window.removeEventListener('scroll', hide, true); window.removeEventListener('resize', hide); return; }
-      const at = button.getBoundingClientRect(); const below = innerHeight - at.bottom >= menu.offsetHeight + 14 || at.top < menu.offsetHeight + 14;
-      menu.style.top = `${below ? at.bottom + 6 : at.top - menu.offsetHeight - 6}px`; menu.style.left = `${Math.max(10, Math.min(at.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 10))}px`;
+      // หน้าจอกว้างมีการขยาย (zoom) ทั้งหน้า พิกัดที่วัดได้จึงต้องหารด้วยอัตราจริงก่อนกำหนดตำแหน่ง
+      const at = button.getBoundingClientRect(); const size = menu.getBoundingClientRect(); const zoom = size.width / menu.offsetWidth || 1; const gap = 6 * zoom; const edge = 10 * zoom;
+      const width = document.documentElement.getBoundingClientRect().width || innerWidth; const below = innerHeight - at.bottom >= size.height + gap + edge || at.top < size.height + gap + edge;
+      const top = below ? at.bottom + gap : at.top - size.height - gap; const left = Math.max(edge, Math.min(at.right - size.width, width - size.width - edge));
+      menu.style.top = `${top / zoom}px`; menu.style.left = `${left / zoom}px`;
       menu.classList.add('placed'); items[0]?.focus({ preventScroll: true });
       window.addEventListener('scroll', hide, { capture: true, passive: true }); window.addEventListener('resize', hide);
     });
