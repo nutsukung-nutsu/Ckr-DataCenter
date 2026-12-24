@@ -1974,11 +1974,31 @@ function openInspectionPopup(a, onSaved) {
   pop.addEventListener('click', e => { if (e.target === pop || e.target.closest('[data-close]')) close(); });
   pop.querySelector('[data-save]').onclick = async e => { e.currentTarget.disabled = true; if (await saveInspection(a, pop)) { close(); onSaved?.(); } else e.currentTarget.disabled = false; };
 }
+// การจัดสรรที่ยังใช้อยู่ของครุภัณฑ์ชิ้นนี้ (ยังไม่รับคืน)
+function allocationOf(a) {
+  const client = supabase && session ? supabase : null;
+  if (client && !Allocation.remote.loadedAt) return null;
+  Allocation.open(assets.map(x => ({ ...x, age: assetAgeYears(x) })), settingsDepts(), assetTypeOptions().map(o => o.value || o));
+  const last = [...Allocation.ledger].reverse().find(e => e.id === String(a.id) && ['grant', 'return'].includes(e.act));
+  return last?.act === 'grant' ? last : null;
+}
+function allocationBoxHtml(a) {
+  const e = allocationOf(a); if (!e) return '';
+  const v = value => escapeHtml(value || '—');
+  const from = e.from === e.to ? 'ภายในหน่วยงาน' : e.from;
+  return `<div class="axd-al"><h3>${icon('package-check', 17)} ข้อมูลการจัดสรร</h3><div>${[['วันที่ได้รับการจัดสรร', thaiLongDate(e.date)], ['เลขที่จัดสรร', e.no], ['สถานที่', e.location], ['หน่วยงาน', e.to], ['ชั้น', e.floor], ['อาคาร', e.building], ['ผู้ใช้งาน', e.person], ['จัดสรรจาก', from]].map(([k, x]) => `<p><span>${k}</span><strong>${v(x)}</strong></p>`).join('')}<p class="wide"><span>หมายเหตุ</span><strong>${v(e.note)}</strong></p></div></div>`;
+}
+// หน้าที่เปิดก่อนข้อมูลจัดสรรมาถึง: โหลดแล้วเติมกล่องทีหลัง
+function fillAllocationBox(root, a) {
+  const client = supabase && session ? supabase : null;
+  if (!client || !a || Date.now() - Allocation.remote.loadedAt < 60000) return;
+  Allocation.load(client).then(() => { const slot = root.querySelector('[data-al-slot]'); if (slot) { slot.innerHTML = allocationBoxHtml(a); renderIcons(); } }, error => console.warn(error.message));
+}
 function assetInfoGridHtml(a) {
   const row = (label, value) => `<div class="axd-row"><span>${label}</span><em>${escapeHtml(value || '—')}</em></div>`;
   const loan = lentInfo().get(String(a.id));
   const lentBox = !loan ? '' : `<div class="axd-loan"><h3>${icon('arrow-left-right', 16)} อยู่ระหว่างยืม-คืน</h3><div>${[['ผู้ยืม', loan.borrower], ['หน่วยงานผู้ยืม', loan.dept], ['วันที่ยืม', loanDate(loan.start)], ['กำหนดคืน', loanDate(loan.due)], ['เลขที่ใบยืม', loan.no], ['วัตถุประสงค์', loan.purpose]].map(([k, v]) => `<p><span>${k}</span><strong>${escapeHtml(v || '—')}</strong></p>`).join('')}</div></div>`;
-  return `${lentBox}<div class="axd-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('เลข GFMIS', a.gfmis_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('อายุการใช้งาน (ปี)', ageYearsText(a.received_date || a.purchase_date))}${row('ใช้งานมาแล้ว', usedForText(a.received_date || a.purchase_date))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}${a.notes ? `<div class="axd-row axd-notes axd-half"><span>หมายเหตุ</span><em>${escapeHtml(a.notes)}</em></div>` : ''}<div class="axd-row axd-status${a.notes ? ' axd-half' : ''}"><span>สถานะ</span><span class="status-pill ${statusClass(shownStatus(a))}"><i></i>${escapeHtml(shownStatus(a) || '—')}</span></div></div>`;
+  return `${lentBox}<div data-al-slot>${allocationBoxHtml(a)}</div><div class="axd-grid">${row('เลขครุภัณฑ์', a.asset_code)}${row('เลข GFMIS', a.gfmis_code)}${row('ชื่อผลิตภัณฑ์', a.name)}${row('หมวดหมู่ครุภัณฑ์', a.category ? 'ครุภัณฑ์' + normalizeAssetCategory(a.category) : '')}${row('ประเภทอุปกรณ์', a.asset_type)}${row('หมายเลขเครื่อง (S/N)', a.serial_number)}${row('ปีงบประมาณ', a.fiscal_year ? String(a.fiscal_year) : '')}${row('วันที่ได้รับ', thaiLongDate(a.received_date || a.purchase_date))}${row('อายุการใช้งาน (ปี)', ageYearsText(a.received_date || a.purchase_date))}${row('ใช้งานมาแล้ว', usedForText(a.received_date || a.purchase_date))}${row('หน่วยงาน', a.department)}${row('ผู้รับผิดชอบ', a.assignee)}${row('อาคาร', a.building)}${row('ชั้น', a.floor)}${row('สถานที่', a.location)}${isPrinterType(a.asset_type) ? row('หมึก', a.ink_model) + row('ดรัม', a.drum_model) : ''}${a.notes ? `<div class="axd-row axd-notes axd-half"><span>หมายเหตุ</span><em>${escapeHtml(a.notes)}</em></div>` : ''}<div class="axd-row axd-status${a.notes ? ' axd-half' : ''}"><span>สถานะ</span><span class="status-pill ${statusClass(shownStatus(a))}"><i></i>${escapeHtml(shownStatus(a) || '—')}</span></div></div>`;
 }
 function openAssetDetail(id) {
   let a = assets.find(x => String(x.id) === String(id)); if (!a) return;
@@ -1992,7 +2012,7 @@ function openAssetDetail(id) {
   document.body.append(modal); renderIcons(); loadAssetThumbnails();
   const close = () => modal.remove();
   const reloadHistory = () => { const pill = modal.querySelector('.axd-status .status-pill'); if (pill) { pill.className = `status-pill ${statusClass(shownStatus(a))}`; pill.innerHTML = `<i></i>${escapeHtml(shownStatus(a) || '—')}`; } try { updateRows(); } catch {} return loadAssetHistory(a, modal.querySelector('#axh-box'), modal); };
-  reloadHistory();
+  reloadHistory(); fillAllocationBox(modal, a);
   modal.querySelector('#ins-open')?.addEventListener('click', () => openInspectionPopup(a, reloadHistory));
   modal.querySelector('#mv-open')?.addEventListener('click', () => openMovePopup(a, () => { close(); openAssetDetail(a.id); try { updateRows(); } catch {} }));
   modal.querySelector('#axd-close').onclick = close; modal.querySelector('#axd-done').onclick = close;
@@ -2168,6 +2188,7 @@ function renderScan() {
       track.addEventListener('click', e => { const img = e.target.closest('img'); if (!img?.src) return; const all = [...track.querySelectorAll('img')].filter(i => i.src); openPhotoViewer(all.map(i => i.src), all.indexOf(img)); });
       loadAssetThumbnails();
     } });
+  fillAllocationBox(root, asset);
 }
 
 async function boot() { startBackgroundServiceHealthChecks(); if (supabase) { const { data: { session: savedSession } } = await supabase.auth.getSession(); supabase.auth.onAuthStateChange((_event, nextSession) => { setTimeout(() => initializeSession(nextSession), 0); }); if (savedSession) { await initializeSession(savedSession); return; } } renderLogin(); }

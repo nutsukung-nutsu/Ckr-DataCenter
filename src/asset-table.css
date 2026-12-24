@@ -237,3 +237,7 @@ body .status-pill.muted{background:#5f7080;color:#fff}
 .axd-loan h3{display:flex;align-items:center;gap:7px;margin:0 0 8px;color:#5b35b5;font-size:14.5px}
 .axd-loan>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 14px}
 .axd-loan p{margin:0;min-width:0}.axd-loan span{display:block;color:#6b6485;font-size:12px}.axd-loan strong{color:#2b2147;font-size:14px;overflow-wrap:anywhere}
+
+/* กล่องข้อมูลการจัดสรรในหน้าข้อมูลครุภัณฑ์ */
+.axd-al{margin-bottom:12px;padding:12px 15px;border:1px solid #b9dedb;border-radius:14px;background:#f2faf9;text-align:left;color:#1f3f46}.axd-al h3{display:flex;align-items:center;gap:7px;margin:0 0 10px;color:#0b6c66;font-size:15px}.axd-al p{margin:0;min-width:0}
+.axd-al>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px 14px}.axd-al .wide{grid-column:1/-1}.axd-al span{display:block;color:#4c6c73;font-size:12.5px}.axd-al strong{font-size:14.5px;overflow-wrap:anywhere}
