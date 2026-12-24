@@ -5,7 +5,7 @@
 .mi-tick{display:grid;place-items:center;width:40px;height:40px;margin:-6px;cursor:pointer}.mi-tick input{width:20px;height:20px;margin:0;accent-color:#0f7f89;cursor:pointer}.mi-tick input:disabled{opacity:.35;cursor:not-allowed}
 .ms-table .mi-pick{width:44px;padding-right:0!important}.ms-table tr.picked{background:#eaf7f7!important}
 /* แถบรายการที่เลือก */
-.mi-bar{position:sticky;bottom:14px;z-index:8;display:flex;align-items:center;gap:10px;width:min(100%,680px);margin:0 auto 18px;padding:10px 12px 10px 20px;border-radius:14px;background:#0b4c57;color:#fff;box-shadow:0 14px 34px rgba(9,60,70,.32);font-size:15px}
+.mi-bar{position:sticky;bottom:14px;z-index:8;display:flex;align-items:center;gap:10px;width:min(100%,640px);margin:0 auto 18px;padding:10px 12px 10px 20px;border-radius:14px;background:#0b4c57;color:#fff;box-shadow:0 14px 34px rgba(9,60,70,.32);font-size:15px}
 .mi-bar[hidden]{display:none}.mi-bar .button.primary,.mi-bar .button.primary svg{color:#fff!important}.mi-bar>div{flex:1;min-width:0}.mi-bar b{font-size:18px}.mi-bar small{display:block;overflow:hidden;color:#cde8ea;font-size:13px;text-overflow:ellipsis;white-space:nowrap}.mi-bar .button{flex:none;height:42px;font-size:14.5px}.mi-bar .button.primary{background:#e58a1f;color:#231400}.mi-bar .mi-clear{border:0;background:none;color:#fff;text-decoration:underline;font:inherit;font-size:14px;cursor:pointer;padding:10px 6px}
 .mi-bar .button.mi-send,.ms-actions .ms-act .stock-action.send{background:#e4e3fa;color:#40389a}.mi-bar .button.mi-send svg{color:#40389a}.mi-bar .button.mi-send{border:0}.mi-bar .button.mi-send:hover{background:#fff}
 .ms-actions .ms-act .stock-action.send:not(:disabled):hover,.ms-actions .ms-act .stock-action.send:focus-visible{background:#5048ad;color:#fff}
@@ -15,6 +15,7 @@
 .mi-kind{display:flex;align-items:center;gap:5px;width:max-content;margin-top:5px}.ms-badge.sent{background:#e4e3fa;color:#40389a}
 .mi-flow{display:flex;gap:8px;align-items:flex-start;margin:14px 0 0;color:#3f626b;font-size:14px}.mi-flow svg{flex:none;margin-top:3px;color:#0f7f89}.mi-then{display:block;margin-top:2px;color:#40389a}
 .mi-state{display:inline-flex;align-items:center;gap:5px}.ms-actions .mi-take{height:38px;padding:0 14px;font-size:14px}
+.materials-modal.mi-picker{width:min(680px,calc(100vw - 32px))}.mi-picker .search-box{width:100%;margin:0}.mi-found.mi-pickable{position:static;margin-top:12px;box-shadow:none}.mi-pickable button>small{flex:none;font-size:13px}.mi-pickable button{min-height:56px}
 /* จัดสรรมารอรับ */
 .mi-inbox{display:flex;align-items:center;gap:14px;margin-bottom:14px;padding:14px 16px;border:1px solid #f0cf98;border-radius:14px;background:#fff7ea;color:#8f4f05}.mi-inbox>svg{flex:none}.mi-inbox>div{flex:1;min-width:0}.mi-inbox strong{display:block;color:#5f3503;font-size:16px}.mi-inbox small{color:#7a5320;font-size:14px}.mi-inbox .button{flex:none;height:44px}
 .mi-receive{margin-bottom:18px;padding:16px;border:1px solid #bfe3d2;border-radius:14px;background:#f0faf5}.mi-receive h3{display:flex;align-items:center;gap:8px;margin:0;color:#14694a;font-size:16.5px}.mi-receive p{margin:4px 0 12px;color:#3f626b;font-size:14px}
@@ -59,3 +60,4 @@
 
 .ms-layout.mi-slips-on :is(#download-template,#export-materials){display:none}
 .ms-stats[hidden]{display:none}
+@media(min-width:1101px){.ms-stats:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:1100px) and (min-width:761px){.ms-stats:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}
