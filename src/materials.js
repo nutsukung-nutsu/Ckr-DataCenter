@@ -112,6 +112,9 @@ function statusOf(item) {
 
 // สีของวัสดุอ่านจากชื่อ เพื่อแยกรายการที่ต่างกันแค่สีได้เร็ว
 const COLOURS = [[/แดงม่วง| M$/, '#d4318c'], [/น้ำเงิน/, '#2456b8'], [/สีฟ้า| C$/, '#2ea8e0'], [/สีเขียว/, '#2f9e5b'], [/สีชมพู/, '#f191b5'], [/สีเหลือง| Y$/, '#f3c81c'], [/สีแดง/, '#d93636'], [/สีม่วง/, '#7d4bc0'], [/สีส้ม/, '#ef8a2c'], [/สีครีม/, '#efe0b8'], [/สีดำ| BK$|Black/, '#22282b'], [/สีขาว/, '#ffffff']];
+// ที่ตั้งเครื่อง เช่น "ห้องวิชาการ ชั้น 2 อาคารวิชญเวศม์" (บางรายการบันทึกคำนำหน้าไว้แล้ว)
+const withPrefix = (prefix, value) => { const text = String(value || '').trim(); return !text || text === '-' || text.startsWith(prefix) ? text.replace(/^-$/, '') : `${prefix}${prefix === 'ชั้น' ? ' ' : ''}${text}`; };
+const placeOf = asset => [String(asset.location || '').trim(), withPrefix('ชั้น', asset.floor), withPrefix('อาคาร', asset.building)].filter(Boolean).join(' ');
 const colourOf = name => COLOURS.find(([pattern]) => pattern.test(name))?.[1];
 async function fetchMaterials(context) {
   const { supabase, session } = context;
@@ -341,7 +344,7 @@ export async function renderMaterialsPage(context) {
     const { active, retired, departments, models } = machinesFor(item, context.getAssets?.() || []);
     const kind = typeOf(item) === 'ดรัม' ? 'ดรัม' : 'หมึก';
     const chips = models.map(model => `<li class="${model.owned ? 'owned' : ''}">${model.owned ? icon('check', 13) : ''}${h(model.name)}</li>`).join('');
-    const machine = asset => `<button type="button" class="ms-machine" data-asset="${h(asset.id)}">${icon('printer', 17)}<span><strong>${h(asset.name || '—')}</strong><small>${h([asset.asset_code || 'ไม่มีเลขครุภัณฑ์', asset.assignee, asset.location].filter(Boolean).join(' · '))}</small></span><em>${h(context.statusOf?.(asset) || asset.status || '')}</em></button>`;
+    const machine = asset => `<button type="button" class="ms-machine" data-asset="${h(asset.id)}">${icon('printer', 17)}<span><strong>${h(asset.name || '—')}</strong><small>${h([asset.asset_code || 'ไม่มีเลขครุภัณฑ์', placeOf(asset)].filter(Boolean).join(' '))}</small>${asset.assignee ? `<small>ผู้รับผิดชอบ ${h(asset.assignee)}</small>` : ''}</span><em>${h(context.statusOf?.(asset) || asset.status || '')}</em></button>`;
     return `<section class="ms-fit"><h3 class="ms-sub">${kind}รุ่นนี้ใช้กับเครื่องพิมพ์</h3>${chips ? `<ul class="ms-models">${chips}</ul>${models.some(model => model.owned) ? `<p class="ms-hint">${icon('check', 13)} มีเครื่องรุ่นนี้ในทะเบียนครุภัณฑ์</p>` : ''}` : `<p class="ms-hint">ยังไม่ได้ระบุรุ่นเครื่อง${canManage(context) ? ' เพิ่มได้ที่ปุ่มแก้ไขข้อมูล' : ''}</p>`}
       <h3 class="ms-sub">หน่วยงานที่มีเครื่องใช้${kind}รุ่นนี้ ${active.length ? `<small>${active.length} เครื่อง ใน ${departments.length} หน่วยงาน</small>` : ''}</h3>
       ${departments.map(([name, list]) => `<div class="ms-dept"><h4>${icon('landmark', 15)}<span>${h(name)}</span><b>${list.length} เครื่อง</b></h4>${list.map(machine).join('')}</div>`).join('') || '<p class="ms-hint">ไม่พบเครื่องที่ใช้รุ่นนี้ในทะเบียนครุภัณฑ์</p>'}
