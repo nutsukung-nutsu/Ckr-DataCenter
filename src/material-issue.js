@@ -131,6 +131,19 @@ export function printSlip(slip, h) {
   window.addEventListener('afterprint', () => { document.body.classList.remove('mi-printing'); root.remove(); }, { once: true });
   window.print();
 }
+// เลือกวัสดุจากรายการกลางเพื่อรับเข้าคลังของหน่วยงาน ใช้เมื่อคลังยังไม่เคยมีวัสดุนั้น
+const PICKER_LIMIT = 40;
+export function openPicker({ store, items, held, onPick }, { icon, h, renderIcons, thumb, loadImages }) {
+  const { modal, close } = dialog(`<section class="asset-modal materials-modal af mi-modal mi-picker" role="dialog" aria-modal="true" aria-labelledby="mp-title"><header class="af-head"><div class="af-head-icon">${icon('package-plus', 22)}</div><div class="af-head-text"><h2 id="mp-title">รับวัสดุเข้าคลัง</h2><p>เลือกวัสดุที่จะรับเข้าคลัง${h(store)}</p></div><button type="button" class="icon-button af-close" data-close aria-label="ปิด">×</button></header><div class="af-body"><label class="search-box">${icon('search', 16)}<input type="search" placeholder="ค้นหาชื่อ รุ่น รหัส หรือประเภท" aria-label="ค้นหาวัสดุ" autocomplete="off" /></label><div class="mi-found mi-pickable"></div></div></section>`);
+  const search = modal.querySelector('input'); const box = modal.querySelector('.mi-pickable');
+  const draw = () => {
+    const word = squash(search.value); const list = items.filter(item => squash([item.name, item.sku, item.category, item.material_type].join(' ')).includes(word));
+    box.innerHTML = list.slice(0, PICKER_LIMIT).map(item => `<button type="button" data-item="${h(item.id)}">${thumb(item)}<span><strong>${h(item.name)}</strong><small>${h([item.sku, item.material_type || item.category].filter(Boolean).join(' · '))}</small></span><small>${h(held(item))}</small>${icon('chevron-right', 17)}</button>`).join('') + (list.length > PICKER_LIMIT ? `<p>แสดง ${PICKER_LIMIT} จาก ${list.length} รายการ พิมพ์ค้นหาเพื่อดูรายการอื่น</p>` : list.length ? '' : '<p>ไม่พบวัสดุนี้ในรายการกลาง แจ้งเจ้าหน้าที่พัสดุหรือไอทีให้เพิ่มรายการ</p>');
+    renderIcons(); loadImages();
+  };
+  search.addEventListener('input', draw); draw(); search.focus();
+  box.addEventListener('click', event => { const button = event.target.closest('[data-item]'); if (!button) return; close(); onPick(items.find(item => String(item.id) === button.dataset.item)); });
+}
 // closing = { receive, cancel, people, userName, onClose(action, receiver) } ปิดใบจัดสรรที่รอรับ คืนข้อความผิดพลาดหรือค่าว่าง
 export function openSlip(slip, { icon, h, renderIcons, toast }, { fresh = false, closing = {} } = {}) {
   const { verb, slip: name } = kindOf(slip); const receive = isWaiting(slip) && closing.receive; const cancel = isWaiting(slip) && closing.cancel;
@@ -148,7 +161,7 @@ export function openSlip(slip, { icon, h, renderIcons, toast }, { fresh = false,
 export function slipsHtml(slips, store, { icon, h }, canReceive = false, none = 'ยังไม่มีใบเบิกของคลังนี้') {
   if (!slips.length) return `<div class="ms-empty">${icon('file-text', 28)}<span>${none}</span></div>`;
   const place = { issue: slip => ['นำไปใช้ที่', slip.department], sent: slip => ['ให้', slip.department], received: slip => ['จาก', slip.store] };
-  return `<table class="ms-table mi-slips"><thead><tr><th>เลขที่</th><th>วันที่</th><th>รายการ</th><th>ผู้เบิก / ผู้จัดสรร</th><th>หน่วยงาน</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>${slips.map(slip => {
+  return `<table class="ms-table mi-slips"><thead><tr><th>เลขที่</th><th>วันที่</th><th>รายการ</th><th>${slips.every(slip => slip.kind === 'allocate') ? 'ผู้จัดสรร' : 'ผู้เบิก / ผู้จัดสรร'}</th><th>หน่วยงาน</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>${slips.map(slip => {
     const key = slipView(slip, store); const view = SLIP_VIEWS[key]; const name = kindOf(slip).slip; const [relation, department] = place[key](slip);
     return `<tr><td><button type="button" class="ms-open" data-slip="${h(slip.id)}">${h(slip.number)}</button><span class="ms-badge mi-kind ${view.tone}">${icon(view.icon, 13)} ${view.label}</span></td><td data-label="วันที่">${thaiDate(slip.issued_on)}</td><td data-label="รายการ"><strong>${slip.lines.length} รายการ</strong><small class="mi-names">${h(slip.lines.slice(0, 2).map(line => line.name).join(', '))}${slip.lines.length > 2 ? ` และอีก ${slip.lines.length - 2}` : ''}</small></td><td data-label="${slip.kind === 'allocate' ? 'ผู้จัดสรร' : 'ผู้เบิก'}">${h(slip.requester || '—')}${slip.receiver ? `<small class="mi-names">ผู้รับ ${h(slip.receiver)}</small>` : ''}</td><td data-label="หน่วยงาน"><small class="mi-names">${relation}</small>${h(department)}</td><td data-label="สถานะ">${stateBadge(slip, store, icon)}${slip.closed_at ? `<small class="mi-names">${closedText(slip)}</small>` : ''}</td><td><div class="ms-actions">${canReceive && isWaiting(slip) && key === 'received' ? `<button type="button" class="button primary mi-take" data-slip="${h(slip.id)}">${icon('package-check', 16)} รับ</button>` : ''}<span class="ms-act"><button type="button" class="stock-action view" data-slip="${h(slip.id)}" aria-label="ดู${name} ${h(slip.number)}">${icon('eye', 18)}</button><span class="ms-tip" aria-hidden="true">ดู${name}</span></span><span class="ms-act"><button type="button" class="stock-action edit" data-slip-print="${h(slip.id)}" aria-label="พิมพ์${name} ${h(slip.number)}">${icon('printer', 18)}</button><span class="ms-tip" aria-hidden="true">พิมพ์</span></span></div></td></tr>`;
   }).join('')}</tbody></table>`;
