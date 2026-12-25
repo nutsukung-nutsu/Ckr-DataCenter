@@ -11,6 +11,10 @@ export const CONDITIONS = ['ปกติ', 'ชำรุด', 'สูญหา�
 const KEY = 'bcn-ckr-borrow-preview';
 const blank = () => ({ items: [], hidden: [], loans: [], seq: 0 });
 export const db = (() => { try { return { ...blank(), ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return blank(); } })();
+// ใบที่กดส่งมอบไว้ก่อนถึงวันยืม ยังนับเป็นการจอง จนกว่าจะถึงวันยืม (ของจึงยังไม่ขึ้นว่าอยู่ระหว่างยืม-คืน)
+export const early = loan => loan.state === 'out' && loan.start > today() && !loan.lines.some(x => x.returns.length);
+const settle = loan => (early(loan) ? { ...loan, state: 'booked' } : loan);
+db.loans = db.loans.map(settle);
 export const remote = { client: null, loadedAt: 0, missing: false, changed: null };
 export const save = () => { if (!remote.client) localStorage.setItem(KEY, JSON.stringify(db)); };
 export const reset = () => { Object.assign(db, blank()); save(); };
@@ -90,7 +94,9 @@ export function approve(loan, by) {
   log(loan, by, 'approve', later ? 'อนุมัติ รอส่งมอบในวันยืม' : 'อนุมัติและส่งมอบของ');
 }
 export function reject(loan, reason, by) { loan.state = 'cancelled'; loan.rejected = true; log(loan, by, 'cancel', `ไม่อนุมัติ${reason ? ` · ${reason}` : ''}`); }
-export function handOver(loan, by) { loan.state = 'out'; log(loan, by, 'out', 'ส่งมอบของให้ผู้ยืม'); }
+export function handOver(loan, by) {
+  if (loan.start > today()) throw new Error(`ยังไม่ถึงวันยืม ส่งมอบได้ตั้งแต่วันที่ ${thDate(loan.start)}`);
+  loan.state = 'out'; log(loan, by, 'out', 'ส่งมอบของให้ผู้ยืม'); }
 export function cancelLoan(loan, by) { loan.state = 'cancelled'; log(loan, by, 'cancel', 'ยกเลิกคำขอยืม'); }
 export function extendLoan(loan, due, reason, by) {
   const from = addDays(loan.due, 1);
@@ -141,7 +147,7 @@ export async function load(client) {
     const moves = await all(client, 'borrow_moves').catch(error => { if (['42P01', 'PGRST205'].includes(error.code)) return []; throw error; });
     const rows = items.reverse();
     moves.reverse().forEach(m => { const item = rows.find(r => r.id === m.item_id); if (item) (item.moves ||= []).push({ at: m.created_at, delta: m.delta, after: m.after_qty, reason: m.reason, by: m.by_name }); });
-    Object.assign(db, { items: rows.filter(r => r.active).map(itemRow), hidden: rows.filter(r => !r.active).map(itemRow), loans: loans.map(loanRow), seq: 0 });
+    Object.assign(db, { items: rows.filter(r => r.active).map(itemRow), hidden: rows.filter(r => !r.active).map(itemRow), loans: loans.map(loanRow).map(settle), seq: 0 });
     remote.client = client; remote.missing = false; remote.loadedAt = Date.now();
   } catch (error) {
     // ยังไม่ได้รันไฟล์ SQL: ใช้ข้อมูลทดลองในเบราว์เซอร์ไปก่อน
